@@ -406,7 +406,11 @@ function finish(result: SpawnSyncReturns<string>): RunResult {
   };
 }
 
-export type ContentScript = "content:check" | "content:structure" | "content:diff";
+export type ContentScript =
+  | "content:check"
+  | "content:structure"
+  | "content:diff"
+  | "content:merge";
 
 /**
  * 콘텐츠 명령을 돌린다. `package.json`의 `scripts`에 적힌 명령을 그대로 읽어 쓴다

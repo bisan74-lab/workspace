@@ -1,21 +1,44 @@
 // @vitest-environment node
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { readJson, ROOT, SAMPLE_PATH, STRUCTURE_PATH } from "./helpers";
 
 // 절차 문서(docs/transcription.md)가 저장소의 명령·파일과 어긋나지 않는지 본다(C-4a 수용 기준 13·14의 일부).
+// C-4e(수용 기준 8)부터는 부분 파일 방식(쪽 묶음을 content/work/의 부분 파일로 옮기고 content:merge로 합친다)에 맞는지도 본다.
 // 문서의 Python 명령은 여기서 돌리지 않는다(원본과 가상환경이 있어야 한다. 검증 담당이 직접 돌린다).
 
 const doc = readFileSync(path.join(ROOT, "docs", "transcription.md"), "utf8");
 const codeBlocks = Array.from(doc.matchAll(/```sh\n([\s\S]*?)```/g), (match) => match[1]);
 const commands = codeBlocks.flatMap((block) => block.split("\n").filter((line) => line.trim() !== ""));
 
-test("코드 블록의 npm 명령은 package.json에 있고, content:check·structure·diff가 모두 나온다", () => {
+/** `## 5. 400dpi로 다시 볼 자리`처럼 번호가 붙은 절의 본문(다음 `## ` 앞까지). */
+function section(title: string): string {
+  const head = new RegExp(`^## \\d+\\. ${title}$`, "m").exec(doc);
+  if (head === null) throw new Error(`절이 없다: ${title}`);
+  const rest = doc.slice(head.index + head[0].length);
+  const next = rest.search(/^## /m);
+  return next === -1 ? rest : rest.slice(0, next);
+}
+
+/** `### 렌더링`처럼 번호가 없는 소절의 본문(다음 `##`나 `###` 앞까지). */
+function subsection(title: string): string {
+  const head = `\n### ${title}\n`;
+  const start = doc.indexOf(head);
+  if (start === -1) throw new Error(`소절이 없다: ${title}`);
+  const rest = doc.slice(start + head.length);
+  const next = rest.search(/^##/m);
+  return next === -1 ? rest : rest.slice(0, next);
+}
+
+test("코드 블록의 npm 명령은 package.json에 있고, content:check·structure·diff·merge가 모두 나온다", () => {
   const pkg = readJson(path.join(ROOT, "package.json")) as { scripts: Record<string, string> };
   const used = commands.flatMap((line) => Array.from(line.matchAll(/npm run ([\w:-]+)/g), (m) => m[1]));
   for (const name of used) expect(Object.keys(pkg.scripts), name).toContain(name);
-  expect(new Set(used)).toEqual(new Set(["content:check", "content:structure", "content:diff"]));
+  expect(new Set(used)).toEqual(
+    new Set(["content:check", "content:structure", "content:diff", "content:merge"]),
+  );
 });
 
 test("줄임말 S는 표본이고, 문서가 가리키는 구조 요약과 문서가 있다", () => {
@@ -49,7 +72,7 @@ test("순서, 읽는 순서, 400dpi로 다시 볼 자리, 보고할 것, 묶음 
     "수식의 지수와 분수",
     "표 안의 숫자",
     "금액과 자릿수 쉼표가 있는 숫자",
-    "옮긴 파일(`content/exams/…`)과 표본(`tests/fixtures/content/*.sample.json`)을 열지 않는다",
+    "부분 파일(`part-*.json`), 표본(`tests/fixtures/content/*.sample.json`), 옮기는 담당의 확대 폴더(`zoom-part-…/`)와 보고를 열지 않는다",
     "원문의 `$` 글자",
     "읽을 때 확신이 낮았던 글자",
     "든 시간과 토큰(메인 세션이 적는다)",
@@ -60,6 +83,145 @@ test("순서, 읽는 순서, 400dpi로 다시 볼 자리, 보고할 것, 묶음 
   ]) {
     expect(doc, piece).toContain(piece);
   }
+});
+
+describe("부분 파일 방식(C-4e 수용 기준 8)", () => {
+  test("1. 순서와 산출물: 묶음은 3쪽, 옮김과 고침은 부분 파일, 합치기는 content:merge, 그림은 담당별 폴더", () => {
+    const text = section("순서와 산출물");
+    const rows = text.split("\n").filter((line) => /^\| \d+ \|/.test(line));
+    const row = (step: string) => {
+      const found = rows.filter((line) => line.split("|")[2].trim() === step);
+      if (found.length !== 1) throw new Error(`순서 표에 "${step}" 줄이 ${found.length}개다`);
+      return found[0];
+    };
+    expect(text).toContain("쪽 묶음(3쪽)");
+    const partPath = "part-p<AA>-<BB>.json";
+    expect(text).toContain("`content/work/<종목>/<연도>/<차수>-<교시>/`");
+    expect(row("옮김")).toContain(`\`W/${partPath}\``);
+    expect(row("옮김")).toContain("옮기는 담당");
+    expect(row("고침")).toContain(`\`W/${partPath}\``);
+    expect(row("고침")).toContain("재수정 담당");
+    expect(row("독립 재옮김")).toContain("`W/recheck-p<AA>-<BB>.json`");
+    expect(row("렌더링")).toContain("메인 세션");
+    expect(row("렌더링")).toContain("`W/img/");
+    // 대조 상태를 손으로 바꾸던 줄은 "합치기"가 됐다.
+    expect(rows.map((line) => line.split("|")[2].trim())).not.toContain("대조 상태");
+    const merge = row("합치기");
+    expect(merge).toContain("메인 세션");
+    for (const piece of ["`content:merge`가 불일치 0건을", '`verification`을 `"independent"`로 적어', "`--out`", "`content/exams/", "손으로 바꾸지 않는다"]) {
+      expect(merge, piece).toContain(piece);
+    }
+    for (const piece of [
+      "`W/zoom-part-p<AA>-<BB>/`",
+      "`W/zoom-recheck-p<AA>-<BB>/`",
+      "`W/zoom-fix-p<AA>-<BB>/`",
+      "쪽 경계에 걸친 문항은 문항 번호가 찍힌 쪽의 묶음이 맡",
+      "부분 파일과 재옮김 파일에는 `note`를 넣지 않는다",
+    ]) {
+      expect(text, piece).toContain(piece);
+    }
+  });
+
+  test("한 번 더 보기는 합치기 앞이다(순서 표의 번호, 6절의 순서)", () => {
+    const rows = section("순서와 산출물")
+      .split("\n")
+      .filter((line) => /^\| \d+ \|/.test(line))
+      .map((line) => line.split("|").map((cell) => cell.trim()));
+    const numberOf = (step: string) => Number(rows.find((cells) => cells[2] === step)?.[1]);
+    expect(numberOf("두 옮김 견주기")).toBeLessThan(numberOf("한 번 더 보기"));
+    expect(numberOf("한 번 더 보기")).toBeLessThan(numberOf("합치기"));
+    expect(numberOf("고침")).toBeLessThan(numberOf("합치기"));
+    expect(numberOf("합치기")).toBeLessThan(numberOf("묶음 기록"));
+    const rules = section("독립 대조의 규칙");
+    expect(rules).toContain("합치기가 마지막이다");
+    expect(rules).toContain("한 번 더 보기를 끝내기 전에는 `불일치 0건`이어도 합치지 않는다");
+  });
+
+  test('3. 명령에 "부분 파일 합치기" 소절이 있다: 쓰는 법, 조건, 마지막 줄, 종료 코드, 덮어쓰기 보호', () => {
+    expect(section("명령")).toContain("\n### 부분 파일 합치기\n");
+    const text = subsection("부분 파일 합치기");
+    const block = /```sh\n([\s\S]*?)```/.exec(text)?.[1] ?? "";
+    const lines = block.split("\n").filter((line) => line !== "");
+    expect(lines.length).toBeGreaterThanOrEqual(2);
+    for (const line of lines) {
+      expect(line, line).toMatch(/^npm run content:merge -- content\/work\/gongin\/2026\/1-1\/part-p01-03\.json( |$)/);
+    }
+    expect(lines.some((line) => !line.includes("--out"))).toBe(true);
+    expect(lines.some((line) => / --out content\/exams\/gongin\/2026\/1-1\.json$/.test(line))).toBe(true);
+    for (const piece of [
+      "`npm run content:merge -- <part 파일…> [--out <파일>]`",
+      "`part-p<AA>-<BB>.json`",
+      "`recheck-p<AA>-<BB>.json`",
+      "(가) part와 recheck가 둘 다 교시 파일 형식과 글 규칙에 맞는다",
+      "(나) 두 파일의 모든 문항의 `page`가 `AA` ~ `BB` 안이다",
+      "(다) 두 파일 각각 `content:structure --pages <AA>-<BB>`와 같은 판정으로 어긋난 곳이 0이다",
+      "(라) `content:diff --pages <AA>-<BB>`와 같은 판정으로 불일치 0건이고 견준 문항이 1개 이상이다",
+      "(마) 준 part들의 머리(`exam`, `session`, `source`, `method`, `subjects`)가 모두 같고, 쪽 범위가 겹치지 않고, 문항 번호가 겹치지 않는다",
+      "`합친 묶음 k개(<쪽 범위들>쪽), 문항 N개, 빠진 번호 M개, complete: <true|false>`",
+      "`p<AA>-<BB>: <까닭>`",
+      "덮어쓰기 보호",
+      "종료 코드: 0 합침",
+      "1 합치지 않음",
+      "2 합치지 못함",
+      "아무 파일도 쓰지 않고 판정과 마지막 줄만 낸다",
+    ]) {
+      expect(text, piece).toContain(piece);
+    }
+    // 예로 적은 마지막 줄이 꼴에 맞는다.
+    const example = /예: `(합친 묶음 [^`]+)`/.exec(text)?.[1] ?? "";
+    expect(example).toMatch(
+      /^합친 묶음 \d+개\(\d+(-\d+)?(, \d+(-\d+)?)*쪽\), 문항 \d+개, 빠진 번호 \d+개, complete: (true|false)$/,
+    );
+  });
+
+  test("5. 400dpi로 다시 볼 자리: 천간 글자는 빼고, 대상 문항을 찍는 명령이 표본에서 돈다", () => {
+    const text = section("400dpi로 다시 볼 자리");
+    expect(text).toContain("천간 글자(甲·乙·丙·丁·戊·己·庚·辛·壬·癸)는 대상에서 뺀다");
+    expect(text).toContain('`docs/backlog.md` "결정"의 사이클 7 줄');
+    const command = commands.find((line) => line.startsWith("node -e '"));
+    if (command === undefined) throw new Error("대상 문항을 찍는 명령이 없다");
+    expect(text).toContain(command);
+    expect(command.endsWith("' <파일>")).toBe(true);
+    // 명령을 표본에 그대로 돌린다. 6번의 한자는 찍히고, 천간 글자만 있는 문항은 찍히지 않는다.
+    const run = (file: string) => {
+      const result = spawnSync("sh", ["-c", command.replace("<파일>", '"$1"'), "sh", file], {
+        cwd: ROOT,
+        encoding: "utf8",
+      });
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      return result.stdout.trimEnd().split("\n");
+    };
+    expect(run(SAMPLE_PATH)).toEqual([
+      "6번(p1): 한자",
+      "31번(p5): 쉼표 숫자",
+      "32번(p5): 쉼표 숫자",
+      "33번(p5): 수식",
+      "39번(p6): 쉼표 숫자",
+      "40번(p6): 표, 쉼표 숫자",
+    ]);
+  });
+
+  test("6. 독립 대조의 규칙: 대조 상태는 누구도 손으로 바꾸지 않고 content:merge가 적는다", () => {
+    const text = section("독립 대조의 규칙");
+    expect(text).toContain("누구도 손으로 바꾸지 않는다. `content:merge`가 적는다");
+    expect(text).toContain("부분 파일이 틀린 곳은 고치지 않고 고칠 자리 목록(문항 번호, 자리, 지금 글, 바른 글)으로 낸다");
+    expect(text).toContain("재수정 담당이 그 자리만 부분 파일에서 고친다");
+    // 교시 파일에 바로 옮기던 방식의 말이 남아 있지 않다.
+    for (const old of ["대조하는 담당이 바꾼다", '`"independent"`로 바꾼다', "대조 상태를 바꿀 때"]) {
+      expect(doc, old).not.toContain(old);
+    }
+  });
+
+  test("content/exams를 말하는 줄은 content:merge의 --out을 말하는 줄과 \"직접 적지 않는다\"를 말하는 줄뿐이다", () => {
+    const lines = doc.split("\n").filter((line) => line.includes("content/exams"));
+    expect(lines.length).toBeGreaterThanOrEqual(3);
+    for (const line of lines) {
+      const aboutOut = line.includes("content:merge") && line.includes("--out");
+      expect(aboutOut || line.includes("직접 적지 않는다"), line).toBe(true);
+    }
+    expect(lines.some((line) => line.includes("직접 적지 않는다"))).toBe(true);
+  });
 });
 
 test("대표 글자 표를 다시 적지 않는다(글 규칙은 docs/content-format.md를 가리키기만 한다)", () => {

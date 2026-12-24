@@ -14,6 +14,7 @@
     "test": "vitest run",
     "content:structure": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/content-structure.ts",
     "content:diff": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/content-diff.ts",
+    "content:merge": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/content-merge.ts",
     "content:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/content-check.ts"
   },
   "dependencies": {
