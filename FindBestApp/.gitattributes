@@ -1,0 +1,5 @@
+# PyMuPDF를 부르는 Python 도구(scripts/py/)는 이 저장소에는 커밋하되,
+# 공개 저장소로 올리는 묶음(git archive)에서는 뺀다. 이용 허락 확인 대기: docs/backlog.md L-1.
+# 폴더와 그 안의 파일을 둘 다 적는다(뒤 줄이 있어야 파일마다 속성이 보이고, 앞 줄이 있어야 빈 폴더도 남지 않는다).
+scripts/py export-ignore
+scripts/py/** export-ignore

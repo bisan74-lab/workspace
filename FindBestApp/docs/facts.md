@@ -1030,6 +1030,167 @@ for b in p.get_text('dict')['blocks']:
 - 스크립트는 "Node의 타입 제거 실행 + `.ts` 확장자 상대 import + 경고 코드 끄기"로 간다(위 방법 ①). `lib/content/` 안의 모듈끼리도 `.ts` 확장자를 적어야 하므로, `tsconfig.json`의 세 옵션을 넣어 `tsc`가 어긋난 것을 미리 잡게 한다. C-3의 스크립트도 같은 방식을 따르면 된다.
 - 굵은 선 세기(`rules.py`)는 그림 회차를 옮긴 JSON을 기계로 견주는 데 쓸 수 있다(C-4a에 넣을 만하다): 쪽마다 글상자 개수 = 그 쪽 문항들의 `box` 블록 수, 표의 행 × 열 = `rows`의 크기, 밑줄 개수 = `<u>` 개수. 2026년 30쪽에서 눈으로 읽은 것과 한 쪽도 어긋나지 않았다. 다만 밑줄이 두 줄에 걸치거나 낱말 둘 이상에 그어진 경우는 2026년에 없어서 그때의 세기는 확인하지 못했다.
 
+## PyMuPDF 이용 허락 (C-4a 분석)
+
+(확인 2026-12-24. 질문은 `docs/backlog.md` C-4a "분석할 질문" 1~3이다. **이 절은 법률 자문이 아니다.** 분석 담당은 법률 자문을 할 수 없다. 아래 판정은 이용 허락 원문과 공개된 안내를 읽고 적은 것이고, 틀리면 사업이 흔들리는 자리이므로 원문 문장을 그대로 옮겼다. 큐넷에는 요청을 보내지 않았다. 가입·신청·문의는 하지 않았다. 2013년 zip은 열지 않았다.)
+
+### 본 것
+
+- 설치본: Python 3.12.3, pip 24.0으로 스크래치에 새 venv 둘을 만들었다. `pip install pymupdf==2.3`(이하 "전체")과 `pip install --no-deps pymupdf==2.3`(이하 "단독"). 읽은 파일은 `site-packages/pymupdf-2.3.dist-info/`의 `COPYING`, `licenses/GNU_AFFERO_GPL_3.0.txt`, `METADATA`, `RECORD`, `WHEEL`, 그리고 `pymupdf_layout-2.3.dist-info/`·`pymupdf4llm-2.3.dist-info/`의 `METADATA`·`RECORD`, `site-packages/pymupdf/_build.py`·`pymupdf/layout/`·`pymupdf4llm/`의 파일 머리.
+- PyPI JSON: `https://pypi.org/pypi/pymupdf/2.3/json`, `https://pypi.org/pypi/pymupdf-layout/2.3/json`, `https://pypi.org/pypi/pymupdf4llm/2.3/json`, 견주려고 `…/pymupdf-layout/1.28.2/json`, `…/pymupdf4llm/1.28.2/json`, `…/pymupdf-lite/json`. PyPI의 패키지 화면(`https://pypi.org/project/PyMuPDF/2.3/`)은 읽지 못했다(`curl`과 WebFetch 모두 "Client Challenge" 화면만 받았다). JSON은 같은 메타데이터다.
+- 판매사(Artifex): `https://artifex.com/licensing`, `https://artifex.com/licensing/gnu-agpl-v3`(AGPL 전문을 실은 쪽), `https://pymupdf.io/licensing`, 문서 `https://pymupdf.readthedocs.io/en/latest/about.html`("License and Copyright"), `…/latest/faq/index.html`, `…/latest/installation.html`, `…/latest/changes.html`, `…/latest/rag.html`. `https://artifex.com/licensing/agpl`은 HTTP 500이었다.
+- 원문: `https://www.gnu.org/licenses/agpl-3.0.txt`(34,523바이트), `https://www.gnu.org/licenses/gpl-faq.html`.
+- 저장소: GitHub API `https://api.github.com/repos/pymupdf/PyMuPDF`, `…/ArtifexSoftware/pymupdf_layout`, `…/pymupdf/pymupdf4llm`, 그리고 `https://raw.githubusercontent.com/pymupdf/PyMuPDF/2.3/COPYING`.
+- 우리 공개 저장소의 상태는 GitHub에 요청하지 않고 로컬 클론 `/home/user/project/workspace`의 `origin/main`(`80a837d`, 로컬 `main`과 같다)으로 봤다.
+
+### 먼저 알릴 것(예상과 달랐던 것)
+
+1. **`pymupdf-layout==2.3`와 `pymupdf4llm==2.3`은 코드가 없는 빈 패키지다.** 휠 크기가 1,498바이트와 1,024바이트이고 `RECORD`에는 `dist-info`의 파일 4개뿐이다. `METADATA` 원문: `This is an empty package that is required by pymupdf-2.x, in order to avoid a pip bug that can result in a broken installation when upgrading from pymupdf-1.x to pymupdf-2.x.` / `[The pymupdf-2.x package now contains the layout code that used to be in pymupdf_layout-1.x.]`. 그래서 두 패키지의 메타데이터에 License 줄이 없는 것이다. 레이아웃 코드와 ONNX 모델, 4llm 코드는 **`pymupdf` 2.3 휠 안에** 들어 있다(`site-packages/pymupdf/layout/` 51MB, 그 가운데 `resources/onnx/`의 모델 16개와 설정 3개가 49MB. `site-packages/pymupdf4llm/` 1.3MB도 `pymupdf-2.3.dist-info/RECORD`에 적혀 있다). 곧 `--no-deps`로 깔아도 이 코드는 디스크에 깔리고, 빠지는 것은 그것이 부르는 바깥 패키지(`numpy`, `onnxruntime` 등)뿐이다.
+2. **판매사의 안내는 AGPL 원문보다 넓게 말한다.** 원문은 고치지 않은 프로그램을 돌리는 것과 넘기지 않는 사용에 조건을 달지 않는데(§2), 판매사는 "독점 소프트웨어에 쓰기: AGPL로는 No", 내부 도구도 상용 허락의 쓰임새로 든다. 아래 "판매사의 말과 원문"에 문장을 나란히 적었다.
+3. **쓰임 (다)는 `애매`다.** 자유소프트웨어재단(FSF)의 FAQ는 "AGPL 라이브러리를 불러 쓰는 스크립트는 공개한다면 AGPL과 양립하는 조건으로 공개해야 한다"는 쪽이고, AGPL 본문은 그 판단을 저작권법에 맡긴다. `import pymupdf`를 하는 짧은 스크립트 8곳이 이미 이 파일에 실려, 이용 허락 표시가 없는 공개 저장소에 올라가 있다(아래 (다)).
+4. (질문 밖) 2026년 문제지 쪽에서는 글자·표를 꺼내는 호출을 쓰면 안 된다. 1차 1교시 1쪽에 `get_text()`·`get_text('dict')`·`find_tables()` 등을 차례로 부르는 시험이 CPU 4분을 넘겨도 끝나지 않아 멈췄다(출력이 버퍼에 있어 어느 호출에서 걸렸는지는 확인하지 못했다. 쪽마다 선분이 15만~31만 개다). `get_pixmap`과 `read_contents`는 문제없다.
+
+### 질문 1. `pymupdf==2.3`의 이용 허락 조건 원문
+
+- 휠이 말하는 조건은 한 줄이다. `pymupdf-2.3.dist-info/COPYING`의 전체 내용(64바이트): `Dual Licensed - GNU AFFERO GPL 3.0 or Artifex Commercial License`. `METADATA`의 `License:` 줄과 PyPI JSON의 `info.license`도 같은 문장이다. `license_expression`·`license_files`는 비어 있고 License 분류자(classifier)는 없다.
+- `pymupdf-2.3.dist-info/licenses/GNU_AFFERO_GPL_3.0.txt`(34,520바이트, sha256 `57c8ff33…1399d6`)는 GNU의 AGPL 3.0 원문과 **주소 표기 3곳(`http://` 대 `https://`)만 다르다**(`diff`로 4·646·661줄). 덧붙인 조건(§7의 additional terms)은 이 파일에도 `COPYING`에도 없다. GitHub `pymupdf/PyMuPDF`의 `2.3` 태그 `COPYING`과 sha256이 같다.
+- 휠 안의 README(`METADATA` 820~825줄) 원문: `**Open source** — [GNU AGPL v3](https://www.gnu.org/licenses/agpl-3.0.html). Free for open-source projects.` / `**Commercial** — separate commercial licences available from [Artifex](…) for proprietary applications.`
+- 문서 "License and Copyright" 원문: `PyMuPDF and MuPDF are now available under both, open-source AGPL and commercial license agreements. Please read the full text of the AGPL license agreement, available in the distribution material (file COPYING) and on the GNU license page, to ensure that your use case complies with the guidelines of the license. If you determine you cannot meet the requirements of the AGPL, please contact Artifex for more information regarding a commercial license.`
+- "3.0만"인지 "3.0 또는 그 뒤 판"인지는 휠의 문장(`GNU AFFERO GPL 3.0`)만으로는 가려지지 않는다. `pymupdf4llm/helpers/pymupdf_rag.py`의 머리말은 `either version 3 of the License, or (at your option) any later version`이라고 적지만 다른 파일에는 그런 문구가 없다.
+- 상용 허락의 조건과 값은 공개돼 있지 않다. `https://artifex.com/licensing` 원문: `Each Artifex commercial license is crafted based on your individual use case.` 알려면 판매사에 문의해야 한다(**사람 확인 필요**. 문의하지 않았다).
+- GitHub API가 돌려준 저장소 이용 허락은 `pymupdf/PyMuPDF`, `ArtifexSoftware/pymupdf_layout`, `pymupdf/pymupdf4llm` 셋 다 `AGPL-3.0`이고 셋 다 공개 저장소다(GitHub가 저장소의 이용 허락 파일을 보고 붙인 값이다).
+
+AGPL 3.0에서 이번 판정에 쓰는 조항(원문, `https://www.gnu.org/licenses/agpl-3.0.txt`):
+
+- §0: `To "modify" a work means to copy from or adapt all or part of the work in a fashion requiring copyright permission, other than the making of an exact copy. The resulting work is called a "modified version" of the earlier work or a work "based on" the earlier work.` / `A "covered work" means either the unmodified Program or a work based on the Program.`
+- §0: `To "propagate" a work means to do anything with it that, without permission, would make you directly or secondarily liable for infringement under applicable copyright law, except executing it on a computer or modifying a private copy.` / `To "convey" a work means any kind of propagation that enables other parties to make or receive copies. Mere interaction with a user through a computer network, with no transfer of a copy, is not conveying.`
+- §2: `This License explicitly affirms your unlimited permission to run the unmodified Program. The output from running a covered work is covered by this License only if the output, given its content, constitutes a covered work.`
+- §2: `You may make, run and propagate covered works that you do not convey, without conditions so long as your license otherwise remains in force.`
+- §5 c): `You must license the entire work, as a whole, under this License to anyone who comes into possession of a copy.` (고친 판이나 "work based on the Program"을 소스로 넘길 때의 조건)
+- §5 끝 문단: `A compilation of a covered work with other separate and independent works, which are not by their nature extensions of the covered work, and which are not combined with it such as to form a larger program, in or on a volume of a storage or distribution medium, is called an "aggregate" … Inclusion of a covered work in an aggregate does not cause this License to apply to the other parts of the aggregate.`
+- §8: `You may not propagate or modify a covered work except as expressly provided under this License. Any attempt otherwise to propagate or modify it is void, and will automatically terminate your rights under this License`. 이어서 위반을 그치면 되살아나는 조건(저작권자가 그친 날부터 60일 안에 알리지 않으면 영구히, 처음 통지를 받은 경우 30일 안에 고치면 영구히)이 있다.
+- §9: `You are not required to accept this License in order to receive or run a copy of the Program.`
+- §13: `Notwithstanding any other provision of this License, if you modify the Program, your modified version must prominently offer all users interacting with it remotely through a computer network (if your version supports such interaction) an opportunity to receive the Corresponding Source of your version`. 곧 네트워크 조항은 **프로그램을 고쳤을 때**, 그 고친 판과 네트워크로 주고받는 사용자에게 걸린다.
+
+### 질문 2. 함께 깔리는 패키지, 올라오는 코드, `--no-deps`
+
+- `pip install pymupdf==2.3`이 까는 것은 13개다(pip 포함): `pymupdf 2.3`, `pymupdf_layout 2.3`, `pymupdf4llm 2.3`, `onnxruntime 1.32.0`, `numpy 2.5.5`, `networkx 3.7`, `PyYAML 6.0.5`, `psutil 7.2.2`, `tabulate 0.10.0`, `protobuf 7.37.1`, `flatbuffers 26.12.11`, `packaging 26.4`, `pip 24.0`. `pymupdf`의 `Requires-Dist`는 `networkx`, `numpy`, `onnxruntime`, `pyyaml`, `pymupdf-layout==2.3`, `pymupdf_layout==2.3`, `psutil`, `tabulate`, `pymupdf4llm==2.3` 9줄이다.
+- **두 패키지의 조건**: 2.3은 빈 패키지라 조건을 따질 코드가 없다(위 "먼저 알릴 것" 1). 그 코드가 옮겨 간 `pymupdf` 2.3 휠에는 이용 허락 선언이 하나뿐이다(질문 1의 한 줄). 판매사 FAQ(`…/faq/index.html`)도 `PyMuPDF4LLM has the same license as PyMuPDF and MuPDF: either GNU AGPL or a commercial license from Artifex.`라고 적는다. 따로 "상업 목적 사용 금지"를 적은 파일은 설치본에 없다(`pymupdf/layout`·`pymupdf4llm`의 `.py` 75개에서 `licen`·`polyform`·`copyright`를 찾으면 4개 파일만 걸리고 넷 다 `pymupdf4llm/helpers/`의 AGPL 머리말이다. `pymupdf/layout/`의 파일에는 이용 허락 문구가 하나도 없다).
+  - 참고: 빈 패키지가 되기 전의 `pymupdf-layout 1.28.2`는 PyPI에서 License 줄이 같은 이중 허락 문장인데 분류자는 `License :: Other/Proprietary License`였다(서로 어긋난다). 2.3과는 관계없는 옛 판의 표시다.
+- **올라오는 코드**: `import pymupdf` → `pymupdf.open(stream=…)` → `page.get_pixmap(…)` → `page.read_contents()`를 한 뒤 `sys.modules`를 보면, 전체·단독 두 venv 모두 `site-packages`에서 올라온 것은 `pymupdf` 패키지의 모듈 13개뿐이다(`pymupdf`, `._build`, `._extra`, `._mupdf`, `._table_headers`, `._table_refine`, `._table_spans`, `._wxcolors`, `.extra`, `.mupdf`, `.pymupdf`, `.table`, `.utils`). **`pymupdf.layout`, `pymupdf4llm`, `onnxruntime`, `numpy`, `networkx`, `yaml`, `psutil`, `tabulate`는 올라오지 않는다.** 2024년 1쪽에서 `get_text()`, `get_text('dict')`, `get_text('words')`, `get_fonts()`를 불러도 올라오지 않는다. 전체 venv에서 `page.find_tables()`를 부르면 그때 `pymupdf.layout`, `onnxruntime`, `numpy`, `yaml`이 올라온다. (2.1의 변경 기록: `Fixed 5196: PyMuPDF 2.0 eagerly initializes layout on import`. 2.0은 import만으로 레이아웃을 올렸다는 뜻이므로 판을 2.3에서 바꾸면 다시 봐야 한다.)
+- **`--no-deps`로 그대로 도는가: 돈다.**
+  - `pip install --no-deps pymupdf==2.3`과 `pip install --no-deps -r requirements.txt`(내용 `pymupdf==2.3` 한 줄) 둘 다 `pip list`가 `pip 24.0`, `pymupdf 2.3` 두 줄이고, 설치된 PyMuPDF 판과 그 안의 MuPDF 판을 찍어 보면 `2.3 1.28.7`이다(분석 때는 두 값을 찍는 한 줄 명령으로 봤다. 그 명령은 여기에 싣지 않는다. 지금은 `.venv/bin/python -I scripts/py/render_pages.py --version`이 같은 값을 찍는다).
+  - 이 파일 "렌더링 방법"의 `render.py`를 `Z26`·`N11`의 1·5·6쪽에 `200 3`으로 돌린 PNG 18장은 전체·단독 venv에서 **sha256이 18장 모두 같다.** 크기는 `L1`·`R1`·`L3`·`R3` 1030 × 1071, `L2`·`R2` 1030 × 1186, 8비트 회색이다.
+  - "어떻게 확인했나"의 `rules.py`를 `Z26`에 돌린 표준 출력은 두 venv에서 바이트까지 같다(`cmp`). 값은 1차 1교시·2차 1교시·2차 2교시 순으로 글상자 32·27·12, 밑줄 29·25·18, 표 1·0·2, 과목 2·2·1, 단 12·12·6, 마지막 줄 `굵은 선 묶음 합계 181`. 30쪽에 32~39초 걸렸다.
+  - 글자 추출도 같다: `Z24`·`N24`의 1쪽 `get_text()`(1,820자)·`get_text('dict')`·`get_text('words')`, 7쪽 `get_text('dict')`, 1쪽 200dpi 회색 픽셀의 해시가 두 venv에서 같다(C-5b가 쓸 호출이다. 두 쪽만 봤다).
+- **`--no-deps`에서 안 되는 것**(단독 venv에서 `Z24`·`N24` 1쪽으로 확인): `page.find_tables()`는 `find_tables: exception occurred: No module named 'numpy'`를 찍고 `None`을 돌려준다(예외를 던지지 않는다). `import pymupdf.layout`과 `page.get_layout()`은 `ModuleNotFoundError: No module named 'numpy'`, `import pymupdf4llm`과 `doc.to_markdown()`은 `No module named 'tabulate'`. `import fitz`는 되지만 `FutureWarning: The fitz API is deprecated`가 나온다. `pip check`는 `pymupdf 2.3 requires …, which is not installed.` 9줄을 찍는다(전체 venv는 `No broken requirements found.`).
+
+### 질문 3. 세 쓰임의 판정
+
+**분석 담당은 법률 자문을 할 수 없다.** 아래는 원문을 읽은 사람의 판정이고, 판정마다 틀릴 수 있는 까닭을 붙였다. 원문이 답하지 않는 자리는 `애매`로 뒀다.
+
+| 쓰임 | 판정 | 근거 조항 | 이 해석이 틀릴 수 있는 까닭 |
+|---|---|---|---|
+| (가) 배포하지 않고 이 기기에서만 돌린다 | `조건 없음` | AGPL §2(고치지 않은 프로그램을 돌리는 것은 무제한 허락, 넘기지 않는 사용은 조건 없음), §9(받고 돌리는 데 이 허락을 받아들일 필요가 없다), §13(네트워크 조항은 프로그램을 고쳤을 때만) | 저작권자인 판매사는 안내에서 내부 도구와 상업 제품의 자료 처리도 AGPL 의무 또는 상용 허락의 대상처럼 말한다. 다툼이 생기면 판매사는 그 넓은 해석을 주장할 수 있고, 한국 법원이 이 조항들을 어떻게 읽을지는 확인하지 못했다 |
+| (나) 그려진 그림을 보고 옮긴 글과 쪽별 개수를 상업 서비스와 공개 저장소에 둔다 | `조건 없음` | AGPL §2(출력은 그 내용이 covered work일 때만 이 허락의 적용을 받는다), GNU FAQ `#WhatCaseIsOutputGPL`·`#GPLOutput` | 판매사 FAQ의 "상업 제품의 데이터 파이프라인에 쓰면 PDF를 읽기만 해도 AGPL 의무가 적용된다"는 문장과 "생성한 PDF와 문서 출력에 producer 표시를 남기라"는 안내를 산출물에 대한 요구로 읽을 여지가 있다(원문에는 그런 조항이 없다) |
+| (다) `import pymupdf`를 하는 우리 스크립트를 이용 허락 표시가 없는 공개 저장소에 둔다 | `애매` | 해석 A: GNU FAQ `#IfInterpreterIsGPL`·`#IfLibraryIsGPL`, AGPL §5 c) → `조건 있음`. 해석 B: AGPL §0의 "modify"·"based on" 정의, §5 끝 문단(aggregate), GNU FAQ `#MereAggregation` → `조건 없음` | A가 틀릴 수 있는 까닭: FAQ는 FSF의 의견이지 이용 허락 본문이 아니고, 라이브러리 코드를 한 줄도 담지 않은 호출 스크립트가 "based on"인지는 본문이 저작권법에 맡긴다. B가 틀릴 수 있는 까닭: 이용 허락을 쓴 FSF와 저작권자인 판매사가 둘 다 A쪽으로 말하고, 법원 판단을 확인하지 못했다 |
+
+#### (가) 이 기기에서만 돌린다: `조건 없음`
+
+- 우리가 하는 일: PyPI에서 받은 고치지 않은 휠(`pymupdf-2.3-cp311-abi3-manylinux_2_28_x86_64.whl`, 내려받은 파일의 sha256이 PyPI JSON의 값 `2750f141…3f6e22`와 같다)을 venv에 깔아 이 기기에서 돌린다. 휠·venv를 남에게 넘기지 않고, 프로그램을 고치지 않고, 네트워크로 이것과 주고받는 사용자가 없다. 웹앱 코드(`app/`, `lib/`, `scripts/`, `tests/`, `package.json`)에는 `pymupdf`라는 글자가 없다(`git grep -il pymupdf -- app lib scripts tests package.json package-lock.json` 0개).
+- 원문: §2 `This License explicitly affirms your unlimited permission to run the unmodified Program.` / `You may make, run and propagate covered works that you do not convey, without conditions so long as your license otherwise remains in force.` GNU FAQ `#NoDistributionRequirements`: 질문 `If I only make copies of a GPL-covered program and run them, without distributing or conveying them to others, what does the license require of me?` 답 `Nothing. The GPL does not place any conditions on this activity.` `#InternalDistribution`은 한 조직 안에서 사본을 만들어 쓰는 것이 배포가 아니라고 적고, 이어서 `providing copies to contractors for use off-site is distribution`이라고 적는다.
+- 이 판정이 깨지는 경우(지금은 해당 없음): PyMuPDF가 든 venv·도커 이미지·휠을 남에게 넘기거나 공개 저장소·레지스트리에 올리면 "convey"가 되어 §4~§6의 조건(이용 허락 사본과 소스 제공 등)이 붙는다. PyMuPDF를 고쳐서 네트워크 서비스로 돌리면 §13이 붙는다. `requirements.txt`에 이름과 판을 적는 것은 사본을 넘기는 것이 아니다(받는 사람이 PyPI에서 직접 받는다).
+
+#### (나) 산출물을 상업 서비스와 공개 저장소에 둔다: `조건 없음`
+
+- 원문: §2 `The output from running a covered work is covered by this License only if the output, given its content, constitutes a covered work.` GNU FAQ `#WhatCaseIsOutputGPL`: `The output of a program is not, in general, covered by the copyright on the code of the program. So the license of the code of the program does not apply to the output, whether you pipe it into a file, make a screenshot, screencast, or video.` 이어지는 예외는 `when the program displays a full screen of text and/or art that comes from the program`이다. `#GPLOutput`: `when a program translates its input into some other form, the copyright status of the output inherits that of the input it was generated from.`
+- 우리 산출물에 프로그램에서 온 내용이 있는가: 공개되는 것은 그림이 아니라 그림을 읽고 옮긴 글과 쪽별 개수(글상자·표·밑줄 수)다. 그림 자체도 `IHDR`·`pHYs`·`IDAT`·`IEND` 네 조각뿐이고 글 메타데이터(`tEXt` 등)가 없다(`render.py`가 만든 `g26-p1-L1.png`의 PNG 조각을 직접 읽음). 2026년 문제지는 글꼴이 없는 선 그림이라(위 "텍스트 추출 가능 여부": 30쪽 가운데 28쪽이 글꼴 0개) MuPDF에 든 글꼴의 글자 모양이 그림에 섞일 일도 없다. 입력(문제지)의 조건은 공공누리 제1유형이고, 그것은 이 절이 아니라 맨 위 "이용 허락" 절의 일이다.
+- 판매사의 producer 안내는 PDF에 관한 것이다. `https://artifex.com/licensing`: `When using our open-source under AGPL, you ideally should mention our open-source and include AGPL license details in the PDF metadata. You ideally should also retain the producer line in all PDFs created or modified using our open-source.`("ideally should"이고 AGPL 본문에 있는 조건이 아니다.) `https://pymupdf.io/licensing`: `Preserve the relevant copyright and producer metadata in generated PDFs and document output created from the AGPL build.` 우리는 PDF를 만들거나 고치지 않는다.
+
+#### (다) `import pymupdf`를 하는 스크립트를 이용 허락 표시 없는 공개 저장소에 둔다: `애매`
+
+지금 상태(확인한 것):
+
+- 이 파일(`docs/facts.md`)에는 `import … pymupdf`가 든 Python 글이 8곳 있다: 184줄의 한 줄짜리 `-c` 명령, heredoc 스크립트 5개(`render.py` 396줄, `cmp.py` 454줄, `space.py` 537줄, `gaps.py` 660줄, `rules.py` 767줄), 여러 줄짜리 `-c` 명령 2개(715줄, 901줄). 길이는 1~47줄이다.
+- 이 파일은 공개 저장소의 `FindBestApp/docs/facts.md`로 올라가 있다(로컬 클론의 `origin/main` `80a837d`에서 `git grep`으로 같은 8곳을 확인: `import`로 시작하는 줄 7개와 184줄의 한 줄 명령). 그 저장소에는 `LICENSE`·`COPYING`·`NOTICE` 파일이 없고(`git ls-files`에서 0개), 이 저장소의 `package.json`은 `"private": true`이고 `license` 칸이 없다.
+- 공개된 것은 PyMuPDF를 부르는 **우리 스크립트의 글**뿐이다. PyMuPDF의 코드·휠·venv는 싣지 않았고 `.py` 파일도 없다(`git ls-files | grep -c '\.py$'` 0).
+
+갈리는 해석:
+
+- **해석 A(FSF의 FAQ를 따르면 `조건 있음`)**. GNU FAQ `#IfInterpreterIsGPL` 원문: `when the interpreter is extended to provide “bindings” to other facilities (often, but not necessarily, libraries), the interpreted program is effectively linked to the facilities it uses through these bindings. So if these facilities are released under the GPL, the interpreted program that uses them must be released in a GPL-compatible way.` 같은 답의 끝: `if you choose to use GPLed Perl modules or Java classes in your program, you must release the program in a GPL-compatible way`. `#IfLibraryIsGPL`: `Yes, because the program actually links to the library. As such, the terms of the GPL apply to the entire combination. The software modules that link with the library may be under various GPL compatible licenses, but the work as a whole must be licensed under the GPL.` 이 해석이면 `import pymupdf`를 하는 스크립트는 공개하는 순간 AGPL 3.0과 양립하는 조건으로 공개해야 하고, 이용 허락 표시가 없는 지금의 공개 저장소는 그 조건을 채우지 못한다. 해야 하는 일은 그 스크립트들에 AGPL 3.0(또는 그것과 양립하는 조건)을 선언하거나, 공개 저장소에서 빼는 것이다. 소스는 이미 글로 다 드러나 있으므로 빠진 것은 선언이다. §8에 따르면 조건을 어긴 propagate는 권리를 끝내지만, 위반을 그치면 되살아나는 길이 적혀 있다(위 §8). 돌리는 것 자체는 §9에 따라 허락을 받아들이지 않아도 되는 일이라 (가)는 이 해석에서도 그대로다.
+- **해석 B(AGPL 본문만 보면 `조건 없음`)**. AGPL이 조건을 거는 대상은 "covered work"이고, 그것은 고치지 않은 프로그램이거나 §0의 뜻으로 `copy from or adapt all or part of the work in a fashion requiring copyright permission`한 결과다. 우리 스크립트의 글에는 PyMuPDF에서 베낀 코드가 없고 공개 API의 이름(`open`, `get_pixmap`, `read_contents`, `Rect`, `csGRAY` 등)을 부를 뿐이며, 라이브러리와 함께 묶어 넘기지도 않는다. 이것이 저작권법에서 허락이 필요한 "adapt"인지는 AGPL 본문이 정하지 않는다. FSF 스스로도 `#MereAggregation`에서 `Where's the line between two separate programs, and one program with two parts? This is a legal question, which ultimately judges will decide.`라고 적는다. 이 해석이면 따로 공개된 호출 스크립트에는 조건이 없다.
+- 판매사의 말은 A쪽이거나 그보다 넓다. `https://artifex.com/licensing`의 비교표에서 AGPL 칸은 `Full source code disclosure (including your app code)`다.
+
+판정을 `애매`로 둔 까닭: 본문(§0)은 B로 읽을 여지를 남기고, 이용 허락을 쓴 쪽(FSF)의 공식 FAQ와 저작권자(판매사)의 안내는 A다. 어느 쪽이 맞는지는 원문만으로 가려지지 않는다.
+
+사람이 정할 것(분석 담당은 고르지 않는다): ① 공개하는 Python 스크립트에 AGPL 3.0과 양립하는 이용 허락을 선언한다(공개 저장소에 이용 허락을 선언하는 일). ② PyMuPDF를 부르는 스크립트를 공개 저장소에서 뺀다. ③ 판매사에 상용 허락을 문의한다. ④ 렌더러를 바꾼다. ②를 고를 때 알아 둘 것: `scripts/py/`는 `export-ignore`로 빠지지만, **이 파일에 실린 8곳은 이미 공개 이력(`80a837d`와 그 앞 커밋)에 있다.** 앞으로 올리는 판에서 빼도 이력에는 남고, 이력에서 지우려면 강제 push가 필요하다(`CLAUDE.md`의 사람 확인 대상).
+
+- 해석 A에서도 웹앱 코드까지 AGPL이 되는가: 웹앱은 PyMuPDF를 부르지 않고 그 산출물(JSON)만 읽는다((나)). 한 저장소에 함께 있다는 것만으로는 §5 끝 문단의 "aggregate"에 해당한다고 읽었다. 다만 이것도 분석 담당의 읽기이고, 판매사의 `including your app code`가 무엇까지 가리키는지는 그 쪽에 적혀 있지 않다.
+
+### 판매사의 말과 원문
+
+판매사의 안내는 이용 허락 본문이 아니다. 휠에 든 조건은 덧붙인 조항 없는 AGPL 3.0 전문이다(질문 1). 서로 다른 자리를 나란히 적는다.
+
+| 판매사의 문장(출처) | AGPL 3.0 원문 | 차이 |
+|---|---|---|
+| `Use in proprietary software` — AGPLv3 `No` (`https://pymupdf.io/licensing` 비교표) | §2 `You may make, run and propagate covered works that you do not convey, without conditions` | 원문은 넘기지 않는 사용에 조건을 두지 않는다. 판매사는 독점 소프트웨어에 쓰는 것 전체를 안 된다고 적는다 |
+| `Use PyMuPDF in proprietary software, internal tools, or customer-facing products without exposing your source code under AGPL obligations.`(상용 허락의 설명, 같은 쪽) | §2, GNU FAQ `#InternalDistribution`·`#GPLRequireSourcePostedPublic`(`You are free to make modifications and use them privately, without ever releasing them.`) | 내부 도구는 원문에서 소스 공개 의무가 생기는 경우가 아니다 |
+| `You cannot deploy our open-source as part of a server-based application or service, without disclosing your own application’s full source code under AGPL to any users interacting with it.` (`https://artifex.com/licensing`) | §13 `if you modify the Program, your modified version must prominently offer all users interacting with it remotely …` | 원문의 네트워크 조항은 "프로그램을 고쳤을 때"로 시작한다. 판매사의 문장에는 그 조건이 없다. `https://pymupdf.io/licensing`은 `If you deploy the AGPL version in a networked product, users interacting with it must receive the corresponding source code under the AGPL.`이라고 적는다(역시 고쳤는지를 묻지 않는다). 우리 웹앱은 PyMuPDF를 서버에서 돌리지 않으므로 어느 쪽으로 읽어도 지금은 해당이 없다 |
+| `If you're using it as part of a commercial product's data pipeline (even if it's just parsing PDFs for a RAG system), the AGPL obligations apply. Contact Artifex to evaluate your situation and discuss commercial licensing.` (`…/faq/index.html`, PyMuPDF4LLM 항목) | §2 출력 문장, §2 넘기지 않는 사용 | 어떤 의무가 적용되는지는 적지 않았다. 원문대로면 넘기지 않고 돌리는 한 채울 의무가 없다 |
+| `Full source code disclosure (including your app code)` (`https://artifex.com/licensing` 비교표의 AGPL 칸) | §5 c) `You must license the entire work, as a whole, under this License`(work based on the Program을 넘길 때), §5 끝 문단(aggregate는 제외) | 원문은 "프로그램에 바탕을 둔 저작물"을 넘길 때의 조건이다. 무엇이 거기에 드는지가 (다)의 갈림이다 |
+| `Any modifications to our open-source must be disclosed under the AGPL` (`https://artifex.com/licensing`) | §2, GNU FAQ `#GPLRequireSourcePostedPublic` | 원문은 고친 판을 넘기거나(§5) 네트워크로 쓰게 할 때(§13)만 요구한다. 우리는 고치지 않는다 |
+
+- `https://artifex.com/licensing` 머리의 비교 그림(`AGPL License` / `Commercial License`가 네 번 되풀이되는 자리)은 글이 아니라 그림이어서 읽지 못했다.
+
+### 질문 밖: 기획이 알아 둘 것
+
+- 판과 출처: `pymupdf 2.3`은 2026-12-18에 올라온 PyPI의 최신 판이다(2.0 2026-10-19, 2.1 2026-11-02, 2.2 2026-11-25). `pymupdf.mupdf_version`은 `1.28.7`이고 `pymupdf/_build.py`의 `mupdf_location`은 `https://mupdf.com/downloads/archive/mupdf-1.28.7-source.tar.gz`다. 휠은 `files.pythonhosted.org`에서 받는다. `Requires-Python: >=3.11`, 휠 태그는 `cp311-abi3-manylinux_2_28_x86_64`다(macOS arm64, Linux aarch64, Windows 휠도 있다. 이 기기의 Linux x86_64만 깔아 봤다).
+- 크기: 휠 69,048,430바이트. 깔린 `pymupdf/`가 116MB(그 가운데 `layout/` 51MB, `libmupdf.so.28.7` 36MB, `_mupdf.so` 15MB). venv 전체는 단독 130MB, 전체 291MB다(`du --apparent-size`. pip 16MB 포함). `--no-deps`로 줄어드는 것은 161MB이고 `onnxruntime`(78MB)·`numpy`(43MB)·`networkx`(19MB)가 대부분이다.
+- `pymupdf-lite`라는 패키지가 PyPI에 따로 있다(2.0~2.3, 같은 이중 허락 문장, `requires_dist` 없음, Linux x86_64 휠 25,894,651바이트). 설치 문서: `The default is to build/install pymupdf-lite. To build/install pymupdf instead: Set PYMUPDF_SETUP_PATH_LAYOUT …`. 레이아웃·4llm을 뺀 빌드로 보이나 **깔아 보지 않았다**(V-4와 C-2a의 값은 `pymupdf`로 잰 것이고, `--no-deps`로 충분해서 시험하지 않았다).
+- 판매사는 README에서 `There are no telemetry calls, no licence validation callbacks, no cloud dependencies of any kind in the open-source AGPL build or the commercial build.`라고 적는다. 네트워크를 막고 돌려 확인하지는 않았다.
+- 한글·오피스 문서를 여는 `pymupdf.office`(PyMuPDF Office)는 상용 전용이다(`https://pymupdf.io/licensing`: `PyMuPDF Office is commercial only. There is no AGPL option`). 통계 자료의 `.hwp`를 읽는 데 쓰지 않는다.
+
+### 개발에 주는 뜻(권고)
+
+- backlog의 갈래로는 **갈래 2**다((가)·(나) `조건 없음`, (다) `애매`). 기준 15(`scripts/py/`의 `export-ignore`)를 더하고, 메인 세션이 "`scripts/py/`와 facts.md에 실린 스크립트의 공개 여부와 이용 허락 표시"를 `확인 대기`로 더한다. **기준 15는 `scripts/py/`만 뺀다. 이 파일에 이미 실려 공개된 8곳은 그대로 남는다**는 것을 그 항목에 적어 둔다.
+- 설치 명령은 `--no-deps`를 쓴다: `python3 -m venv .venv && .venv/bin/pip install --no-deps -r scripts/py/requirements.txt`(내용 `pymupdf==2.3`). 기준 1의 "`pip list`에 `pymupdf`와 `pip`뿐"과 `2.3 1.28.7`이 그대로 맞는다. `pip check`는 9줄을 찍으며 실패하므로 검사에 넣지 않는다.
+- `scripts/py/`의 스크립트는 `import pymupdf` 뒤 `open`, `get_pixmap`, `read_contents`, `Rect`, `csGRAY`만 쓴다. `find_tables`, `get_layout`, `to_markdown`, `pymupdf4llm`, `pymupdf.layout`은 `--no-deps`에서 안 되고(`find_tables`는 예외 없이 `None`을 준다), `import fitz`는 경고가 나온다. 2026년 쪽에는 `get_text`·`find_tables`를 부르지 않는다(위 "먼저 알릴 것" 4).
+- 판 확인(기준 5)은 `pymupdf.__version__ == '2.3'`으로 하면 된다. MuPDF 판(`pymupdf.mupdf_version`)도 함께 찍어 두면 그림이 달라졌을 때 까닭을 찾기 쉽다.
+- C-5b(글자가 추출되는 회차)도 `--no-deps`로 된다(`get_text`·`get_text('dict')`·`get_text('words')`가 두 venv에서 같았다. 2024년 1·7쪽만 봤다).
+- 새로 쓰는 문서(`docs/transcription.md` 등)에 명령을 적는 것은 괜찮지만, (다)가 정해지기 전에는 `import pymupdf`가 든 스크립트 글을 공개되는 문서에 더 싣지 않는 편이 사람의 결정을 좁히지 않는다. 이 절은 그래서 시험 스크립트를 글로만 적었다. 판을 찍는 한 줄 명령도 싣지 않는다(처음에는 이번 사이클의 backlog 기준 1에 적혀 있던 것을 따라 이 절에도 그대로 적었다. 그러나 그 줄은 커밋된 backlog에는 없던 것, 곧 이미 공개된 글이 아니었으므로 사이클 6 재수정에서 글로 바꿨다. 판은 `scripts/py/render_pages.py --version`으로 본다).
+- PyMuPDF가 든 것(휠, venv, 도커 이미지)을 저장소·배포물·레지스트리에 넣지 않는다. 넣으면 (가)의 `조건 없음`이 깨진다. `.venv/`는 이미 `.gitignore`에 있다.
+
+### 확인하지 못한 것
+
+- (다)에서 어느 해석이 맞는지. 원문으로 가려지지 않는다. 법률가의 검토나 판매사 문의가 필요하면 **사람 확인 필요**다(문의·가입은 하지 않았다).
+- 한국 저작권법과 법원이 AGPL의 "convey"·"based on"을 어떻게 다루는지(찾아보지 않았다).
+- 상용 허락의 조건과 값(공개돼 있지 않다).
+- PyPI 패키지 화면의 표시(자동 요청이 막혀 JSON만 읽었다), `https://artifex.com/licensing` 머리의 비교 그림.
+- 공개 저장소의 지금 상태를 GitHub에서 직접 보지는 않았다(로컬 클론의 `origin/main`으로 봤다).
+- 휠에 함께 든 다른 저작물(MuPDF가 묶어 쓰는 라이브러리와 글꼴, ONNX 모델)의 개별 조건. 휠에는 AGPL 전문 말고 다른 고지 파일이 없다. 휠을 넘기지 않는 한 (가)·(나)에는 영향이 없다고 봤다.
+- `pymupdf-lite`의 동작, Python 3.12.3·Linux x86_64 말고 다른 환경, 2026년 쪽에서 오래 걸린 호출이 무엇이었는지.
+
+### 돌린 명령
+
+```sh
+S=<스크래치>/c4a-analysis   # 저장소 밖. 이번에는 /tmp/claude-1000/s/060626955064/scratchpad/c4a-analysis
+python3 -m venv "$S/venv-full"   && "$S/venv-full/bin/pip"   install pymupdf==2.3
+python3 -m venv "$S/venv-nodeps" && "$S/venv-nodeps/bin/pip" install --no-deps pymupdf==2.3
+cat "$S/venv-full/lib/python3.12/site-packages/pymupdf-2.3.dist-info/COPYING"
+curl -sS -o "$S/web/agpl-3.0.txt" https://www.gnu.org/licenses/agpl-3.0.txt
+diff <(tr -d '\r' < "$S/venv-full/lib/python3.12/site-packages/pymupdf-2.3.dist-info/licenses/GNU_AFFERO_GPL_3.0.txt") "$S/web/agpl-3.0.txt"
+curl -sS -o "$S/web/pypi-pymupdf-2.3.json" https://pypi.org/pypi/pymupdf/2.3/json   # pymupdf-layout, pymupdf4llm도 같은 꼴
+"$S/venv-nodeps/bin/pip" list; "$S/venv-nodeps/bin/pip" check
+# render.py와 rules.py는 이 파일의 heredoc을 그대로 "$S/scripts/"에 옮겨 두 venv의 python -I 로 돌렸다
+for v in full nodeps; do for p in 1 5 6; do "$S/venv-$v/bin/python" -I "$S/scripts/render.py" "$Z26" "$N11" $p 200 3 "$S/img-$v/g26"; done; done
+(cd "$S/img-full" && sha256sum *.png) > "$S/h-full.txt"; (cd "$S/img-nodeps" && sha256sum *.png) > "$S/h-nodeps.txt"; cmp "$S/h-full.txt" "$S/h-nodeps.txt"
+for v in full nodeps; do "$S/venv-$v/bin/python" -I "$S/scripts/rules.py" "$Z26" > "$S/rules-$v.out"; done; cmp "$S/rules-full.out" "$S/rules-nodeps.out"
+git -C /home/user/project/workspace ls-files | grep -ciE '(^|/)(LICEN[SC]E|COPYING|NOTICE)'
+git -C /home/user/project/workspace grep -nE '^import .*pymupdf' origin/main -- FindBestApp/docs/facts.md
+```
+
+- `Z26`·`N11`·`Z24`·`N24`는 `docs/backlog.md` C-4a의 줄임말이다. `sys.modules` 확인과 `--no-deps`에서 안 되는 호출 확인은 스크래치의 일회용 스크립트 둘로 했다(import 전후의 `sys.modules` 차이를 찍는 것, 호출마다 성공·실패와 걸린 시간을 찍는 것). 저장소에 두지 않았다.
+
 ## 경쟁 앱
 
 - 기출넷, 뉴비티, 전문자격증 기출문제 앱 등이 있다. "무료 문제 + 유료 해설(인앱 결제)" 또는 광고 구조다. (확인 2026-12-24, App Store 소개문)
@@ -1043,5 +1204,7 @@ for b in p.get_text('dict')['blocks']:
 - 2014~2025년 문제지에 2026년에 없던 구조가 있는지: 글상자 밖의 표, 병합된 칸, 글상자·표와 보기 사이의 글, 보기 안의 표·글상자, 묶음 문항, 그림, `<sub>`로 적을 아래첨자(C-2a 분석은 2026년 30쪽만 봤다)
 - `package.json`에 `"type": "module"`을 넣었을 때 `next dev`·`next start`가 그대로 도는지, Node 24·26에서 `.ts` 스크립트 실행의 조건이 22.23.2와 같은지(C-2a 분석은 22.23.2에서 lint·test·build와 스크립트 실행만 돌렸다)
 - 2013년 자료에 공공누리가 실제로 적용되는지(공지는 "2013년 자료부터", 해당 게시글에는 마크가 없다)
+- AGPL 라이브러리(PyMuPDF)를 `import`만 하는 스크립트를 따로 공개할 때 AGPL과 양립하는 이용 허락을 붙여야 하는지(FSF의 FAQ는 그렇다고 하고, AGPL 본문은 저작권법에 맡긴다. "PyMuPDF 이용 허락 (C-4a 분석)"의 (다). 사람 확인 필요)
+- PyMuPDF 상용 허락의 조건과 값(공개돼 있지 않다. 판매사 문의가 필요하다), `pymupdf-lite`의 동작(깔아 보지 않았다)
 - 2026년 제37회 접수·응시자 수(통계자료에 아직 없다)
 - 개인 개발자의 실제 수익 규모(공개 자료를 찾지 못했다)

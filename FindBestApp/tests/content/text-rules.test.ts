@@ -257,11 +257,16 @@ describe("수식 안팎", () => {
     for (const text of ["$g()$", "$a ~ b$", "$f(1, 2)$", "$100{,}000{,}000$", "$x$ 는 $y$"]) {
       expect({ text, errors: replaced(STEM, text) }).toEqual({ text, errors: [] });
     }
-    // 수식 바로 뒤의 ` %`는 수식 밖이다.
-    const after = messagesAt(replaced(STEM, "$x$ %"), STEM);
+    // 수식 바로 뒤는 수식 밖이다: 닫는 `$` 다음의 `) %`와 ` ~`는 잡힌다.
+    const after = messagesAt(replaced(STEM, "$x$) %"), STEM);
     expect(after).toHaveLength(1);
     expect(after[0]).toContain("% 앞");
-    expect(after[0]).toContain("1곳(첫 자리: 4번째 글자)");
+    expect(after[0]).toContain("1곳(첫 자리: 5번째 글자)");
+    const tilde = messagesAt(replaced(STEM, "$x$ ~3"), STEM);
+    expect(tilde).toHaveLength(1);
+    expect(tilde[0]).toContain("1곳(첫 자리: 4번째 글자)");
+    // 수식 바로 뒤의 ` %`는 공백 앞이 숫자도 닫는 괄호도 아니므로 잡지 않는다(C-4a 수용 기준 12).
+    expect(replaced(STEM, "$x$ %")).toEqual([]);
   });
 
   test("수식 쉼표는 수식 안에서만 본다", () => {
@@ -316,6 +321,35 @@ const TABLE_C: { line: string; text: string; includes: string }[] = [
   { line: "태그 꼴", text: "<br />", includes: "태그" },
   { line: "달러 글자", text: "US$100", includes: "$" },
 ];
+
+describe("% 앞 공백은 공백 앞 글자가 숫자이거나 닫는 괄호일 때만 오류다(C-4a 수용 기준 12)", () => {
+  test.each(["60 %를", "( ㄱ ) %", "연 5 %", "(6) %의", "0 %"])("오류: [%s]", (text) => {
+    const messages = messagesAt(replaced(STEM, text), STEM);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("% 앞을 띄지 않습니다");
+  });
+
+  test.each(["(단위: %)", "비율 %", "(단위:%)", "60%를", "( ㄱ )%", "증가율(단위 : %)", "%는 백분율"])(
+    "통과: [%s]",
+    (text) => {
+      expect(replaced(STEM, text)).toEqual([]);
+    },
+  );
+
+  test("자리는 공백의 자리다. 한 글에 여러 곳이면 한 줄로 모은다", () => {
+    const messages = messagesAt(replaced(STEM, "비율 %는 60 %이고 ( ㄱ ) %"), STEM);
+    expect(messages).toEqual([
+      "1번: 글 규칙에 어긋납니다: % 앞을 띄지 않습니다(예: 60%를): 2곳(첫 자리: 9번째 글자)",
+    ]);
+  });
+
+  test("보기, 글상자 항목, 표 칸에서도 같다", () => {
+    for (const path of [CHOICE_4, BOX_ITEM, CELL]) {
+      expect(replaced(path, "(단위: %)")).toEqual([]);
+      expect(replaced(path, "( ㄱ ) %").map((error) => error.path)).toEqual([path]);
+    }
+  });
+});
 
 describe("표 C: 공백·좁은 틈·그 밖을 지문에 바꿔 넣으면 걸린다", () => {
   test.each(TABLE_C)("$line: [$text]", ({ text, includes }) => {

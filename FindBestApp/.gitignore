@@ -9,6 +9,8 @@ playwright-report/
 *.log
 .DS_Store
 content/raw/
+# 콘텐츠 작업물(렌더링한 그림, 독립 재옮김 파일). 커밋하지 않는다
+content/work/
 
 # TypeScript·Next.js가 만드는 파일
 next-env.d.ts

@@ -406,22 +406,104 @@ function finish(result: SpawnSyncReturns<string>): RunResult {
   };
 }
 
+export type ContentScript = "content:check" | "content:structure" | "content:diff";
+
 /**
- * 검사 명령을 돌린다. `package.json`의 `content:check`에 적힌 명령을 그대로 읽어 쓴다
- * (npm을 거치지 않아 빠르다. npm을 거치는 길은 `runNpmCheck`로 한 번 따로 본다).
+ * 콘텐츠 명령을 돌린다. `package.json`의 `scripts`에 적힌 명령을 그대로 읽어 쓴다
+ * (npm을 거치지 않아 빠르다. npm을 거치는 길은 `runNpmScript`로 따로 본다).
  */
-export function runCheck(args: string[]): RunResult {
+export function runScript(script: ContentScript, args: string[]): RunResult {
   const pkg = readJson(path.join(ROOT, "package.json")) as { scripts: Record<string, string> };
-  const [bin, ...baseArgs] = pkg.scripts["content:check"].split(" ");
-  if (bin !== "node") throw new Error(`content:check가 node로 시작하지 않는다: ${bin}`);
+  const [bin, ...baseArgs] = pkg.scripts[script].split(" ");
+  if (bin !== "node") throw new Error(`${script}가 node로 시작하지 않는다: ${bin}`);
   return finish(
     spawnSync(process.execPath, [...baseArgs, ...args], { cwd: ROOT, encoding: "utf8" }),
   );
 }
 
+/** `npm run <script> -- <args>`를 그대로 돌린다. */
+export function runNpmScript(script: ContentScript, args: string[]): RunResult {
+  return finish(spawnSync("npm", ["run", script, "--", ...args], { cwd: ROOT, encoding: "utf8" }));
+}
+
+/** 검사 명령(`content:check`)을 돌린다. */
+export function runCheck(args: string[]): RunResult {
+  return runScript("content:check", args);
+}
+
 /** `npm run content:check -- <args>`를 그대로 돌린다. */
 export function runNpmCheck(args: string[]): RunResult {
-  return finish(
-    spawnSync("npm", ["run", "content:check", "--", ...args], { cwd: ROOT, encoding: "utf8" }),
-  );
+  return runNpmScript("content:check", args);
 }
+
+/** 표본에서 그 번호의 문항이 `questions`의 몇째인지. 없으면 던진다. */
+export function questionIndex(draft: Draft, number: number): number {
+  const index = draft.questions.findIndex((question: Draft) => question.number === number);
+  if (index === -1) throw new Error(`${number}번 문항이 없다`);
+  return index;
+}
+
+/** 원본의 구조 요약(커밋된 것). 문항의 글이 아니라 쪽별 개수다. */
+export const STRUCTURE_PATH = path.join(ROOT, "content", "structure", "gongin", "2026.json");
+
+export interface StructureMutation {
+  /** docs/backlog.md C-4a 수용 기준 9의 줄 이름. */
+  row: string;
+  what: string;
+  apply: (draft: Draft) => void;
+  /** 나와야 하는 어긋남(쪽, 종류, 원본 값, 옮긴 파일 값). 순서대로 정확히 이것뿐이다. */
+  expected: { page: number | null; kind: string; source: string; transcribed: string }[];
+}
+
+/** C-4a 수용 기준 9의 다섯 줄. 표본을 한 군데씩 어긋나게 한다. */
+export const STRUCTURE_MUTATIONS: StructureMutation[] = [
+  {
+    row: "가",
+    what: "1번의 blocks를 []로",
+    apply: (d) => {
+      d.questions[questionIndex(d, 1)].blocks = [];
+    },
+    expected: [{ page: 1, kind: "글상자", source: "5", transcribed: "4" }],
+  },
+  {
+    row: "나",
+    what: "9번 지문의 <u>·</u>를 뺌",
+    apply: (d) => {
+      const question = d.questions[questionIndex(d, 9)];
+      question.stem = question.stem.replace("<u>", "").replace("</u>", "");
+    },
+    expected: [{ page: 1, kind: "밑줄", source: "1", transcribed: "0" }],
+  },
+  {
+    row: "다",
+    what: "40번 표의 마지막 행을 뺌",
+    apply: (d) => {
+      d.questions[questionIndex(d, 40)].blocks[0].items[7].rows.pop();
+    },
+    expected: [{ page: 6, kind: "표", source: "3 × 5", transcribed: "2 × 5" }],
+  },
+  {
+    row: "라",
+    what: "38번의 page를 5로",
+    apply: (d) => {
+      d.questions[questionIndex(d, 38)].page = 5;
+    },
+    expected: [
+      { page: 5, kind: "밑줄", source: "1", transcribed: "2" },
+      { page: 6, kind: "밑줄", source: "1", transcribed: "0" },
+    ],
+  },
+  {
+    row: "마",
+    what: "5번의 page를 2로",
+    apply: (d) => {
+      d.questions[questionIndex(d, 5)].page = 2;
+    },
+    // 5번에는 글상자도 밑줄도 없으므로 1쪽의 개수는 그대로다. 2쪽은 5번 하나뿐이라 원본의 3·4와 어긋난다.
+    expected: [
+      { page: null, kind: "쪽 순서", source: "5번 2쪽", transcribed: "6번 1쪽" },
+      { page: 2, kind: "글상자", source: "3", transcribed: "0" },
+      { page: 2, kind: "밑줄", source: "4", transcribed: "0" },
+    ],
+  },
+];

@@ -192,3 +192,38 @@ test('"글 문법" 문구가 구현과 같다: 공백이 낀 태그 꼴은 오�
   }
   expect(stemMessages("A < B > C & D")).toEqual([]);
 });
+
+describe("C-4a에서 고친 두 군데(수용 기준 12)", () => {
+  test("% 줄: 표와 정규식 설명이 구현과 같다", () => {
+    const narrow = section.slice(section.indexOf("### 2."), section.indexOf("### 3."));
+    expect(narrow).toContain("| 숫자나 닫는 괄호 `)` 뒤의 `%` 앞을 띄지 않는다 |");
+    expect(narrow).toContain("정규식 `(?<=[0-9)]) %`로 본다");
+    expect(narrow).toContain("공백 앞 글자가 숫자이거나 닫는 괄호 `)`일 때만 오류다");
+    for (const piece of ["`(단위: %)`", "`비율 %`", "`(단위:%)`", "`60 %를`", "`( ㄱ ) %`"]) {
+      expect(narrow, piece).toContain(piece);
+    }
+    // 문서에 적힌 정규식으로 가른 결과와 검증기가 가른 결과가 같다.
+    const written = /정규식 `(\(\?<=[^`]+)`로 본다/.exec(narrow);
+    expect(written).not.toBeNull();
+    const pattern = new RegExp(written?.[1] ?? "");
+    for (const text of ["60 %를", "( ㄱ ) %", "(단위: %)", "비율 %", "(단위:%)", "60%를", "$x$ %"]) {
+      expect({ text, caught: stemMessages(text).length > 0 }).toEqual({ text, caught: pattern.test(text) });
+    }
+    expect(stemMessages("60 %를")).toHaveLength(1);
+    expect(stemMessages("( ㄱ ) %")).toHaveLength(1);
+    expect(stemMessages("(단위: %)")).toEqual([]);
+  });
+
+  test("규칙 10: 머리 기호 뒤는 원문 간격과 관계없이 한 칸 띈다", () => {
+    const manual = section.slice(section.indexOf("### 3."));
+    expect(manual).toContain(
+      "10. **머리 기호(`○`, `-`, `ㄱ.`, `1.`, `가.`) 뒤는 원문 간격과 관계없이 한 칸 띈다.**",
+    );
+    expect(manual).not.toContain("보통 띄어쓰기");
+  });
+
+  test("문서 머리가 절차 문서(docs/transcription.md)를 가리킨다", () => {
+    const head = doc.slice(0, doc.indexOf("\n## 형식\n"));
+    expect(head).toContain("`docs/transcription.md`");
+  });
+});

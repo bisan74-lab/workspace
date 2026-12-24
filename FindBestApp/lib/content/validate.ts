@@ -12,6 +12,8 @@ interface Ctx {
   errors: ContentError[];
   /** 메시지 머리에 붙는 말. 문항 안에서는 `40번: `. */
   label: string;
+  /** 글 규칙(./text-rules.ts)을 볼지. 끄면 구조와 글 문법만 본다. */
+  textRules: boolean;
 }
 
 /** 파일의 맨 위 값 자체가 어긋났을 때의 path. */
@@ -130,8 +132,10 @@ function checkRichText(
   }
   const parsed = parseRichText(value);
   if (!parsed.ok) report(ctx, path, `글 문법에 어긋납니다: ${parsed.message}`);
-  for (const message of checkRichTextRules(value, { grammarOk: parsed.ok, boxItem })) {
-    report(ctx, path, `글 규칙에 어긋납니다: ${message}`);
+  if (ctx.textRules) {
+    for (const message of checkRichTextRules(value, { grammarOk: parsed.ok, boxItem })) {
+      report(ctx, path, `글 규칙에 어긋납니다: ${message}`);
+    }
   }
   return parsed.ok ? value : undefined;
 }
@@ -503,7 +507,7 @@ function checkSubjects(ctx: Ctx, value: unknown): number | undefined {
     }
     // 과목 이름도 그림에서 옮긴 글이다. 글 문법은 없고 글 규칙만 본다.
     const name = readName(ctx, subject, path, "name");
-    if (name !== undefined) {
+    if (name !== undefined && ctx.textRules) {
       for (const message of checkNameRules(name)) {
         report(ctx, key(path, "name"), `글 규칙에 어긋납니다: ${message}`);
       }
@@ -548,7 +552,7 @@ function checkQuestions(
     const path = at("questions", i);
     const number = validQuestionNumber(item);
     const inQuestion: Ctx = {
-      errors: ctx.errors,
+      ...ctx,
       label: number === undefined ? "번호를 알 수 없는 문항: " : `${number}번: `,
     };
     checkQuestion(inQuestion, item, path, pageCount);
@@ -593,14 +597,22 @@ function checkQuestions(
   }
 }
 
+export interface ValidateOptions {
+  /**
+   * 글 규칙(같은 모양 글자, 공백, 좁은 틈)을 볼지. 기본은 본다.
+   * 두 옮김을 견줄 때(./diff.ts)만 끈다: 글 규칙에 어긋난 옮김도 구조가 맞으면 견줄 수 있어야 한다.
+   */
+  textRules?: boolean;
+}
+
 /**
  * 교시 파일을 검증한다. 맞으면 `SessionFile`로 좁혀 돌려주고, 어긋나면 어긋난 곳을 모두 돌려준다.
  * path는 `questions[18].blocks[0].items[7].headerRows`처럼 키는 점, 배열 자리는 대괄호로 잇는다.
  * 문항 안에서 난 오류의 메시지는 `40번: `으로 시작한다.
  */
-export function validateSessionFile(data: unknown): SessionFileResult {
+export function validateSessionFile(data: unknown, options: ValidateOptions = {}): SessionFileResult {
   const errors: ContentError[] = [];
-  const ctx: Ctx = { errors, label: "" };
+  const ctx: Ctx = { errors, label: "", textRules: options.textRules ?? true };
 
   const root = expectObject(
     ctx,

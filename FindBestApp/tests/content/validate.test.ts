@@ -421,3 +421,49 @@ describe("validateSessionFile: 표(병합 칸과 글상자 밖의 표는 2026년
     expect(pathsOf(draft)).toEqual([`${T}.headerRows`, `${T}.headerCols`]);
   });
 });
+
+describe("validateSessionFile: 글 규칙을 끄는 옵션(두 옮김을 견줄 때 쓴다)", () => {
+  const violating = () => {
+    const draft = sampleDraft();
+    draft.questions[0].stem = "60 %를 사용ㆍ수익";
+    draft.questions[0].blocks[0].items[0].text = "ㅇ 동그라미를 한글로 적음";
+    draft.questions[18].blocks[0].items[7].rows[1][1].text = "C동  320번지";
+    draft.subjects[0].name = "부동산학개론 ";
+    return draft;
+  };
+
+  test("기본은 글 규칙을 본다", () => {
+    expect(new Set(pathsOf(violating()))).toEqual(
+      new Set([
+        "questions[0].stem",
+        "questions[0].blocks[0].items[0].text",
+        "questions[18].blocks[0].items[7].rows[1][1].text",
+        "subjects[0].name",
+      ]),
+    );
+  });
+
+  test("textRules: false이면 글 규칙에만 어긋난 파일이 통과한다", () => {
+    const draft = violating();
+    const result = validateSessionFile(draft, { textRules: false });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value).toBe(draft);
+  });
+
+  test("textRules: false여도 구조와 글 문법은 본다", () => {
+    const draft = violating();
+    draft.questions[0].choices.pop();
+    draft.questions[1].stem = "짝이 없는 $";
+    draft.questions[2].stem = "① 보기 표식이 아닌 지문";
+    draft.questions[2].choices[0] = "① 보기 표식";
+    const result = validateSessionFile(draft, { textRules: false });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.map((error) => error.path)).toEqual([
+        "questions[0].choices",
+        "questions[1].stem",
+        "questions[2].choices[0]",
+      ]);
+    }
+  });
+});
