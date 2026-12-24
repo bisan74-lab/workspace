@@ -1191,6 +1191,358 @@ git -C /home/user/project/workspace grep -nE '^import .*pymupdf' origin/main -- 
 
 - `Z26`·`N11`·`Z24`·`N24`는 `docs/backlog.md` C-4a의 줄임말이다. `sys.modules` 확인과 `--no-deps`에서 안 되는 호출 확인은 스크래치의 일회용 스크립트 둘로 했다(import 전후의 `sys.modules` 차이를 찍는 것, 호출마다 성공·실패와 걸린 시간을 찍는 것). 저장소에 두지 않았다.
 
+## 화면을 만들기 전에 확인한 것 (W-1 분석)
+
+(확인 2026-12-24. 질문은 `docs/backlog.md` W-1 "분석할 것" 1~3이다. **이 절은 법률 자문이 아니다.** 질문 1의 판정은 공공누리 원문과 공단의 공지를 읽고 적은 것이고, 틀리면 사업이 흔들리는 자리라 원문 문장을 그대로 옮겼다. 분석 담당의 읽기는 "해석"이라고 적었다. 로그인·가입·신청·문의는 하지 않았다. 큐넷에서 문제지·정답 파일은 받지 않았고 2013년 자료는 열지 않았다. Next의 동작은 스크래치에 푼 저장소 사본(`git archive HEAD`, `93b5a5f`)에 일회용 예를 만들어 빌드하고 띄워서 봤다. 저장소에서는 `build`·`dev`를 돌리지 않았다.)
+
+### 본 것
+
+- 공공누리(`https://www.kogl.or.kr`) 화면 14개: 유형안내 `/info/license.do`, 제1유형 일반증서 `/info/licenseType1.do`(안에 "공공누리 일반증서"와 "공공누리 이용약관" 두 탭), AI유형 일반증서 `/info/licenseTypeAi.do`, 저작권정책 `/etc/copyright.do`, 사이트 이용약관 `/etc/clause.do`, 이용안내 `/info/userGuide.do`, 공공저작물 자유이용 `/info/freeUse.do`, 공공누리란 `/info/introduce.do`, 공지 `/news/noticeView.do?dataIdx=64`, 자료실 `/edu/eduDataView.do?dataIdx=125`, 자주하는 질문 `/info/faqList.do`와 그 갈래 셋(`?mstIdx=KOGL_005&dataGroup=2` 10건, `KOGL_019` 10건, `KOGL_007` 3건. 모두 1쪽뿐).
+- 공공누리 첨부 1개: 자료실 125번의 `공공저작물 저작권 관리 및 이용지침 해설서(신판).pdf`(`/edu/eduDataFileDown.do?dataIdx=125&dataFileIdx=1`, 7,612,661바이트, sha256 `db3cce22…996219`, 92쪽. 문화체육관광부 고시 제2019-0006호의 해설서다. **2019년 판이라 제0유형·AI유형(2026년 신설)이 없다**).
+- 큐넷(`https://www.q-net.or.kr`): 공지 상세(artlSeq 5259160)와 2026년 문제지 게시글 상세(artlSeq 5281124. 둘 다 위 "큐넷 공인중개사 자료 위치"의 POST), **공지에 붙은 첨부 `공공누리 적용 알림(공인중개사).pdf`**(`fileDown('bbs/Q004/Q004_2253870', '공공누리 적용 알림(공인중개사).pdf', '2253870')`, 36,780바이트, sha256 `9076cc84…fb7b40`, 1쪽), 이용약관 `man001.do?id=agreement&gSite=L&gId=08`, 대문 `/`, 기출문제 게시판 화면 `cst003.do?id=cst00309&gSite=L&gId=08`.
+- 받은 화면과 첨부는 스크래치 `w1-analysis/`의 `web-kogl/`, `web-qnet/`, `dl-qnet-notice/`, `dl-kogl-guide/`에 있다(지워질 수 있다. 저장소와 `content/raw/`에는 두지 않았다). HTML은 태그를 뗀 글로 바꿔 읽었고, PDF 둘은 저장소 `.venv`의 PyMuPDF로 글자를 꺼낸 뒤 인용한 쪽(공지 1쪽, 해설서의 쪽 번호 75·81 = PDF의 83·89번째 쪽)을 그림으로 그려 눈으로 맞춰 봤다(스크립트는 싣지 않는다).
+- 보낸 요청은 21개다(공공누리 15, 큐넷 6). 요청 사이 1.5~2초, `User-Agent`는 일반 브라우저 값 하나.
+- Next: 설치본 16.5.3의 문서 `node_modules/next/dist/docs/app/`(`api-reference/functions/generate-static-params.md`, `…/file-conventions/route-segment-config/{index,dynamicParams,ensureStatic}.md`, `…/file-conventions/page.md`, `…/config/next-config-js/cacheComponents.md`, `…/cli/next.md`, `…/functions/generate-metadata.md`, `…/functions/not-found.md`)와, 스크래치 사본에서 돌린 빌드 12번(로그는 스크래치의 `build0.log`~`build9.log`).
+- 브라우저: `~/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell`(`--version`이 `Google Chrome for Testing 159.0.8154.6`).
+
+### 먼저 알릴 것(예상과 달랐던 것)
+
+1. **공공누리 마크 그림은 이용자가 자기 화면에 붙일 수 없다.** 공공누리 자주하는 질문의 원문: `공공누리 유형마크는 공공저작물을 개방하는 공공기관에서 이용범위를 안내하기위해 1~4유형 마크를 부착하며 이용자는 부착할 수 없습니다.` 출처 표시는 글로 한다. 기준 10의 "마크 그림은 … 확인했을 때만 쓴다"는 **쓰지 않는다**로 정해진다.
+2. **큐넷 공지(artlSeq 5259160)에는 첨부 PDF가 있고, 거기에 공단이 직접 채운 출처 표시 문장이 있다.** 앞 사이클은 본문 한 문장만 봤다. 첨부의 전문(글자 추출과 그림이 같다): 제목 `전문자격 기출문제 공공누리 적용 알림`, 본문 `“본 저작물(기출문제, 최종정답)은 ‘한국산업인력공단’에서 ‘(2013년 자료부터)’ 공공누리 제1유형으로 개방(작성자: 인문교육출제부)하였으며, 해당 저작물은 ‘한국산업인력공단, Q-Net 자격별 자료실’에서 무료로 다운받으실 수 있습니다.”` 그 아래에 공공누리 제1유형 마크 그림이 하나 있다. 곧 공단이 꼽은 값은 기관 `한국산업인력공단`, 작성자 `인문교육출제부`, 받는 곳 `Q-Net 자격별 자료실`이다. **작성자와 자료실 주소는 지금의 종목 정의·교시 파일에 없는 값이다**(아래 "수용 기준에 주는 뜻" 2).
+3. **온라인에서는 출처 사이트로 가는 링크가 조건이다.** 제1유형 이용조건 원문: `온라인에서 출처 웹사이트에 대한 하이퍼링크를 제공하는 것이 가능한 경우에는 링크를 제공하여야 합니다.` 기준 10은 `큐넷`과 `q-net.or.kr`을 "글자로" 요구할 뿐이라, 글자만 있고 `<a href>`가 없어도 통과한다.
+4. **JSX에서 글과 값을 섞어 쓰면 미리 만든 HTML에 `<!-- -->`가 끼어, 기준이 찾는 글자열이 HTML에서 이어지지 않는다.** `<h1>{year}년 제{round}회 {name}</h1>`의 HTML은 `<h1>2026<!-- -->년 제<!-- -->37<!-- -->회 <!-- -->공인중개사</h1>`였고 `grep -c "2026년 제37회"`가 0이었다. 값을 한 문자열로 만들어 넣으면(템플릿 문자열) `<a href="/gongin/2026">2026년 제37회</a>`로 이어진다. jsdom의 `textContent`는 주석을 건너뛰므로 **`npm test`는 통과하고 HTML을 grep하는 검증만 떨어진다.**
+5. **`lib/exams/`가 `scripts/content-files.ts`(`checkExamsDir`)를 가져오면 `next build`가 깨진다.** 그 파일 28줄의 `path.resolve(import.meta.dirname, "..")`에서 `TypeError: The "paths[0]" argument must be of type string. Received undefined`가 나고 `Failed to collect configuration for /[exam]`로 끝난다(Turbopack이 묶은 서버 코드에서는 `import.meta.dirname`이 `undefined`다). vitest에서는 같은 import가 돌기 때문에 **테스트는 통과하고 빌드만 실패한다.** `scripts/`는 이 항목에서 고치지 않으므로 읽기 계층은 `lib/content/`의 것(`checkExamsFolder`, 검증기 셋)만 쓰고 폴더 읽기는 `lib/exams/`에 새로 쓴다.
+6. **`cacheComponents`를 켜면 기준 5를 채울 수 없다.** 켜면 `dynamicParams`가 빌드 오류이고(`Route segment config "dynamicParams" is not compatible with nextConfig.cacheComponents`), `dynamicParams`를 빼고 `notFound()`에 맡기면 없는 주소(`/gongin/1999`, `/nope`, `/nope/2026`)가 **상태 코드 200**으로 404 화면을 낸다. 켜지 않는다.
+7. **`dynamicParams = false`를 빼먹어도 빌드 출력은 한 글자도 다르지 않다.** 둘 다 `● /gongin`, `● /gongin/2026`이다. 빼먹으면 없는 주소를 요청 때 그리며(서버가 그때 폴더를 읽는다. 404이긴 하다) 빌드 때와 다른 폴더를 볼 수 있다.
+8. **세로로 긴 쪽에서는 `scrollWidth ≤ 390`이 가로 넘침을 놓친다.** 스크롤 막대가 15px를 차지해 배치 너비가 375가 되면 380px짜리 상자가 넘치는데도 `scrollWidth`는 380이다. `--hide-scrollbars`로 띄우면 `clientWidth`가 390이 되어 기준의 글 그대로 볼 수 있다(아래 질문 3의 스크립트가 그렇게 한다).
+9. 이 기기의 헤드리스 브라우저는 `--no-sandbox` 없이는 뜨지 않는다(`FATAL … No usable sandbox!`). 그리고 **다른 프로젝트의 `chrome-headless-shell`·`electron` 프로세스가 같은 시간에 돌고 있었다.** 이름으로 끝내지(`pkill`) 말고 자기가 띄운 PID만 끝낸다.
+
+### 질문 1. 출처 표시의 조건
+
+제1유형의 조건 원문(`https://www.kogl.or.kr/info/licenseType1.do`의 "공공누리 이용약관" 탭, 제목 `공공누리 제 1유형의 이용조건`. 같은 문장이 `/info/license.do`의 "제1유형 개별조건"에도 있다):
+
+- `위 공공누리에 따라 이용자는 다음에서 제시하는 조건을 준수할 경우 공공저작물을 상업적 활용 여부에 관계없이 무료로 자유롭게 이용하고 2차적 저작물 작성 등 변형하여 이용할 수 있습니다.`
+- 출처 표시 의무 1: `이용자는 공공저작물을 이용할 경우, 다음과 같이 출처 또는 저작권자를 표시해야 합니다.` / `ex) "본 저작물은 'OOO(기관명)'에서 'OO년' 작성하여 공공누리 제O유형으로 개방한 '저작물명(작성자:OOO)'을 이용하였으며, 해당 저작물은 'OOO(기관명), OOO(홈페이지 주소)'에서 무료로 다운받으실 수 있습니다."` / `* 위 내용은 예시이므로 작성연도 및 해당 기관명과 홈페이지 주소, 작성자명 기입`
+- 출처 표시 의무 2: `온라인에서 출처 웹사이트에 대한 하이퍼링크를 제공하는 것이 가능한 경우에는 링크를 제공하여야 합니다.`
+- 출처 표시 의무 3: `이용자는 공공기관이 이용자를 후원한다거나 공공기관과 이용자가 특수한 관계에 있는 것처럼 제3자가 오인하게 하는 표시를 해서는 안됩니다.`(원문은 `3 .이용자는`으로 시작한다)
+- 저작인격권의 존중: `공공저작물을 변경 이용하는 경우에도 저작인격권을 존중하는 범위 내에서 이용하여야 합니다.` 예시 셋 가운데 둘째: `연구보고서의 연구성과나 통계수치 등을 수정하여 제3자로 하여금 착오를 불러일으킬 수 있는 경우`
+- 공공기관의 면책: `공공기관은 공공저작물의 정확성이나 지속적인 제공 등을 보장하지 않습니다.` / `공공기관은 이용자가 공공저작물을 이용함으로써 발생할 수 있는 어떠한 손해나 불이익에 대해서도 공공기관 및 그 직원은 책임을 지지 않습니다.`
+- 이용허락조건 위반의 효과: `이용자는 공공누리의 이용허락의 조건 중 어느 하나라도 위반한 경우 이용허락이 자동으로 종료되며, 이용자는 즉시 공공저작물의 이용을 중단해야 합니다.`
+- 같은 화면 "공공누리 일반증서" 탭(요약): `이 저작물은 영리 목적으로 이용할 수 있습니다.` / `공공누리 저작물의 이용조건은 변경될 수 있습니다. 다만 이용자가 이용조건 변경전 사용하셨다면 해당저작물 한해 용도변경 없이 계속 이용할 수 있습니다.` / `이용자가 이용조건 위반 후 지속적으로 공공저작물을 이용할 경우 저작권 침해가 성립되므로 형사상, 민사상 책임을 부담 하실 수 있습니다.` / `이용자가 저작물을 보유하고 있는 공공기관으로부터 별도의 이용허락을 받은 경우 공공누리 조건을 적용하지 않으셔도 됩니다.`
+
+같은 사이트의 다른 화면이 출처 표시에 대해 말하는 것(원문):
+
+- 저작권정책(`/etc/copyright.do`. 한국문화정보원이 자기 저작물에 건 정책이다): `공공누리 제1유형부터 제4유형은 출처(발행연도, 해당 공공기관명과 홈페이지 URL, 저작물 작성자의 성명이 표시된 경우에는 그 성명도 포함)를 반드시 표시하여야 합니다.`
+- 이용안내(`/info/userGuide.do`): `그러나 자유이용의 경우에도 반드시 저작물의 출처를 구체적으로 표시 하여야 합니다.` 예시가 셋이다. 예시 1은 위 `ex)` 문장, 예시 2 `본 저작물은 공공누리 제[유형번호]유형에 따라 [기관명(사이트 URL), 작성자:OOO]의 공공저작물을 이용하였습니다.`, 예시 3 `* 출처 - [기관명], [사이트명(사이트상세 URL)]`.
+- 자주하는 질문(`/info/faqList.do?mstIdx=KOGL_005&dataGroup=2`) 7번 `출처표시는 어떻게 하는 건가요?`: `누구나 해당 저작물의 출처를 명확히 알 수 있도록 표기하여 주시면 됩니다.` 상세 표시 예시는 위 `ex)` 문장이고 간략 표시 예시는 `출처: 공공누리`, `출처: 문화체육관광부`다. 이어서 `※ 주의사항 - 공공누리 유형마크를 부착하는 것이 아니라 제공 기관(저작자), 출처(홈페이지 주소)등을 표시하는 것이므로 유의하시기 바랍니다. - 공공누리 유형마크는 공공저작물을 개방하는 공공기관에서 이용범위를 안내하기위해 1~4유형 마크를 부착하며 이용자는 부착할 수 없습니다.`
+- 같은 갈래 8번 `공공저작물을 사용할 때 공공누리 마크를 부착하면 되나요?`: `공공누리 마크는 자유이용이 가능한 저작물임을 알려주기 위해 기관에서 부착하는 것이므로 공공저작물 이용자는 공공누리 표시를 부착하는 것이 아니라, 공공누리 유형의 이용조건에 맞게 이용하시되 출처(저작권자)를 표시하셔야 합니다.`
+- 같은 갈래 6번: `제공한 공공기관명으로 표시하시면 됩니다. 참고로 공공기관 외 원작자 성명이 있다면 둘을 함께 표시하는 것이 바람직합니다 .`
+- 자주하는 질문(`…mstIdx=KOGL_019&dataGroup=2`) 2번 `이용하고 있는 공공저작물에 대한 재이용허락을 할 수 있나요?`: `공공누리가 적용된 공공저작물을 이용하는 이용자가 동일한 유형을 부착하여 다시 제공하는 '재이용허락'은 허용되지 않고 있습니다. 재이용자는 해당 저작물의 이용조건을 확인 후 이용해야 합니다.`
+- 2019년 해설서 붙임 1 `공공누리 제1유형(저작권자 표시)의 이용조건`(81쪽)의 출처 표시 의무는 가)~라) 넷이다. 차례대로: `이용자는 공공저작물을 이용하는 경우, 이를 제공한 기관명과 작성자(해당 저작물에 표기된 바에 따름), 공표된 연도(발행일 기준) 등을 표시하여야 합니다.` / `온라인에서 출처 웹사이트에 대한 하이퍼링크를 제공하는 것이 가능한 경우에는 링크를 제공하여야 합니다.` / `자료를 제공한 공공기관이 이용자를 후원한다거나 공공기관과 이용자가 특수한 관계에 있는 것처럼 제3자가 오인할 수 있는 표시를 해서는 안 됩니다.` / `자료를 제공한 공공기관의 홈페이지에서 무료로 다운로드가 가능한 자료인 경우에는 다른 사람이 쉽게 알 수 있도록 표시하여야 합니다.` 지금 사이트의 조건문에는 가)와 라)가 따로 없고 그 내용이 `ex)` 문장에 들어 있다. 해설서 75쪽 Q&A: `이용자는 출처표시를 텍스트로 해 주시면 됩니다. 공공누리 마크는 공공저작물의 이용조건 명시를 위하여 제공자(저작권자)가 붙이는 것입니다.`
+- 같은 해설서가 실은 지침 조문(7쪽): `제19조【공공누리 이용약관의 준수】공공누리가 적용된 공공저작물을 이용하려는 자는 그 이용약관을 준수하여야 한다.` / `제20조【출처의 명시】공공저작물을 이용하는 자는 법 제37조 및 공공누리 이용조건에 따라 해당 공공저작물의 출처를 명시하여야 한다.` / `제21조【본질적 내용 등의 변경금지】공공저작물을 이용하는 자는 공공저작물을 변경할 경우 저작인격권을 침해할 수 있는 본질적인 내용의 변경 또는 저작자의 명예를 훼손하여서는 아니 된다.`
+
+큐넷 쪽(원문):
+
+- 공지(artlSeq 5259160. 제목 `(공지사항) 공공누리 적용 알림(2013년부터)`, 담당부서 `전문자격국 인문교육출제부`, 등록일 `2026.04.09`) 본문은 `공인중개사 국가자격시험 "시험문제지, 최종정답"이 공공누리 1유형으로 적용(2013년 자료부터)됨을 알려드립니다.` 한 문장이다. 더 붙은 조건은 없다. 첨부의 전문은 위 "먼저 알릴 것" 2에 있다(조건을 더 거는 글은 없고, 공단이 `ex)` 문장을 자기 값으로 채운 것이다).
+- 2026년 문제지 게시글(artlSeq 5281124. 담당부서 `전문자격국 인문교육출제부`, 등록일 `2026.11.02`) 본문의 글은 두 문장뿐이다: 제1유형 마크(`new_img_opentype01.png`, alt `공공누리 1유형`) 옆 `본 공공저작물은 공공누리 "출처표시" 조건에 따라 이용할 수 있습니다.`, AI 마크(`new_img_opentype10.png`, alt `공공누리 인공지능 학습용`) 옆 `본 저작물은 '인공지능 학습용 데이터'로 이용할 경우에 한하여 자유롭게 이용할 수 있습니다.` 더 붙은 조건은 없다.
+- 큐넷 이용약관(2014-06-02 시행) 제11조: `회원은 공단 사이트의 사전 승낙 없이 서비스를 이용하여 어떠한 영리행위도 할 수 없습니다.` 제4조의 `회원`은 `공단 사이트에 개인정보를 제공하여 회원등록을 한 자`다. 저작권이나 게시 자료의 재이용을 다루는 조항은 약관에 없다(`저작`·`복제`·`출처`로 찾아 0건). **해석**: 이 조항은 회원에게 거는 것이고 우리는 가입하지 않고 공개 게시판만 받는다. 문제지·정답의 영리 이용은 공단이 건 공공누리 제1유형이 허락한다. 그래도 자료를 받으려고 큐넷에 가입하지는 않는다(이미 `CLAUDE.md`와 분석 담당의 규칙이 그렇다).
+
+AI유형(원문, `/info/license.do`의 "AI유형 개별조건"과 `/info/licenseTypeAi.do`):
+
+- `'인공지능 학습용 데이터'로 이용할 경우에 한하여 공공저작물을 자유롭게 이용할 수 있습니다. 단, 아래 조건을 준수하여햐 합니다.` / `1. 공공저작물과 동일하거나 실질적으로 유사한 산출물이 생성되지 않도록 기술적 조치 등 필요` / `2. 산출물이 공공저작물을 직접 인용하는 경우 출처명시를 위한 기술적 조치 등 필요` / `3. 공공저작물을 학습한 인공지능 모델의 상업적 이용은 가능하나 공공저작물을 이용해 제작한 인공지능 학습용 데이터의 재판매는 금지`
+- `이용자는 AI유형이 표시된 공공저작물을 ‘인공지능 학습용 데이터’로 이용할 목적이 아닌 경우 함께 표시된 기존 공공누리 유형의 이용조건을 준수하여야 합니다.`
+- `* (인공지능 학습용 데이터) 「인공지능 발전과 신뢰 기반 조성 등에 관한 기본법」 제2조제12호에 따라 인공지능의 개발·활용 등에 사용되는 데이터`
+
+물음별 답:
+
+| 물음 | 답 | 확인한 정도 |
+|---|---|---|
+| 출처 표시에 무엇을 적어야 하는가 | 조건문이 "하여야 한다"로 적은 것은 `출처 또는 저작권자`의 표시, 온라인이면 출처 사이트로 가는 링크, 오인 표시 금지 셋이다. 무엇을 적는지는 `ex)` 문장과 그 아래 `작성연도 및 해당 기관명과 홈페이지 주소, 작성자명 기입`이 말한다: 기관명, 작성 연도, 유형, 저작물 이름, 작성자, 홈페이지 주소, 무료로 받을 수 있다는 말 | 원문 직접 확인 |
+| 무엇이 의무이고 무엇이 권장인가 | 원문은 항목마다 의무·권장을 가르지 않는다. 같은 사이트가 `출처: 문화체육관광부`(기관명뿐)도 예시로 들고, 2019년 해설서와 저작권정책은 기관명·작성자·연도·주소를 "표시하여야"로 적는다. **해석**: 어디까지가 최소인지는 원문으로 가려지지 않는다. 그래서 `ex)` 문장의 칸을 모두 채우는 쪽(가장 좁게 읽은 쪽)을 "꼭 들어갈 요소"로 삼았다. 공단도 공지 첨부에서 그 꼴로 적었다 | 원문 직접 확인 + 해석 |
+| 권장 문구가 있는가 | 있다. 위 `ex)` 문장(이용안내의 예시 1)이고, 공단이 그 문장을 채운 것이 공지 첨부다 | 직접 확인 |
+| 고쳐 쓴(옮겨 적은) 자료에 붙는 표시 의무가 있는가 | 제1유형 조건문에 "변경했음을 표시하라"는 조항은 **없다**(일반증서 두 탭과 유형안내에서 `변경`이 나오는 곳은 저작인격권 문단과 이용조건 변경 문단뿐이다). 있는 것은 저작인격권 존중(착오를 불러일으키는 수정 금지), 지침 제21조, 그리고 재이용허락 불가다. 가공 자료가 공단의 공식 문제·정답으로 오인되지 않게 하라는 것은 위 "이용 허락" 절의 정책브리핑 줄이 근거다(이번에 다시 읽지 않았다) | 직접 확인(조항이 없음) + 해석 |
+| 금지된 표시가 있는가 | 있다: 공공기관이 후원하거나 특수한 관계인 것처럼 오인하게 하는 표시. 그리고 이용자는 유형마크를 붙일 수 없고, 같은 유형을 붙여 다시 제공할 수 없다 | 원문 직접 확인 |
+| 공공누리 마크 그림을 이용자가 써도 되는가 | **안 된다**(자주하는 질문 7·8번, 해설서 75쪽) | 원문 직접 확인 |
+| 큐넷 공지·2026년 게시글에 더 붙은 조건이 있는가 | 없다. 본문은 위에 옮긴 문장이 전부다. 공지 첨부는 조건이 아니라 출처 표시 문장의 값(작성자, 받는 곳)을 준다 | 직접 확인 |
+| AI 마크가 이용자에게 지우는 조건이 있는가 | 인공지능 학습용 데이터로 쓸 때만 위 세 조건이 붙는다. 그 목적이 아니면 함께 붙은 제1유형의 조건을 따른다. 문제를 화면에 싣는 W-1에는 AI유형의 조건이 걸리지 않는다. **해석**: 문항을 모델에 넣어 해설을 쓰게 하는 일(C-6)이 "학습용 데이터로 이용"인지는 원문이 말하지 않는다. 어느 쪽이든 제1유형이 변형과 2차적 저작물 작성을 허락한다 | 원문 직접 확인 + 해석 |
+
+**꼭 들어갈 요소**(회차 쪽의 출처 표시. 기준 10 첫 줄의 "나머지"가 이것이다)
+
+| # | 요소 | 화면에 나올 글 | 값이 오는 곳 | 근거 |
+|---|---|---|---|---|
+| 1 | 기관 | `한국산업인력공단` | 교시 파일·종목 정의의 `publisher` | `ex)`의 기관명 |
+| 2 | 저작물 이름 | `2026년 제37회 공인중개사` + `시험문제지`, `최종정답` 두 낱말 | `exam.year`·`exam.round`·`exam.name` + 고정 낱말 | `ex)`의 저작물명. 공단 공지 첨부는 `기출문제, 최종정답`, 게시글 본문과 받은 파일 이름은 `시험문제지`·`최종정답`이라 적는다 |
+| 3 | 작성 연도 | `2026년에 작성` 꼴(회차의 연도) | `exam.year` | `ex)`의 `'OO년' 작성`. 해설서 가)의 `공표된 연도` |
+| 4 | 유형 | `공공누리 제1유형`. **공단이 그 유형으로 "개방한" 자료라는 꼴로** 적는다 | 고정 글(문구 파일) | `ex)`의 `공공누리 제O유형으로 개방한` |
+| 5 | 작성자 | `작성자: 인문교육출제부` | **파일에 없다.** 공단 공지 첨부의 값 | `ex)`의 `(작성자:OOO)`, `작성자명 기입`, 해설서 가). 좁게 읽은 해석이다(아래 "수용 기준에 주는 뜻" 2) |
+| 6 | 원본이 있는 곳 | `큐넷`, `q-net.or.kr`, `자격별 자료실`, 무료로 내려받을 수 있다는 말 | 고정 글 | `ex)`의 뒷부분, 해설서 라), 공지 첨부의 `Q-Net 자격별 자료실` |
+| 7 | 큐넷으로 가는 링크 | 6의 글에 건 `<a href="https://www.q-net.or.kr/">`(글자만으로는 모자란다) | 고정 주소 | 출처 표시 의무 2 |
+| 8 | 옮겨 적은 자료라는 말 | `옮겨 적은 것` | 고정 글 | 저작인격권 문단(착오), "이용 허락" 절의 정책브리핑 줄, `CLAUDE.md` |
+
+- 권고 문구(분석 담당이 `ex)` 문장과 공단의 공지 첨부를 본떠 지은 것이다. 원문이 아니다): `이 회차의 문제와 정답은 한국산업인력공단이 2026년에 작성하여 공공누리 제1유형으로 개방한 「2026년 제37회 공인중개사 시험문제지」와 「2026년 제37회 공인중개사 최종정답」(작성자: 인문교육출제부)을 옮겨 적은 것입니다. 원본은 한국산업인력공단 큐넷(q-net.or.kr)의 자격별 자료실에서 무료로 내려받을 수 있습니다.` 둘째 문장의 `큐넷(q-net.or.kr)`에 링크를 건다. 기준 10이 찾는 여섯 글자열(`공인중개사`, `2026년 제37회`, `한국산업인력공단`, `공공누리 제1유형`, `큐넷`, `q-net.or.kr`)이 모두 들어 있다.
+- 링크로 쓸 수 있는 주소 둘을 요청해 봤다(둘 다 GET 200): 대문 `https://www.q-net.or.kr/`(`/index.jsp`로 넘기는 359바이트짜리 화면), 공인중개사 기출문제 게시판 `https://www.q-net.or.kr/cst003.do?id=cst00309&gSite=L&gId=08`(제목 `기출문제내려받기 목록 | Q-net`). 게시글 상세는 POST라 링크로 걸 수 없다. 게시판 주소는 종목마다 다른 값이라 종목 정의에 있어야 맞는데 지금은 없다. W-1에서는 대문 주소를 쓰는 것이 기준 1("값은 파일에서 온다")과 부딪치지 않는다. **해석**: 조건문의 `출처 웹사이트`는 사이트를 가리키므로 대문 링크로 조건을 채운다고 읽었다.
+- 연도·회차·종목 이름은 한 문자열로 만들어 넣는다("먼저 알릴 것" 4).
+
+**쓰면 안 되는 표현**(W-1의 화면 어디에도. 꼬리말과 404 화면 포함)
+
+| # | 표현 | 까닭 | 근거 |
+|---|---|---|---|
+| 1 | 공단·큐넷과의 관계를 말하는 낱말: `후원`, `제휴`, `협력`, `협약`, `파트너`, 그리고 `공단`·`큐넷`·`Q-Net` 바로 뒤의 `인증`·`승인`·`지정`·`제공`·`감수`·`공인`·`공식` | 공공기관이 후원하거나 특수한 관계인 것처럼 읽힌다 | 출처 표시 의무 3(원문) |
+| 2 | 우리 것을 공식이라 부르는 꼴: `공식 기출`, `공식 CBT`, `공식 앱`, `공식 사이트`, `공식 서비스`, `공식 제공`, `공식 인증`, `공식 지정`, `공식 해설` | 같다. `공식`은 공단의 것을 가리킬 때만 쓴다(꼬리말의 `공식 문제지와 최종정답은 큐넷에서`) | 출처 표시 의무 3 + 해석 |
+| 3 | 공공누리 마크 그림과 공단·큐넷의 로고 그림(`<img>`의 `src`·`alt`에 `kogl`, `opentype`, `opencode`가 든 것 등) | 이용자는 유형마크를 붙일 수 없다. 로고는 관계를 오인하게 한다 | 자주하는 질문 7·8번(원문). 로고는 해석(상표 쪽은 찾아보지 않았다) |
+| 4 | 우리 쪽이 이용을 허락하는 꼴: `조건에 따라 이용할 수 있습니다`(공단 게시글의 문장을 우리 화면에 옮겨 붙인 것), `이 사이트의 자료는 공공누리 …`, `KOGL`, `인공지능 학습용`, `AI유형` | 같은 유형을 붙여 다시 제공하는 재이용허락은 허용되지 않는다. 공공누리는 공단의 원본에 붙은 것이고, 옮겨 적은 우리 자료에 붙은 것이 아니다 | 자주하는 질문(KOGL_019) 2번(원문) + 해석 |
+| 5 | 원문과 같다고 보증하는 꼴: `원문과 동일`, `원문과 같`, `원본 그대로`, `오류 없`, `정확성을 보장` | 옮겨 적은 자료라 다를 수 있고, 착오를 일으키면 저작인격권 문단에 걸린다. 공단도 정확성을 보장하지 않는다 | 저작인격권 문단, 면책 문단(원문) + 해석 |
+
+- 1의 낱말은 부정문으로도 쓰지 않는다(예: "후원을 받지 않습니다"). 법이 막아서가 아니라 검사를 단순하게 하려는 권고다. 꼬리말은 기준 10이 적은 대로 "운영하는 곳이 아니다"로 말한다.
+- 검증 담당이 쓸 수 있는 검사(받은 HTML에서 `<!-- -->`를 지운 글에 돌린다. 한 줄도 찍히지 않아야 한다). 권고 문구 2문장·꼬리말 3문장·화면 글 2줄에 돌려 0줄, 나쁜 예 11줄에 돌려 11줄이 걸리는 것을 확인했다:
+
+```sh
+grep -nE '후원|제휴|협력|협약|파트너|(공단|큐넷|Q-?[Nn]et) ?(인증|승인|지정|제공|감수|공인|공식)|공식 ?(기출|CBT|앱|사이트|서비스|제공|인증|지정|해설)|조건에 따라 이용할 수 있습니다|인공지능 학습용|AI ?유형|KOGL|kogl|opentype|opencode|원문과 (동일|같)|원본 그대로|오류 없|정확성을 보장'
+```
+
+- 이 목록은 W-1의 화면에 맞춘 것이다. 뒤 항목에서 뜻이 다른 같은 낱말이 필요해지면(로그인의 "본인 인증", AI 해설의 "공단 공식 해설 아님") 그때 다시 정한다. 지금 정규식은 "공단 공식 해설 아님"에 걸린다.
+
+### 질문 2. Next 16.5.3의 쓰는 법
+
+스크래치 사본에 `lib/exams/probe.ts`(폴더를 `node:fs`로 읽는 일회용 계층), `app/[exam]/page.tsx`, `app/[exam]/[year]/page.tsx`를 만들어 봤다. 아래에서 "확인"은 그 빌드·서버에서 본 것이고 "문서"는 설치본 문서의 문장이다.
+
+미리 만들기와 404:
+
+- 쪽 파일에서 `generateStaticParams`를 내보내면 돌려준 값마다 빌드 때 쪽이 만들어진다. 동기 함수여도 되고 배열을 돌려준다(문서: `generateStaticParams should return an array of objects`). `[exam]/[year]/page.tsx`는 두 마디를 한 번에 `{ exam: "gongin", year: "2026" }` 꼴로 돌려주면 된다(문서의 "Generate params from the bottom up"). **값은 모두 문자열이다**(`year`도 `"2026"`).
+- 목록에 없는 주소를 404로 하려면 두 쪽 파일에 `export const dynamicParams = false`를 둔다(문서: `false: Dynamic route segments not included in generateStaticParams will return a 404.`). `next.config.ts`는 고칠 것이 없다.
+- 확인(환경 변수 없는 빌드 + `next start`): `/` 200, `/gongin` 200, `/gongin/2026` 200(모두 `text/html; charset=utf-8`), `/gongin/2025`·`/gongin/1999`·`/gongin/abc`·`/nope`·`/nope/2026`·`/GONGIN`·`/favicon.ico`·`/gongin/2026/1-1` 404(`text/html`, `app/not-found.tsx`의 한글 화면, 제목 `페이지를 찾을 수 없습니다 | 국가전문자격 기출 CBT`). `/gongin/`·`/gongin/2026/`은 308로 끝의 빗금을 뗀 주소로 넘긴다. 이때 서버 로그에 읽기 계층의 호출이 0번이다(요청 때는 폴더를 읽지 않는다).
+- `dynamicParams`를 빼면(기본값 `true`) 없는 주소도 404이긴 하지만 요청 때 쪽을 그린다: 서버 로그에 `RoundPage params={"exam":"gongin","year":"1999"}`와 읽기 계층 호출이 찍혔다. 빌드 출력은 같다("먼저 알릴 것" 7). 확인하려면 `grep -rn "dynamicParams" app`으로 본다.
+- 빈 폴더(`CONTENT_EXAMS_DIR=<빈 폴더>`)와 없는 폴더를 준 빌드는 성공한다(`generateStaticParams`가 빈 배열). 출력은 `● /[exam]`, `● /[exam]/[year]` 두 줄이고 아래에 주소가 없다. 그 서버에서 `/` 200, `/gongin`·`/gongin/2026`·`/nope` 404였다.
+- 개발 서버(`next dev`)에서도 같은 주소들이 200/404였다(한 번 띄워 6개 주소만 봤다).
+
+빌드 출력의 표시(확인. `B(T)`에 해당하는 빌드의 끝부분):
+
+```text
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├   /[exam]
+│ └ ● /gongin
+└   /[exam]/[year]
+  ├ ● /gongin/2026
+  └ ● /gongin/2025
+
+○  (Static)  prerendered as static content
+●  (SSG)     prerendered as static HTML (uses generateStaticParams)
+```
+
+- 미리 만든 쪽의 표시는 `○`(Static)와 `●`(SSG) 둘이다. 요청 때 그리는 쪽의 표시는 `ƒ`(문서 `cli/next.md`: `ƒ  (Dynamic)  server-rendered on demand`)이고 `cacheComponents`를 켰을 때는 `◐`(Partial Prerender)도 있다. 기준 5는 "`/`가 `○`, `/gongin`과 `/gongin/2026`이 `●`이고 출력에 `ƒ`·`◐`가 없다"로 보면 된다. 마디 이름 줄(`/[exam]`)에는 표시가 없다.
+- 미리 만든 쪽의 응답 머리에는 `x-nextjs-prerender: 1`, `Cache-Control: s-maxage=31536000`이 있고 404는 `Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate`였다.
+
+`params`와 타입:
+
+- 쪽이 받는 것은 `params`와 `searchParams`이고 둘 다 Promise다(확인: `Object.keys(props)`가 `params,searchParams`, `await props.params`가 `{"exam":"gongin","year":"2026"}`. 문서: `A promise that resolves to an object containing the dynamic route parameters`). `generateMetadata`도 같은 것을 받는다. `generateStaticParams`가 받는 부모 마디의 `params`만 Promise가 아니다.
+- `next typegen`이 `.next/types/routes.d.ts`에 전역 타입 `PageProps<경로>`와 `LayoutProps<경로>`를 만든다. `PageProps<"/[exam]/[year]">`는 `{ params: Promise<{ exam: string; year: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }`다. import 없이 쓴다. `npm run lint`(= `next typegen && tsc --noEmit` 뒤 eslint)가 이 타입을 쓴 예에서 통과했다. `.next/`를 지운 뒤에도 `typegen`이 먼저 돌아 통과한다.
+- `searchParams`를 읽으면 그 쪽은 요청 때 그리는 쪽이 된다(문서: `Using it will opt the page into dynamic rendering`). W-1의 쪽은 읽지 않는다.
+
+`node:fs`로 폴더 읽기:
+
+- 서버 컴포넌트와 `generateStaticParams`·`generateMetadata`에서 `node:fs`의 `readdirSync`·`readFileSync`·`statSync`를 그대로 쓸 수 있다. Turbopack 빌드에 경고가 없었다.
+- 빌드 때 `process.cwd()`는 프로젝트 폴더다(`path.join(process.cwd(), "content", "exams")`가 사본의 `content/exams`였다). `process.env.CONTENT_EXAMS_DIR`는 빌드에 준 값이 그대로 읽히고 산출물에 박히지 않는다(`grep -rl <그 경로> .next/server`가 0개). 미리 만든 HTML에 굳으므로 서버를 환경 변수 없이 띄워도 빌드 때의 회차가 나온다(`T`로 빌드하고 변수 없이 띄워 `/gongin/2025` 200). 곧 **`B(X)`에서 뜻이 있는 것은 빌드에 준 값이다.**
+- 읽기 계층은 한 빌드에서 여러 번 불린다: 작업 프로세스 둘이 "Collecting page data"에서 한 번씩, 그 뒤 쪽을 만들 때 쪽마다 `generateMetadata`와 쪽이 따로 부른다(쪽 둘인 예에서 한 프로세스가 모두 5번 불렀다). `scripts/content-files.ts`의 폴더 검사 한 번은 두 회차(파일 9개, 약 454 KB)에서 45~139ms였다(Node로 바로 세 번 돌려 잼). 회차가 늘면 폴더 경로를 열쇠로 한 번만 읽게 해 둘 만하다. 다만 테스트가 환경 변수를 바꿔 가며 부르므로 "처음 읽은 것을 끝까지 쓰는" 꼴이면 테스트가 서로 물든다.
+- 던진 오류는 빌드를 실패시킨다(확인: 종료 코드 1). 출력에 `Error:` 뒤로 메시지의 줄이 그대로 찍히고(여러 줄 메시지도 줄마다), `> Build error occurred`, `Error: Failed to collect page data for /[exam]/[year]`로 끝난다. 기준 3의 "출력에 오류 줄의 파일 경로가 있다"는 오류 메시지에 그 줄들을 넣으면 채워진다.
+- `npm run content:check -- --dir <폴더>`의 오류 줄은 `<폴더>/gongin/2025/answers.json: exam: 같은 폴더의 교시 파일 1-1.json의 exam과 같아야 합니다(다른 키: round)`, `<폴더>/gongin/2026/2-2.json: (파일): JSON으로 읽을 수 없습니다(…)` 꼴이다(기준 3의 두 꼴을 `T`의 사본에 만들어 돌렸다. 둘째 꼴에서는 `알림: <폴더>/gongin/2026: 옮기는 중인 회차입니다(교시 파일이 없는 교시 2차 2교시)`도 함께 찍힌다). 이 줄을 만드는 `checkExamsDir`은 `scripts/`에 있어 화면 쪽에서 가져올 수 없다("먼저 알릴 것" 5). `lib/content/folder.ts`의 `checkExamsFolder`가 돌려주는 `segments`·`path`·`message`로 같은 꼴을 만든다.
+- `@/lib/content`(안에서 `./types.ts`처럼 `.ts`까지 적어 가져온다)를 쪽에서 가져와 빌드하는 데 문제가 없었다.
+- 빌드가 남기는 출력 추적 목록(`.next/server/app/[exam]/[year]/page.js.nft.json`)에 프로젝트의 `.json` 12개가 들어갔다(`content/exams` 5, `content/pilot` 2, `tests/fixtures` 4, `package-lock.json`). 경로를 실행 때 정하는 `readdirSync` 때문으로 보인다(추정). W-1에는 영향이 없고, 배포 묶음의 크기를 볼 때(W-9) 다시 본다.
+
+`cacheComponents`:
+
+- 켜지 않아도 된다. 끈 채로 위의 모든 것이 됐다.
+- 켜면 안 된다. 문서: `dynamicParams is not available when Cache Components is enabled. Paths not returned by generateStaticParams are handled at request time.` 확인: `cacheComponents: true`, `partialPrefetching: true`를 넣고 빌드하면 `dynamicParams`에서 오류로 끝나고(종료 코드 1), `dynamicParams`를 빼면 빌드는 되지만 출력이 `◐ /[exam]`, `○ /gongin`, `◐ /gongin/[year]`, `○ /gongin/2026`으로 바뀌며 `/gongin/1999`·`/nope`·`/nope/2026`이 **200**이다(본문은 404 화면). `ensureStatic`으로 풀리는지는 보지 않았다.
+
+제목과 설명:
+
+- 정해진 값은 `export const metadata: Metadata = { title, description }`, 값이 `params`에 달리면 `export async function generateMetadata(props: PageProps<"/[exam]">): Promise<Metadata>`를 쪽 파일에서 내보낸다.
+- 뿌리 레이아웃의 `title.template`(`%s | 국가전문자격 기출 CBT`)이 아래 쪽들의 `title`에 붙는다. 확인: `title: "공인중개사 기출문제"`를 돌려준 `/gongin`의 HTML이 `<title>공인중개사 기출문제 | 국가전문자격 기출 CBT</title>`, `/gongin/2026`이 `<title>2026년 제37회 공인중개사 기출문제 | 국가전문자격 기출 CBT</title>`(기준 7·8의 꼴 그대로다). `/`는 `title`을 주지 않아 `default`인 `국가전문자격 기출 CBT`다.
+- `description`을 주지 않은 쪽은 뿌리 레이아웃의 설명이 그대로 나온다(`/gongin/2026`에서 확인). 준 쪽은 그 값으로 바뀐다(`/gongin`).
+- 없는 값일 때 `generateMetadata`가 `{}`를 돌려줘도 된다. `dynamicParams = false`면 없는 주소에서는 불리지 않는다.
+
+그 밖에 확인한 것:
+
+- 뿌리 레이아웃(`app/layout.tsx`)에 둔 것은 404 화면에도 나온다(레이아웃에 `<footer>`를 넣고 `/nope`와 `/gongin/2025`의 HTML에서 확인). 꼬리말은 레이아웃 한 곳에 두면 된다.
+- 지금 `app/page.tsx`와 `app/not-found.tsx`의 `<main>`은 `min-h-dvh`라, 레이아웃에 꼬리말을 그냥 더하면 모든 쪽이 화면보다 길어진다(390 × 844에서 `scrollHeight` 892).
+- `notFound()`는 `NEXT_HTTP_ERROR_FALLBACK;404` 오류를 던진다(문서). 쪽이 그것을 부르는 길은 `dynamicParams = false`면 빌드에서도 서버에서도 지나가지 않지만, 테스트에서 없는 값을 주면 던진다.
+- 비동기 쪽은 vitest에서 `render(await Page({ params: Promise.resolve({ exam: "gongin", year: "2026" }), searchParams: Promise.resolve({}) }))`로 그려진다. `generateStaticParams()`와 `await generateMetadata(props)`도 그대로 부를 수 있고, 테스트 안에서 `process.env.CONTENT_EXAMS_DIR`를 바꾸면 다음 호출부터 그 폴더를 읽는다(예에서 3개 테스트 통과).
+- `node_modules`를 `cp -al`(하드 링크)로 둔 사본에서 Turbopack 빌드·`next start`·`next dev`·vitest·lint가 모두 돌았다. 빌드는 13~19초였다.
+
+### 질문 3. 가로 390 화면을 보는 명령
+
+된다. 새 패키지 없이 이 기기의 `chrome-headless-shell`과 Node 22.23.2의 `fetch`·`WebSocket`만 쓴다.
+
+- 브라우저: `~/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell`. **`--no-sandbox`가 있어야 뜬다.** 한글은 `~/.fonts/NotoSansKR.ttf`로 그려진다(`fc-list :lang=ko`가 11줄. 그림을 열어 글자가 깨지지 않은 것을 봤다).
+- 스크린샷만 받는 한 줄(확인: `390 x 844` PNG가 나온다):
+
+```sh
+~/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell \
+  --no-sandbox --hide-scrollbars --window-size=390,844 --screenshot=<저장할 PNG> <주소>
+```
+
+- `scrollWidth`는 명령 옵션만으로는 얻을 수 없어(`--dump-dom`은 HTML만 찍는다) 원격 디버깅(CDP)으로 얻는다. 아래 스크립트가 주소마다 스크린샷과 값을 함께 낸다. 저장소에는 넣지 않았다(스크래치에 `shot390.mjs`로 만들어 쓴다).
+
+```sh
+mkdir -p "$S" && cat > "$S/shot390.mjs" <<'EOF'
+// 쓰는 법: node shot390.mjs <저장할 폴더> <주소> [<주소> …]
+// 주소마다 가로 390·세로 844 화면으로 열어 PNG 한 장을 저장하고, innerWidth·clientWidth·scrollWidth 등을 JSON 한 줄로 찍는다.
+// scrollWidth가 clientWidth보다 큰 주소가 하나라도 있으면 종료 코드 1이다. FULL=1 을 주면 쪽 전체를 한 장에 담는다.
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const CHROME =
+  process.env.CHROME_BIN ??
+  path.join(os.homedir(), ".cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell");
+const [outDir, ...urls] = process.argv.slice(2);
+if (!outDir || urls.length === 0) {
+  console.error("쓰는 법: node shot390.mjs <저장할 폴더> <주소> [<주소> …]");
+  process.exit(2);
+}
+mkdirSync(outDir, { recursive: true });
+const profile = mkdtempSync(path.join(os.tmpdir(), "shot390-"));
+const chrome = spawn(CHROME, ["--no-sandbox", "--hide-scrollbars", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], {
+  stdio: ["ignore", "ignore", "pipe"],
+});
+const wsUrl = await new Promise((resolve, reject) => {
+  let err = "";
+  chrome.stderr.on("data", (chunk) => {
+    err += chunk;
+    const found = /DevTools listening on (ws:\/\/\S+)/.exec(err);
+    if (found) resolve(found[1]);
+  });
+  chrome.on("exit", (code) => reject(new Error(`브라우저가 바로 끝났습니다(${code}): ${err}`)));
+});
+const ws = new WebSocket(wsUrl);
+await new Promise((resolve) => ws.addEventListener("open", resolve, { once: true }));
+let nextId = 0;
+const waiting = new Map();
+const listeners = new Set();
+ws.addEventListener("message", (event) => {
+  const message = JSON.parse(event.data);
+  if (message.id !== undefined && waiting.has(message.id)) {
+    const { resolve, reject } = waiting.get(message.id);
+    waiting.delete(message.id);
+    if (message.error) reject(new Error(JSON.stringify(message.error)));
+    else resolve(message.result);
+  } else {
+    for (const listener of listeners) listener(message);
+  }
+});
+function send(method, params = {}, sessionId) {
+  const id = (nextId += 1);
+  ws.send(JSON.stringify({ id, method, params, sessionId }));
+  return new Promise((resolve, reject) => waiting.set(id, { resolve, reject }));
+}
+function once(method, sessionId) {
+  return new Promise((resolve) => {
+    const listener = (message) => {
+      if (message.method === method && message.sessionId === sessionId) {
+        listeners.delete(listener);
+        resolve(message.params);
+      }
+    };
+    listeners.add(listener);
+  });
+}
+let failed = false;
+try {
+  for (const url of urls) {
+    const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+    const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+    await send("Page.enable", {}, sessionId);
+    await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false }, sessionId);
+    const loaded = once("Page.loadEventFired", sessionId);
+    const nav = await send("Page.navigate", { url }, sessionId);
+    if (nav.errorText) throw new Error(`${url}: ${nav.errorText}`);
+    await loaded;
+    await send("Runtime.evaluate", { expression: "document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))", awaitPromise: true }, sessionId);
+    const measured = await send("Runtime.evaluate", {
+      expression: "JSON.stringify({ innerWidth: window.innerWidth, clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth, bodyScrollWidth: document.body.scrollWidth, scrollHeight: document.documentElement.scrollHeight, title: document.title })",
+      returnByValue: true,
+    }, sessionId);
+    const name = new URL(url).pathname.replace(/^\/|\/$/g, "").replace(/[^A-Za-z0-9가-힣_-]+/g, "_") || "home";
+    const file = path.join(outDir, `${name}.png`);
+    const values = JSON.parse(measured.result.value);
+    const full = process.env.FULL === "1"
+      ? { captureBeyondViewport: true, clip: { x: 0, y: 0, width: 390, height: Math.max(844, values.scrollHeight), scale: 1 } }
+      : {};
+    const shot = await send("Page.captureScreenshot", { format: "png", ...full }, sessionId);
+    writeFileSync(file, Buffer.from(shot.data, "base64"));
+    if (values.innerWidth !== 390 || values.scrollWidth > values.clientWidth) failed = true;
+    console.log(JSON.stringify({ url, file, ...values }));
+    await send("Target.closeTarget", { targetId });
+  }
+} finally {
+  ws.close();
+  chrome.kill();
+  await new Promise((resolve) => chrome.on("exit", resolve));
+  rmSync(profile, { recursive: true, force: true });
+}
+process.exit(failed ? 1 : 0);
+EOF
+node "$S/shot390.mjs" "$S/shots" http://127.0.0.1:<포트>/ http://127.0.0.1:<포트>/gongin http://127.0.0.1:<포트>/gongin/2026 http://127.0.0.1:<포트>/gongin/2025
+```
+
+- 확인한 출력(예의 서버에 주소 5개, 2초쯤 걸렸다): 주소마다 한 줄, 예 `{"url":"http://127.0.0.1:4517/gongin","file":"…/shots/gongin.png","innerWidth":390,"clientWidth":390,"scrollWidth":390,"bodyScrollWidth":390,"scrollHeight":844,"title":"공인중개사 기출문제 | 국가전문자격 기출 CBT"}`, 종료 코드 0. PNG는 `390 x 844`이고 `FULL=1`이면 세로가 `scrollHeight`다(예의 홈이 `390 x 892`). 파일 이름은 주소의 경로에서 만든다(`/` → `home.png`, `/gongin/2026` → `gongin_2026.png`).
+- 넘침을 잡는지 확인: 600px 상자가 든 쪽은 `"scrollWidth":600`, 종료 코드 1이고 그림에서 글이 오른쪽에서 잘려 있다. 세로 1200px에 380px 상자가 든 쪽은 `--hide-scrollbars`가 없으면 `"scrollWidth":380`(배치 너비 375를 넘쳤는데 390 이하로 나온다), 있으면 `clientWidth` 390, `scrollWidth` 390이다("먼저 알릴 것" 8).
+- 닫힌 포트를 주면 `net::ERR_CONNECTION_REFUSED`로 끝나고(종료 코드 1) 브라우저와 임시 프로필 폴더가 남지 않는다.
+- 화면 크기는 CDP의 `Emulation.setDeviceMetricsOverride`(가로 390, 세로 844, 배율 1, `mobile: false`)로 맞춘다. 손전화의 터치·배율 흉내는 내지 않는다.
+- C-1의 검증 담당이 쓴 명령은 찾지 못했다. 스크래치 `verify-c1/cdp.log`에 같은 방식(CDP)의 출력만 남아 있다(`"innerWidth":390,"scrollWidth":390`).
+
+### 수용 기준에 주는 뜻
+
+분석 담당은 `docs/backlog.md`를 고치지 않았다. 기획·메인 세션이 판단할 것이다.
+
+1. 기준 10 첫 줄: 원본이 있는 곳을 "글자로"만 요구한다. 링크가 조건이므로(출처 표시 의무 2) "회차 쪽의 출처 표시 안에 `href`가 `https://www.q-net.or.kr`로 시작하는 `<a>`가 있다"를 더할 만하다. 기준 9는 내부 링크만 요청하므로 이 링크와 부딪치지 않는다(검증 때 큐넷에 요청을 보낼 필요는 없다).
+2. 기준 10의 "꼭 들어갈 요소"에 작성자(`인문교육출제부`)가 있는데 이 값은 파일에 없고, 이 항목은 `content/`를 고치지 않는다. 길은 셋이다: (가) 이번에는 문구 파일(`lib/`의 그 한 파일)에 공단 공지에서 온 값으로 적고, 뒤 항목에서 종목 정의로 옮긴다. (나) 이 항목에서 종목 정의에 칸을 더하도록 "고치는 곳"을 넓힌다. (다) 작성자를 이번 "꼭"에서 빼고 뒤 항목으로 미룬다. 분석 담당의 권고는 (가)다: 기준 1의 grep(`공인중개사|gongin|제37회|부동산학개론`)에 걸리지 않고, 출처 표시가 처음부터 공단이 쓴 꼴을 갖춘다. 다만 **이 값은 공인중개사의 공지에서만 확인했다**(다른 종목의 공지는 보지 않았다). 종목이 늘기 전에 종목 정의로 옮겨야 한다. 자격별 자료실의 주소(게시판 주소)도 같은 처지다.
+3. 기준 4·7·8·10의 "글자로 있다": HTML에는 `<!-- -->`가 낄 수 있다. 개발 담당이 한 문자열로 만들어 넣으면 기준을 고칠 필요가 없다. 검증 담당은 그래도 걸리면 `<!-- -->`를 지운 글로 다시 봐서, 글이 없는 것인지 주석이 낀 것인지 가른다.
+4. 기준 5의 "미리 만든 쪽으로 찍힌다": 표시는 `/`가 `○`, 나머지 둘이 `●`이고 `ƒ`·`◐`가 없어야 한다. `dynamicParams = false`가 빠진 것은 이 출력으로도 404로도 드러나지 않는다(`grep -rn "dynamicParams" app`이 두 쪽 파일을 찍는지 본다).
+5. 기준 11의 "`scrollWidth`가 390 이하": 스크롤 막대를 숨기고 잴 때만 맞는 잣대다. 위 스크립트는 숨기고 재며 `scrollWidth > clientWidth`이면 종료 코드 1을 낸다. 쪽이 844보다 길면 `FULL=1`로 한 장 더 받아야 아래쪽(꼬리말)이 보인다.
+6. 기준 10 셋째 줄의 마크 그림: 원문이 "이용자는 부착할 수 없습니다"이므로 쓰지 않는다.
+7. `CLAUDE.md` "지켜야 할 것"의 "문항마다 출처(시험명, 연도, 회차, 한국산업인력공단)를 표시한다"에는 유형·받는 곳·링크가 없다. 문항별 쪽(W-4)을 만들 때 위 표의 요소로 넓힐지 정해야 한다.
+
+### 확인하지 못한 것
+
+- 지금 시행되는 고시(「공공저작물 저작권 관리 및 이용 지침」, 공공누리 표시기준)의 조문. 읽은 것은 공공누리 사이트의 지금 조건문과 2019년 해설서다. 법령 사이트는 이번에 요청할 수 있는 곳이 아니었다. 2019년 해설서의 가)·라)가 지금도 조문에 있는지 모른다(그래서 둘 다 채우는 쪽으로 요소를 잡았다).
+- 출처 표시의 최소가 어디까지인지(기관명만으로 되는지, `ex)` 문장의 칸을 다 채워야 하는지). 원문으로 가려지지 않는다. 좁게 읽어 다 채웠으므로 이 물음이 남아도 W-1은 막히지 않는다.
+- 작성자 `인문교육출제부`와 `Q-Net 자격별 자료실`이 다른 종목·다른 회차에도 같은 값인지. 공인중개사의 공지 하나만 봤다. 2014~2025년 게시글의 담당부서 칸은 이번에 보지 않았다.
+- 공단·큐넷의 이름과 로고에 걸린 상표권, 공단의 누리집 저작권 정책(큐넷 이용약관만 읽었다).
+- 문항을 모델에 넣어 해설을 쓰게 하는 일이 AI유형이 말하는 "인공지능 학습용 데이터로 이용"에 드는지(C-6을 열 때 **사람 확인 필요**).
+- 정책브리핑의 "공식 문제·답안으로 오인되지 않게" 문장(위 "이용 허락" 절의 줄을 그대로 믿었다. 다시 읽지 않았다).
+- Next: `ensureStatic`과 `cacheComponents`를 함께 썼을 때 404가 되는지, `output: "export"`에서의 동작, 배포처에서의 출력 추적, `<Link>`의 미리 받기가 만드는 요청, Node 22.23.2 밖의 판.
+- 브라우저: 실제 손전화의 글꼴·배율에서의 모습(이 기기의 Noto Sans KR로만 봤다), 어두운 화면(`prefers-color-scheme: dark`)의 스크린샷.
+
+### 돌린 명령
+
+```sh
+S=<스크래치>/w1-analysis   # 저장소 밖. 이번에는 /tmp/claude-1000/s/060626955064/scratchpad/w1-analysis
+UA='<일반 브라우저 User-Agent>'
+# 질문 1: 화면 받기(요청 사이 1.5~2초). 받은 것은 빈 폴더 web-kogl/, web-qnet/ 에 두고 다른 폴더의 스크립트로 읽었다(python3 -I)
+curl -sS -A "$UA" -o "$S/web-kogl/licenseType1.html" 'https://www.kogl.or.kr/info/licenseType1.do'   # 공공누리 화면 14개가 같은 꼴
+curl -sS -A "$UA" -o "$S/web-qnet/art5259160.html" --data 'page=1&schType=&schText=&artlSeq=5259160&boardId=Q004&code=1008&menuType=cst00309&cst=Y' 'https://www.q-net.or.kr/cst003.do?id=cst00302&gSite=L&gId=08'
+curl -sS -A "$UA" -G 'https://www.q-net.or.kr/cst003.do' --data-urlencode 'id=cst00302s01' --data-urlencode 'gSite=L' --data-urlencode 'gId=08' \
+  --data-urlencode 'fileCode=R001' --data-urlencode 'filePath=bbs/Q004/Q004_2253870' --data-urlencode 'fileName=공공누리 적용 알림(공인중개사).pdf' \
+  --data-urlencode 'fileSeq=2253870' --data-urlencode 'artlSeq=5259160' --data-urlencode 'href=0' -o "$S/dl-qnet-notice/notice.pdf"
+# 질문 2: 저장소 사본(하드 링크 node_modules)에서만 빌드하고 띄웠다
+mkdir -p "$S/repo" && git archive HEAD | tar -x -C "$S/repo" && cp -al node_modules "$S/repo/node_modules"
+cd "$S/repo" && npm run build                                   # 예를 넣기 전과 뒤
+CONTENT_EXAMS_DIR="$S/T" npm run build                          # T는 backlog W-1 "줄임말"의 명령으로 만든 두 회차 폴더
+CONTENT_EXAMS_DIR="$S/empty" npm run build                      # 빈 폴더. 없는 폴더도 같다
+NEXT_TELEMETRY_DISABLED=1 node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 4517 & echo $! > "$S/server.pid"
+curl -s -o /dev/null -w '%{http_code} %{content_type}\n' http://127.0.0.1:4517/gongin/1999
+kill "$(cat "$S/server.pid")"                                   # 띄운 서버만 그 PID로 끝냈다
+npm run lint                                                    # 사본에서. PageProps를 쓴 예가 통과하는지
+# 질문 3
+node "$S/scripts/shot390.mjs" "$S/shots/t1" http://127.0.0.1:4517/ http://127.0.0.1:4517/gongin http://127.0.0.1:4517/gongin/2026 http://127.0.0.1:4517/gongin/2025 http://127.0.0.1:4517/nope
+```
+
+- 서버는 포트 4517에 일곱 번(`next start` 여섯, `next dev` 하나) 띄웠고 그때마다 그 PID로 끝냈다. 스크린샷 스크립트가 띄운 브라우저는 스크립트가 스스로 끝낸다. 포트가 비어 있는 것은 `ss -ltn`으로 먼저 봤다.
+- 예로 만든 파일(`lib/exams/probe.ts`, 두 쪽 파일, 시험 파일)과 받은 화면은 스크래치에만 있다.
+
 ## 경쟁 앱
 
 - 기출넷, 뉴비티, 전문자격증 기출문제 앱 등이 있다. "무료 문제 + 유료 해설(인앱 결제)" 또는 광고 구조다. (확인 2026-12-24, App Store 소개문)
