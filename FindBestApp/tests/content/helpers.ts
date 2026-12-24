@@ -7,7 +7,7 @@ import path from "node:path";
 export const ROOT = path.resolve(import.meta.dirname, "..", "..");
 export const FIXTURES = path.join(ROOT, "tests", "fixtures", "content");
 
-/** 정식 형식 표본 S (수용 기준의 `S`). */
+/** 정식 형식 표본 (C-2a 수용 기준의 `S`, C-2b에서 글 규칙대로 고친 뒤로는 `S′`). */
 export const SAMPLE_PATH = path.join(FIXTURES, "gongin-2026-1-1.sample.json");
 /** V-4 표본 (가) (수용 기준의 `P`). 측정 기록이라 고치지 않는다. */
 export const PILOT_PATH = path.join(ROOT, "content", "pilot", "gongin-2026-s1.json");
@@ -29,6 +29,109 @@ export type Draft = any;
 /** S를 새로 읽은 사본. 부를 때마다 다른 객체라 마음대로 고쳐도 된다. */
 export function sampleDraft(): Draft {
   return readJson(SAMPLE_PATH);
+}
+
+/** `questions[18].blocks[0].items[7].rows[1][1].text` 꼴의 path를 키와 배열 자리로 나눈다. */
+function pathSteps(path: string): (string | number)[] {
+  const steps: (string | number)[] = [];
+  for (const match of path.matchAll(/([^.[\]]+)|\[(\d+)\]/g)) {
+    steps.push(match[2] === undefined ? match[1] : Number(match[2]));
+  }
+  return steps;
+}
+
+/** 사본에서 path 자리의 값을 읽는다. 자리가 없으면 던진다(없는 자리를 고친 줄 알고 넘어가지 않게). */
+export function getAt(draft: Draft, path: string): unknown {
+  let node = draft;
+  for (const step of pathSteps(path)) {
+    if (node === null || typeof node !== "object" || !(step in node)) {
+      throw new Error(`${path}: ${String(step)} 자리가 없다`);
+    }
+    node = node[step];
+  }
+  return node;
+}
+
+/** 사본에서 path 자리의 값을 바꾼다. 이미 있는 자리만 바꾼다. */
+export function setAt(draft: Draft, path: string, value: unknown): void {
+  const steps = pathSteps(path);
+  const last = steps.pop();
+  if (last === undefined) throw new Error("빈 path");
+  let node = draft;
+  for (const step of steps) node = node[step];
+  if (node === null || typeof node !== "object" || !(last in node)) {
+    throw new Error(`${path}: ${String(last)} 자리가 없다`);
+  }
+  node[last] = value;
+}
+
+/**
+ * 교시 파일의 글 자리(지문, 글상자 글 항목, 표 칸, 보기)의 path를 파일에 적힌 순서대로 돌려준다.
+ * 순서는 문항마다 지문 → blocks → 보기이고, P를 읽는 순서(`pilotTexts`)와 같다.
+ */
+export function textSlotPaths(draft: Draft): string[] {
+  const paths: string[] = [];
+  const pushTable = (table: Draft, tablePath: string) => {
+    table.rows.forEach((row: Draft[], r: number) => {
+      row.forEach((_cell, c) => paths.push(`${tablePath}.rows[${r}][${c}].text`));
+    });
+  };
+  draft.questions.forEach((question: Draft, q: number) => {
+    const questionPath = `questions[${q}]`;
+    paths.push(`${questionPath}.stem`);
+    question.blocks.forEach((block: Draft, b: number) => {
+      const blockPath = `${questionPath}.blocks[${b}]`;
+      if (block.type === "table") {
+        pushTable(block, blockPath);
+        return;
+      }
+      block.items.forEach((item: Draft, i: number) => {
+        const itemPath = `${blockPath}.items[${i}]`;
+        if (item.type === "table") pushTable(item, itemPath);
+        else paths.push(`${itemPath}.text`);
+      });
+    });
+    question.choices.forEach((_choice: unknown, c: number) => {
+      paths.push(`${questionPath}.choices[${c}]`);
+    });
+  });
+  return paths;
+}
+
+/** P(V-4 표본)의 글을 읽는 순서대로: 문항마다 지문 → 글상자(글, 표는 행·칸 순서) → 보기. */
+export function pilotTexts(): string[] {
+  const pilot = readJson(PILOT_PATH) as {
+    questions: {
+      stem: string;
+      box: { type: "text" | "table"; text?: string; rows?: string[][] }[] | null;
+      choices: string[];
+    }[];
+  };
+  const texts: string[] = [];
+  for (const question of pilot.questions) {
+    texts.push(question.stem);
+    for (const block of question.box ?? []) {
+      if (block.type === "text") texts.push(block.text ?? "");
+      else for (const row of block.rows ?? []) texts.push(...row);
+    }
+    texts.push(...question.choices);
+  }
+  return texts;
+}
+
+/**
+ * 글 규칙대로 고치기 전의 표본(C-2a의 S). 글 자리가 P와 문자열까지 같다.
+ * 커밋 이력에 기대지 않으려고 S′의 구조에 P의 글을 도로 넣어 만든다.
+ */
+export function sampleBeforeTextRules(): Draft {
+  const draft = sampleDraft();
+  const paths = textSlotPaths(draft);
+  const texts = pilotTexts();
+  if (paths.length !== texts.length) {
+    throw new Error(`글 자리 ${paths.length}개와 P의 글 ${texts.length}개가 맞지 않는다`);
+  }
+  paths.forEach((path, i) => setAt(draft, path, texts[i]));
+  return draft;
 }
 
 function dropLast(text: string, needle: string): string {

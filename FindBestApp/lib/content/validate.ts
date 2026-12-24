@@ -1,9 +1,10 @@
 import { parseRichText } from "./rich-text.ts";
+import { checkNameRules, checkRichTextRules } from "./text-rules.ts";
 import type { ContentError, SessionFile, SessionFileResult } from "./types.ts";
 
-// 교시 파일의 구조 검증기(docs/backlog.md C-2a "형식").
+// 교시 파일의 검증기. 구조(docs/content-format.md "형식")와 글 규칙("글 규칙")을 본다.
 // 어긋난 곳을 모두 모아 돌려준다(첫 오류에서 멈추지 않는다).
-// 글자 단위 규칙(같은 모양 글자, 공백, 좁은 틈)은 여기서 보지 않는다(C-2b).
+// 글 규칙(같은 모양 글자, 공백, 좁은 틈)의 낱낱은 ./text-rules.ts에 있고, 여기서는 글 자리마다 그것을 부른다.
 
 type Rec = Record<string, unknown>;
 
@@ -108,12 +109,16 @@ function checkOneOf(
   }
 }
 
-/** 글(문자열)인지, 글 문법에 맞는지 본다. 맞으면 그 문자열을 돌려준다. */
+/**
+ * 글 자리 하나를 본다: 글(문자열)인지, 글 문법에 맞는지, 글 규칙에 맞는지.
+ * 글 문법에 맞으면 그 문자열을 돌려준다(글 규칙에 어긋나도 돌려준다. 부른 쪽의 검사가 이어진다).
+ */
 function checkRichText(
   ctx: Ctx,
   value: unknown,
   path: string,
   allowEmpty: boolean,
+  boxItem = false,
 ): string | undefined {
   if (typeof value !== "string") {
     report(ctx, path, `글(문자열)이어야 합니다(지금 ${show(value)})`);
@@ -124,11 +129,11 @@ function checkRichText(
     return allowEmpty ? value : undefined;
   }
   const parsed = parseRichText(value);
-  if (!parsed.ok) {
-    report(ctx, path, `글 문법에 어긋납니다: ${parsed.message}`);
-    return undefined;
+  if (!parsed.ok) report(ctx, path, `글 문법에 어긋납니다: ${parsed.message}`);
+  for (const message of checkRichTextRules(value, { grammarOk: parsed.ok, boxItem })) {
+    report(ctx, path, `글 규칙에 어긋납니다: ${message}`);
   }
-  return value;
+  return parsed.ok ? value : undefined;
 }
 
 // ── 표 ────────────────────────────────────────────────────────────────
@@ -290,7 +295,7 @@ function checkBoxItems(ctx: Ctx, obj: Rec, path: string): void {
     }
     if (item.type === "text") {
       expectObject(ctx, item, itemPath, ["type", "level", "text"]);
-      if (has(item, "text")) checkRichText(ctx, item.text, key(itemPath, "text"), false);
+      if (has(item, "text")) checkRichText(ctx, item.text, key(itemPath, "text"), false, true);
     } else if (item.type === "table") {
       expectObject(ctx, item, itemPath, ["type", "level", ...TABLE_KEYS]);
       checkTableBody(ctx, item, itemPath);
@@ -496,7 +501,13 @@ function checkSubjects(ctx: Ctx, value: unknown): number | undefined {
       previousTo = null;
       return;
     }
-    readName(ctx, subject, path, "name");
+    // 과목 이름도 그림에서 옮긴 글이다. 글 문법은 없고 글 규칙만 본다.
+    const name = readName(ctx, subject, path, "name");
+    if (name !== undefined) {
+      for (const message of checkNameRules(name)) {
+        report(ctx, key(path, "name"), `글 규칙에 어긋납니다: ${message}`);
+      }
+    }
     const from = readInt(ctx, subject, path, "from", 1);
     const to = readInt(ctx, subject, path, "to", 1);
     if (from !== undefined) {

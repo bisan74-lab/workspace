@@ -20,7 +20,7 @@ function openTagName(tag: string): TagName | null {
 }
 
 /** 사람이 세는 자리(1부터, 글자 단위). */
-function positionOf(source: string, index: number): number {
+export function positionOf(source: string, index: number): number {
   return Array.from(source.slice(0, index)).length + 1;
 }
 
@@ -127,4 +127,21 @@ export function parseRichText(source: string): RichTextResult {
 
   flush();
   return { ok: true, nodes };
+}
+
+/**
+ * 글 문법에 맞는 글에서 수식 구간들의 자리를 돌려준다. 구간은 여닫는 `$`까지 든 [시작, 끝)이다(UTF-16 단위).
+ * 문법에 맞는 글에서는 `$`가 태그 안에 올 수 없고 수식 안에도 올 수 없으므로,
+ * 글에 나온 `$`는 차례로 둘씩 짝을 이룬다. `parseRichText`가 통과시킨 글에만 쓴다.
+ */
+export function mathRanges(source: string): [start: number, end: number][] {
+  const ranges: [number, number][] = [];
+  let open = source.indexOf("$");
+  while (open !== -1) {
+    const close = source.indexOf("$", open + 1);
+    if (close === -1) break;
+    ranges.push([open, close + 1]);
+    open = source.indexOf("$", close + 1);
+  }
+  return ranges;
 }

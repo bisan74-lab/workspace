@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 import { parseRichText } from "@/lib/content";
+import { mathRanges } from "@/lib/content/rich-text";
+import { getAt, sampleDraft, STRUCTURE_PATHS, readJson, textSlotPaths } from "./helpers";
 
 describe("parseRichText: 뜻을 가지는 네 가지", () => {
   test("밑줄", () => {
@@ -124,5 +126,38 @@ describe("parseRichText: 어긋난 글", () => {
       expect(result.message).toContain(expected);
       expect(result.message).toMatch(/[가-힣]/);
     }
+  });
+});
+
+describe("mathRanges: 글 문법에 맞는 글의 수식 구간", () => {
+  test("여닫는 $까지 든 [시작, 끝)을 차례로 돌려준다", () => {
+    expect(mathRanges("값은 $x^2$이고 $y$다")).toEqual([
+      [3, 8],
+      [11, 14],
+    ]);
+    expect(mathRanges("수식이 없는 글")).toEqual([]);
+    expect(mathRanges("")).toEqual([]);
+  });
+
+  test("수식 안의 <u>는 수식의 글자이고, 태그 뒤의 수식도 찾는다", () => {
+    const source = "<u>밑줄</u> $a<u>b$ m<sup>2</sup>";
+    expect(mathRanges(source).map(([start, end]) => source.slice(start, end))).toEqual(["$a<u>b$"]);
+  });
+
+  // 실제 글로 견준다: 표본과 구조 예의 모든 글 자리에서, 구간을 잘라 낸 것이 parseRichText의 수식 마디와 같다.
+  test("표본과 구조 예의 모든 글에서 parseRichText의 수식 마디와 같다", () => {
+    let mathCount = 0;
+    for (const draft of [sampleDraft(), ...STRUCTURE_PATHS.map(readJson)]) {
+      for (const path of textSlotPaths(draft)) {
+        const source = getAt(draft, path) as string;
+        const parsed = parseRichText(source);
+        if (!parsed.ok) throw new Error(`${path}: ${parsed.message}`);
+        const fromNodes = parsed.nodes.flatMap((node) => (node.type === "math" ? [`$${node.tex}$`] : []));
+        expect(mathRanges(source).map(([start, end]) => source.slice(start, end))).toEqual(fromNodes);
+        mathCount += fromNodes.length;
+      }
+    }
+    // 표본 33번의 보기 5개와 구조 예 19번 지문의 3곳.
+    expect(mathCount).toBe(8);
   });
 });

@@ -10,6 +10,7 @@ import {
   runCheck,
   runNpmCheck,
   SAMPLE_PATH,
+  sampleBeforeTextRules,
   sampleDraft,
   STRUCTURE_PATHS,
 } from "./helpers";
@@ -124,6 +125,58 @@ describe("여러 파일과 읽지 못하는 파일", () => {
     const result = runCheck([path.join(dir, "없는-파일.json"), bad]);
     expect(result.status).toBe(1);
     expect(parseErrorLines(result.stdout, bad).map((error) => error.path)).toEqual(["session.form"]);
+  });
+});
+
+describe("글 규칙(C-2b 수용 기준 3)", () => {
+  test("표본과 구조 예 4개를 한 번에 검사하면 종료 코드 0이고 오류 0건이다", () => {
+    const result = runNpmCheck([SAMPLE_PATH, ...STRUCTURE_PATHS]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("검사한 파일 4개, 오류 0건");
+  }, 30_000);
+
+  test("글 규칙대로 고치기 전의 표본은 종료 코드 1이고, 오류 줄의 path는 17가지다", () => {
+    const file = write("before-text-rules.json", sampleBeforeTextRules());
+    const result = runCheck([file]);
+    expect(result.status).toBe(1);
+    expect(result.output).not.toMatch(STACK_LINE);
+
+    const errors = parseErrorLines(result.stdout, file);
+    expect(Array.from(new Set(errors.map((error) => error.path)))).toEqual([
+      "questions[2].blocks[0].items[1].text",
+      "questions[9].stem",
+      "questions[9].blocks[0].items[1].text",
+      "questions[9].blocks[0].items[2].text",
+      "questions[10].stem",
+      "questions[11].stem",
+      "questions[11].choices[0]",
+      "questions[11].choices[1]",
+      "questions[11].choices[2]",
+      "questions[11].choices[3]",
+      "questions[11].choices[4]",
+      "questions[17].blocks[0].items[1].text",
+      "questions[17].blocks[0].items[2].text",
+      "questions[17].blocks[0].items[3].text",
+      "questions[18].blocks[0].items[4].text",
+      "questions[18].blocks[0].items[11].text",
+      "questions[18].blocks[0].items[13].text",
+    ]);
+    // 오류 줄 수 = 찍힌 줄 수 - 맺음 줄 1. 메시지에 줄바꿈이 섞여 줄이 갈라지지 않았다.
+    expect(result.stdout.trimEnd().split("\n")).toHaveLength(errors.length + 1);
+    expect(result.stdout).toContain(`어긋난 파일 1개, 오류 ${errors.length}건`);
+  });
+
+  test("줄바꿈 글자가 든 글도 오류 한 건이 한 줄로 찍힌다", () => {
+    const draft = sampleDraft();
+    draft.questions[0].stem = "토지에 관한\n용어이다.";
+    const file = write("newline.json", draft);
+    const result = runCheck([file]);
+    expect(result.status).toBe(1);
+    const errors = parseErrorLines(result.stdout, file);
+    expect(errors.map((error) => error.path)).toEqual(["questions[0].stem"]);
+    expect(errors[0].message).toContain("U+000A");
+    expect(errors[0].message).toContain("U+0020");
+    expect(result.stdout.trimEnd().split("\n")).toHaveLength(2);
   });
 });
 
