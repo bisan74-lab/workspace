@@ -23,3 +23,19 @@ export type {
 export { questionId } from "./question-id.ts";
 export { parseRichText } from "./rich-text.ts";
 export { validateSessionFile } from "./validate.ts";
+
+// 정답 파일과 종목 정의(C-2c). 형식의 원본은 `types.ts`의 타입과 아래 두 검증기다.
+export type {
+  Answer,
+  AnswersFile,
+  AnswersFileResult,
+  AnswersSession,
+  AnswersSource,
+  ExamDefinition,
+  ExamDefinitionResult,
+  ExamDefinitionSource,
+  ExamSessionDefinition,
+  Passing,
+} from "./types.ts";
+export { validateAnswersFile } from "./answers.ts";
+export { validateExamDefinition } from "./exam-definition.ts";

@@ -1,0 +1,18 @@
+{
+  "kind": "exam",
+  "schemaVersion": 1,
+  "id": "gongin",
+  "name": "공인중개사",
+  "publisher": "한국산업인력공단",
+  "sessions": [
+    { "stage": 1, "period": 1, "minutes": 100, "questionCount": 80 },
+    { "stage": 2, "period": 1, "minutes": 100, "questionCount": 80 },
+    { "stage": 2, "period": 2, "minutes": 50, "questionCount": 40 }
+  ],
+  "passing": { "subjectFullScore": 100, "subjectMin": 40, "averageMin": 60 },
+  "source": {
+    "url": "https://www.q-net.or.kr/crf005.do?id=crf00503s02&gSite=L&gId=08&jmCd=9630&jmInfoDivCcd=B0&jmNm=공인중개사&seriesCd=8",
+    "checkedOn": "2026-12-24",
+    "appliesTo": "2026년 제37회"
+  }
+}

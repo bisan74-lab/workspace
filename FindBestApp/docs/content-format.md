@@ -4,16 +4,23 @@
 
 **그림 문제지를 옮기는 순서와 작업 규칙은 `docs/transcription.md`에 있다**(렌더링 → 옮김 → 기계 검사 → 독립 재옮김 → 견주기 → 고침, `level`·`headerRows`·`headerCols`의 잣대, 400dpi로 다시 볼 자리). 옮기는 담당과 대조하는 담당은 그 문서에서 시작하고, 형식과 글 규칙은 이 문서를 본다.
 
-- 검사 명령: `npm run content:check -- <파일…>` (인자 없이 돌리면 `content/exams/` 아래의 모든 `.json`)
+- 검사 명령: `npm run content:check -- <파일…>` (파일을 `kind`로 갈라 교시 파일·정답 파일·종목 정의의 형식으로 본다. 인자 없이 돌리면 `content/exams/` 아래의 모든 `.json`을 보고 아래 "폴더 교차 검사"까지 한다)
 - 원본과 구조 견주기: `npm run content:structure -- <파일…> [--pages 1-4]` (쪽마다 글상자 수, 표의 행 × 열, 밑줄 수를 `content/structure/`의 구조 요약과 견준다)
-- 두 옮김 견주기: `npm run content:diff -- <A> <B> [--pages 1-4]` (문항을 번호로 맞춰 글과 구조를 견준다)
-- 정식 형식 표본: `tests/fixtures/content/gongin-2026-1-1.sample.json`
+- 두 옮김 견주기: `npm run content:diff -- <A> <B> [--pages 1-4]` (문항을 번호로 맞춰 글과 구조를 견준다. 정답 파일 둘이면 교시와 번호로 맞춰 정답을 견준다)
+- 정식 형식 표본: `tests/fixtures/content/gongin-2026-1-1.sample.json`(교시 파일), `tests/fixtures/content/answers.sample.json`(정답 파일. 지어낸 것이다)
 - 구조 예: `tests/fixtures/content/*.structures.json`
 - 글을 적는 규칙(띄어쓰기, 같은 모양 글자의 대표 코드): 아래 "글 규칙" 절. 옮기는 사람은 그 절을 읽고 옮긴다. 그렇게 정한 까닭은 `docs/backlog.md` "결정"의 사이클 4·5·6 줄들에 있다
+- 교시 파일 말고 두 가지 파일이 더 있다(C-2c, 사이클 8). 최종정답을 담는 **정답 파일**과 종목에 딸린 값(교시 구성, 시험 시간, 합격 기준)을 담는 **종목 정의**다. 아래 "정답 파일", "종목 정의", "폴더 교차 검사" 절에 있다. 원본은 `lib/content/types.ts`의 타입과 `lib/content/answers.ts`·`exam-definition.ts`·`folder.ts`다
+
+| 파일 | `kind` | 자리 |
+|---|---|---|
+| 교시 파일 | `"session"` | `content/exams/<종목>/<연도>/<차수>-<교시>.json` |
+| 정답 파일 | `"answers"` | `content/exams/<종목>/<연도>/answers.json` |
+| 종목 정의 | `"exam"` | `content/exams/<종목>/exam.json` |
 
 ## 형식
 
-교시 하나가 파일 하나다. 실제 콘텐츠 자리는 `content/exams/<종목>/<연도>/<차수>-<교시>.json`(예: `content/exams/gongin/2026/1-1.json`)이고, 이 항목은 그 자리에 파일을 만들지 않는다(C-4b가 만든다). 아래는 표본의 머리와 40번을 줄여 적은 것이다.
+교시 하나가 파일 하나다. 실제 콘텐츠 자리는 `content/exams/<종목>/<연도>/<차수>-<교시>.json`(예: `content/exams/gongin/2026/1-1.json`)이고, 그 자리의 파일은 `npm run content:merge`만 쓴다(쪽 묶음을 `content/work/`의 부분 파일로 옮기고 독립 재옮김과 견준 뒤 합친다. `docs/transcription.md`). 아래는 표본의 머리와 40번을 줄여 적은 것이다.
 
 
 ```json
@@ -71,12 +78,111 @@
 - `method`(옮긴 경로)는 `"image"`(그림을 보고 옮김) 또는 `"text"`(PDF 글자에서 추출).
 - `subjects`는 1개 이상. 첫 과목의 `from`은 1, 다음 과목의 `from`은 앞 과목의 `to` + 1, `from` ≤ `to`. 문항 번호는 교시 안에서 이어진다. `name`은 문제지의 과목 제목에서 `제1과목 : `을 뗀 것.
 - `questions`는 `number` 오름차순이고 중복이 없으며 1 ~ 마지막 과목의 `to` 안이다. `complete`가 `true`이면 그 범위의 모든 번호가 있어야 하고, `false`이면 빠진 번호가 있어도 된다(표본, 쪽 묶음 단위로 채워 가는 C-4b).
-- 문항: `page`는 1 ~ `source.pageCount`. `verification`(대조 상태)은 `"none"`(옮기기만 함) 또는 `"independent"`(다른 담당이 원본과 독립 대조해 불일치를 모두 고침). `stem`은 비어 있지 않은 글이고 문항 번호(`40.`)를 넣지 않는다. `choices`는 정확히 5개의 비어 있지 않은 글이고 보기 표식(①~⑤)을 넣지 않는다.
+- 문항: `page`는 1 ~ `source.pageCount`. `verification`(대조 상태)은 `"none"`(옮기기만 함) 또는 `"independent"`(옮김과, 그것을 보지 않고 따로 옮긴 재옮김을 `content:merge`가 견주어 불일치 0건을 확인함. 이 값은 `content:merge`만 적고 누구도 손으로 바꾸지 않는다). `stem`은 비어 있지 않은 글이고 문항 번호(`40.`)를 넣지 않는다. `choices`는 정확히 5개의 비어 있지 않은 글이고 보기 표식(①~⑤)을 넣지 않는다.
 - `blocks`는 지문과 보기 사이에 있는 것을 원문 순서대로 적은 배열이다. 없으면 `[]`. 종류는 `box`(테두리 글상자)와 `table`(글상자 밖의 표: `type`, `headerRows`, `headerCols`, `rows`)이다.
 - `box.items`는 1개 이상. 항목은 글(`type: "text"`, `level`, `text`)이거나 표(`type: "table"`, `level`, `headerRows`, `headerCols`, `rows`)다. `level`은 들여쓰기 위계로 0이 맨 바깥이다. 첫 항목은 0이고, 어느 항목도 바로 앞 항목의 `level` + 1을 넘지 못한다. 한 항목은 자기보다 `level`이 작은 가장 가까운 앞 항목에 딸린다(표가 어느 항목에 딸렸는지도 이것으로 정해진다). 머리 기호(`○`, `-`, `ㄱ.`)는 떼지 않고 `text` 머리에 그대로 둔다.
 - 표: `rows`는 1행 이상, 행마다 1칸 이상. 칸은 `{ "text": 글, "colSpan"?: 2 이상 정수, "rowSpan"?: 2 이상 정수 }`이고 `text`는 빈 문자열이어도 된다. 병합을 펼쳤을 때 모든 행의 너비가 같아야 한다. `headerRows`는 0 ~ 행 수, `headerCols`는 0 ~ 열 수(위에서 몇 행, 왼쪽에서 몇 열이 이름표인지).
 - **글 문법**: 글은 문자열이다. 그 안에서 뜻을 가지는 것은 넷뿐이다. `<u>…</u>`(밑줄), `<sup>…</sup>`(위첨자), `<sub>…</sub>`(아래첨자), `$…$`(LaTeX 수식). 태그 안은 비어 있지 않은 맨글이다(태그 안에 다른 태그나 `$`를 넣지 못한다). `$…$` 안은 비어 있지 않고 `$`가 없으며 `{`와 `}`의 짝이 맞는다(`\{`·`\}`는 세지 않는다). 짝이 없는 `$`는 오류다. `<이름>`·`</이름>`·`<이름/>` 꼴(이름이 영문자로 시작)인데 위 세 태그가 아니면 오류다. `<u >`·`<br />`처럼 이름 뒤에 공백이 낀 꼴도 태그로 보고 오류다(태그를 잘못 친 것으로 본다. 글자 그대로 통과시키면 화면에 `<u >`가 찍힌다). 그 밖의 `<`, `>`, `&`는 글자 그대로다(HTML 엔티티를 쓰지 않는다). 부등호를 글로 적을 때는 `A < B`처럼 띄면 걸리지 않는다. `$` 글자 자체를 적는 방법은 없다(탈출 문법이 없다). 글에 나온 `$`는 모두 수식을 여닫는 표시로 읽는다.
 - 문항 식별자: `questionId`는 `<exam.id>-<year>-<stage>-<period>-<number>`를 돌려준다(예: `gongin-2026-1-1-40`). W-4의 주소는 이 다섯 값으로 만든다.
+
+## 정답 파일
+
+최종정답 PDF 하나가 파일 하나다. 문제지와 원본도 대조 상태도 다르므로 교시 파일에 넣지 않는다. 자리는 `content/exams/<종목>/<연도>/answers.json`이고, 그 자리의 파일은 `npm run content:merge`만 쓴다(옮기는 순서는 `docs/transcription.md` "정답표 옮기기"). 아래는 지어낸 표본 `tests/fixtures/content/answers.sample.json`을 줄여 적은 것이다(실제 시험의 정답이 아니다).
+
+```json
+{
+  "kind": "answers",
+  "schemaVersion": 1,
+  "exam": { "id": "sample", "name": "지어낸 시험", "year": 2000, "round": 1, "publisher": "지어낸 기관" },
+  "source": {
+    "artlSeq": 1,
+    "download": "지어낸 정답.pdf",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "pageCount": 1
+  },
+  "method": "image",
+  "verification": "none",
+  "note": "검증기 시험용으로 지어낸 정답이다.",
+  "sessions": [
+    { "stage": 1, "period": 1, "form": null, "answers": [[4], [1], [2, 4], [5], [2]] },
+    { "stage": 2, "period": 1, "form": "A", "answers": [[5], [2], [4], [1], [1, 2, 3, 4, 5]] }
+  ]
+}
+```
+
+- 모든 객체는 위에 적힌 키만 가진다. 모르는 키는 오류다. 생략할 수 있는 키는 `note`뿐이다.
+- `kind`는 `"answers"`, `schemaVersion`은 `1`. `exam`은 교시 파일의 `exam`과 같은 꼴이다(같은 검증기로 본다).
+- `source`: 큐넷 게시글 번호, 받은 파일 이름, 그 파일의 SHA-256(소문자 16진수 64자), PDF 쪽수. 교시 파일의 `source`와 달리 `pdf`가 없다(받은 파일이 곧 PDF다).
+- `method`(옮긴 경로)는 `"image"` 또는 `"text"`. `verification`(대조 상태)은 `"none"` 또는 `"independent"`이고 파일 전체에 하나다. `"independent"`는 `content:merge`만 적는다.
+- `sessions`는 1개 이상이고 `(stage, period)`가 겹치지 않는다(겹치면 뒤의 것이 오류다). `stage`·`period`는 1 이상 정수, `form`(형별)은 `"A"`, `"B"`, `null`(정답표에 형별 표시가 없음) 가운데 하나다.
+- `answers[i]`가 `i + 1`번의 정답이다. 정답은 **1~5의 정수 1개 이상, 오름차순, 중복 없는 배열**이다. 정답이 하나여도 `[3]`처럼 배열로 적는다. 복수 정답(정답표의 `2,4`)은 `[2, 4]`, 전항 정답(`1,2,3,4,5`)은 `[1, 2, 3, 4, 5]`다.
+- 통과하는 정답: `[3]`, `[2, 4]`, `[1, 2, 3, 4, 5]`. 걸리는 정답: `[]`, `[0]`, `[6]`, `[4, 2]`, `[2, 2]`, 배열이 아닌 `3`. 오류 줄은 path의 자리 + 1을 문항 번호로 적는다. 예: `sessions[0].answers[21]: 22번: 정답은 오름차순으로 적습니다(지금 [4,2])`.
+- 교시의 구성과 교시별 정답 수는 이 파일만으로는 보지 않는다(옮기는 중에는 교시가 일부만 있거나 정답이 덜 차 있어도 통과한다). 그것은 아래 "폴더 교차 검사"가 종목 정의와 견주어 본다.
+- 한 교시에 형별이 둘인 회차(2021년 제32회는 A형·B형 정답표가 따로 있다)는 이 형식에 담지 못한다. `(stage, period)`마다 하나만 적을 수 있다. 그런 회차를 옮기기 전에 형식을 넓힌다.
+- 두 옮김 견주기: `npm run content:diff -- <A> <B>`. 교시와 번호로 맞춰 다른 곳마다 `1차 1교시 22번 정답: A [2, 4] / B [2]` 꼴을 찍고 마지막 줄은 `불일치 N건, 정답 M개`다. `form`이 다르면 `2차 1교시 형별: A "A" / B null`, 정답 수가 다르면 `1차 1교시 정답 개수: A 80개 / B 79개`, 한쪽에만 있는 교시는 `2차 2교시: 한쪽에만 있는 교시입니다(…)`로 한 줄씩 낸다. `verification`·`note`·`source`·`method`는 견주지 않는다. 종료 코드는 0 불일치 없음, 1 있음, 2 견주지 못함(읽지 못함, 형식에 어긋남, 두 파일의 `kind`나 `exam`이 다름, 견준 정답 0개)이다.
+- 합치기: `npm run content:merge -- <…/answers-part.json> [--out <…/answers.json>]`. 재옮김은 같은 폴더의 `answers-recheck.json`이다. 두 파일이 형식에 맞고 견주어 불일치 0건이며 정답이 1개 이상일 때만 `verification: "independent"`로, `note` 없이 쓴다. 정답은 한 행에 5개씩 적는다(정답표의 한 줄과 같다).
+
+## 종목 정의
+
+종목에 딸린 값이다. 문제지에 없고 회차가 아니라 종목에 딸린 값(시험 시간, 합격 기준)을 여기에 둔다. 자리는 `content/exams/<종목>/exam.json`이고 사람이 적는다. 아래는 `content/exams/gongin/exam.json` 전체다.
+
+```json
+{
+  "kind": "exam",
+  "schemaVersion": 1,
+  "id": "gongin",
+  "name": "공인중개사",
+  "publisher": "한국산업인력공단",
+  "sessions": [
+    { "stage": 1, "period": 1, "minutes": 100, "questionCount": 80 },
+    { "stage": 2, "period": 1, "minutes": 100, "questionCount": 80 },
+    { "stage": 2, "period": 2, "minutes": 50, "questionCount": 40 }
+  ],
+  "passing": { "subjectFullScore": 100, "subjectMin": 40, "averageMin": 60 },
+  "source": {
+    "url": "https://www.q-net.or.kr/crf005.do?id=crf00503s02&gSite=L&gId=08&jmCd=9630&jmInfoDivCcd=B0&jmNm=공인중개사&seriesCd=8",
+    "checkedOn": "2026-12-24",
+    "appliesTo": "2026년 제37회"
+  }
+}
+```
+
+- 모든 객체는 위에 적힌 키만 가진다. 모르는 키와 빠진 키는 path와 함께 오류다. 생략할 수 있는 키는 없다.
+- `kind`는 `"exam"`, `schemaVersion`은 `1`. `id`는 영문 소문자로 시작하는 소문자·숫자·붙임표이고 종목 폴더 이름, 교시 파일의 `exam.id`와 같다. `name`·`publisher`는 비어 있지 않은 문자열이고 교시 파일의 `exam.name`·`exam.publisher`와 같다.
+- `sessions`는 1개 이상이고 `(stage, period)`가 겹치지 않는다. `minutes`(시험 시간, 분)와 `questionCount`(그 교시의 문항 수)는 1 이상 정수다.
+- `passing`(합격 기준): `subjectFullScore`(과목 만점)는 1 이상 정수, `subjectMin`(과목마다 넘어야 하는 점수)과 `averageMin`(전 과목 평균이 넘어야 하는 점수)은 0 ~ `subjectFullScore` 안의 수다. 공인중개사는 "매 과목 100점을 만점으로 하여 매 과목 40점 이상, 전 과목 평균 60점 이상"이다.
+- **합격 판정을 차수별로 묶는 방법(1차 2과목 / 2차 3과목)은 담지 않는다.** 확인된 것이 "1차·2차 같음"까지다(`docs/facts.md` "시험 시간"). 화면이 합격 여부를 보이기 전에 확인해 넣는다.
+- `source`는 위 값을 확인한 곳이다. `url`은 `http://`나 `https://`로 시작하는 주소, `checkedOn`은 확인한 날(`YYYY-MM-DD`), `appliesTo`는 그 화면이 말하는 회차다. 다른 회차에 같은 값을 쓰기 전에 그 회차의 시험 시간이 같은지 확인한다.
+- 오류 줄의 예: `sessions[0].minutes: 1 이상 정수여야 합니다(지금 0)`, `passing.subjectMin: 0 ~ 100(subjectFullScore) 안의 수여야 합니다(지금 101)`, `sessions[2]: 같은 교시가 앞에 있습니다(2차 1교시, sessions[1]). 교시마다 하나만 적습니다`.
+
+## 폴더 교차 검사
+
+파일 하나만 봐서는 알 수 없는 것을 본다. `npm run content:check`를 **인자 없이** 돌릴 때와 `npm test`(`tests/content/exams.test.ts`)가 `content/exams/`에 한다. 파일을 인자로 주면 그 파일의 형식만 보고 이 검사는 하지 않는다. `npm run content:check -- --dir <폴더>`는 같은 검사를 `content/exams/` 대신 준 폴더에 한다(지어낸 회차로 시험할 때 쓴다).
+
+```
+content/exams/
+  gongin/
+    exam.json          종목 정의
+    2026/
+      1-1.json         교시 파일(1차 1교시)
+      2-1.json
+      2-2.json
+      answers.json     정답 파일
+```
+
+- **(가) 종목 정의.** `content/exams/<종목>/`에 교시 파일이나 정답 파일이 있으면 `exam.json`이 있어야 하고, 그 `id`가 폴더 이름과 같다.
+- **(나) 교시 파일.** 자리가 `<종목>/<연도>/<차수>-<교시>.json`이다(연도는 네 자리 수, 차수·교시는 0으로 시작하지 않는 수). `exam.id`·`exam.year`·`session.stage`·`session.period`가 자리와 같다. `exam.name`·`exam.publisher`가 종목 정의와 같다. `(stage, period)`가 종목 정의의 `sessions`에 있고, 마지막 과목의 `to`가 그 `questionCount`와 같다.
+- **(다) 정답 파일.** 자리가 `<종목>/<연도>/answers.json`이다. `exam`이 같은 폴더 교시 파일들의 `exam`과 같다(`exam.id`·`exam.year`는 자리와, `exam.name`·`exam.publisher`는 종목 정의와도 견준다). `sessions`의 `(stage, period)` 집합이 종목 정의와 같고, 교시마다 `answers`의 길이가 `questionCount`와 같다. 같은 폴더에 그 교시의 파일이 있으면 `form`이 같다.
+- **(라) 옮기는 중인 회차는 오류가 아니다.** 정답 파일이 없는 연도 폴더, 교시 파일이 일부만 있는 연도 폴더는 통과한다. 조용히 넘기지는 않고 `알림: content/exams/gongin/2026: 옮기는 중인 회차입니다(교시 파일이 없는 교시 2차 1교시. 정답 파일(answers.json) 없음)` 꼴의 줄을 찍는다(종료 코드는 그대로 0이다). `complete`가 `false`인 교시 파일도 이 줄에 적힌다. 화면에 내기 전에 이 줄이 없는지 본다.
+- 종목 정의가 다른 자리에 있거나, 회차 폴더 바로 아래에 파일이 있거나, `kind`가 세 값 가운데 하나가 아닌 `.json`이 있으면 오류다. `.json`이 아닌 파일은 보지 않는다.
+- 형식 검사를 통과하지 못한 파일은 교차 검사에서 빠진다(그 파일의 형식 오류만 나온다). 형식을 고친 뒤 다시 돌린다.
+- 어긴 것마다 `<파일 경로>: <path>: <메시지>` 한 줄이다. 파일의 자리가 어긋난 줄은 path가 `(자리)`, 있어야 할 파일이 없는 줄은 `(파일)`이다. 예:
+  - `content/exams/gongin/exam.json: (파일): 종목 정의가 없습니다. 이 종목 폴더에 교시 파일이나 정답 파일이 있으면(지금 3개) exam.json이 있어야 합니다`
+  - `content/exams/gongin/2026/2-2.json: session.period: 파일 이름(2-2.json)의 교시(2)와 같아야 합니다(지금 1)`
+  - `content/exams/gongin/2026/1-1.json: subjects[1].to: 마지막 과목의 to는 종목 정의(exam.json)에 적힌 1차 1교시의 questionCount(80)와 같아야 합니다(지금 79)`
+  - `content/exams/gongin/2026/answers.json: sessions[0].answers: 1차 1교시: 정답 수는 종목 정의(exam.json)의 questionCount와 같은 80개여야 합니다(지금 79개)`
+  - `content/exams/gongin/2026/answers.json: sessions[0].form: 1차 1교시: 같은 폴더의 교시 파일 1-1.json의 session.form(null)과 같아야 합니다(지금 "A")`
+  - `content/exams/gongin/2026/answers.json: exam: 같은 폴더의 교시 파일 1-1.json의 exam과 같아야 합니다(다른 키: round)`
 
 ## 글 규칙
 

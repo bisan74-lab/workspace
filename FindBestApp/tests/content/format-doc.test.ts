@@ -2,8 +2,16 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { validateSessionFile } from "@/lib/content";
-import { getAt, ROOT, sampleDraft, setAt } from "./helpers";
+import { validateAnswersFile, validateExamDefinition, validateSessionFile } from "@/lib/content";
+import {
+  answersDraft,
+  type Draft,
+  examDefinitionDraft,
+  getAt,
+  ROOT,
+  sampleDraft,
+  setAt,
+} from "./helpers";
 
 // docs/content-format.md의 "글 규칙" 절이 검증기와 어긋나지 않는지 본다(C-2b 수용 기준 9).
 // 옮기는 사람은 이 절만 읽고 옮기므로, 절에 적힌 코드와 예가 실제 검사와 같아야 한다.
@@ -225,5 +233,138 @@ describe("C-4a에서 고친 두 군데(수용 기준 12)", () => {
   test("문서 머리가 절차 문서(docs/transcription.md)를 가리킨다", () => {
     const head = doc.slice(0, doc.indexOf("\n## 형식\n"));
     expect(head).toContain("`docs/transcription.md`");
+  });
+});
+
+describe("정답 파일, 종목 정의, 폴더 교차 검사(C-2c 수용 기준 8)", () => {
+  /** `## <제목>`부터 다음 `## ` 제목 앞까지. */
+  function sectionOf(title: string): string {
+    const start = doc.indexOf(`\n## ${title}\n`);
+    if (start === -1) throw new Error(`"## ${title}" 절이 없다`);
+    const next = doc.indexOf("\n## ", start + 1);
+    return doc.slice(start, next === -1 ? undefined : next);
+  }
+  const jsonBlock = (text: string): unknown => {
+    const block = /```json\n([\s\S]*?)```/.exec(text)?.[1];
+    if (block === undefined) throw new Error("json 코드 블록이 없다");
+    return JSON.parse(block);
+  };
+  const answersSection = sectionOf("정답 파일");
+  const examSection = sectionOf("종목 정의");
+  const folderSection = sectionOf("폴더 교차 검사");
+  const errorLines = (result: { ok: true } | { ok: false; errors: { path: string; message: string }[] }) =>
+    result.ok ? [] : result.errors.map((error) => `${error.path}: ${error.message}`);
+
+  test("세 절이 형식 절 뒤, 글 규칙 절 앞에 있고 머리의 표가 세 파일의 kind와 자리를 말한다", () => {
+    const order = ["형식", "정답 파일", "종목 정의", "폴더 교차 검사", "글 규칙"].map((title) =>
+      doc.indexOf(`\n## ${title}\n`),
+    );
+    expect(order.every((index) => index > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    const head = doc.slice(0, doc.indexOf("\n## 형식\n"));
+    for (const row of [
+      '| 교시 파일 | `"session"` | `content/exams/<종목>/<연도>/<차수>-<교시>.json` |',
+      '| 정답 파일 | `"answers"` | `content/exams/<종목>/<연도>/answers.json` |',
+      '| 종목 정의 | `"exam"` | `content/exams/<종목>/exam.json` |',
+    ]) {
+      expect(head, row).toContain(row);
+    }
+  });
+
+  test("정답 파일 절의 예는 검증기를 통과하고, 머리가 지어낸 표본과 같다", () => {
+    const example = jsonBlock(answersSection) as Draft;
+    expect(errorLines(validateAnswersFile(example))).toEqual([]);
+    const sample = answersDraft();
+    expect(example.exam).toEqual(sample.exam);
+    expect(example.source).toEqual(sample.source);
+    expect(Object.keys(example)).toEqual(Object.keys(sample));
+    expect(Object.keys(example.sessions[0])).toEqual(Object.keys(sample.sessions[0]));
+    expect(answersSection).toContain("`tests/fixtures/content/answers.sample.json`");
+    expect(answersSection).toContain("실제 시험의 정답이 아니다");
+  });
+
+  test("절에 적힌 '통과하는 정답'은 모두 통과하고 '걸리는 정답'은 모두 걸린다", () => {
+    const line = answersSection.split("\n").find((candidate) => candidate.startsWith("- 통과하는 정답: "));
+    if (line === undefined) throw new Error("'통과하는 정답' 줄이 없다");
+    const [passing, rest] = line.split(" 걸리는 정답: ");
+    const failing = rest.slice(0, rest.indexOf(". 오류 줄은"));
+    const values = (text: string) => Array.from(text.matchAll(/`([^`]+)`/g), (match) => JSON.parse(match[1]));
+    expect(values(passing)).toEqual([[3], [2, 4], [1, 2, 3, 4, 5]]);
+    expect(values(failing)).toEqual([[], [0], [6], [4, 2], [2, 2], 3]);
+    const check = (value: unknown) => {
+      const draft = answersDraft();
+      draft.sessions[0].answers[21] = value;
+      return errorLines(validateAnswersFile(draft));
+    };
+    for (const value of values(passing)) expect({ value, lines: check(value) }).toEqual({ value, lines: [] });
+    for (const value of values(failing)) {
+      const lines = check(value);
+      expect(lines).toHaveLength(1);
+      expect(lines[0].startsWith("sessions[0].answers[21]: 22번: ")).toBe(true);
+    }
+    // 절에 적힌 오류 줄의 예가 검증기가 내는 줄과 글자까지 같다.
+    expect(answersSection).toContain(`\`${check([4, 2])[0]}\``);
+  });
+
+  test("정답 파일 절이 견주기·합치기의 줄 꼴과 견주지 않는 것을 말한다", () => {
+    for (const piece of [
+      "`1차 1교시 22번 정답: A [2, 4] / B [2]`",
+      "`불일치 N건, 정답 M개`",
+      "`verification`·`note`·`source`·`method`는 견주지 않는다",
+      "`answers-recheck.json`",
+      '`verification: "independent"`로, `note` 없이 쓴다',
+      "`(stage, period)`가 겹치지 않는다",
+      "1~5의 정수 1개 이상, 오름차순, 중복 없는 배열",
+    ]) {
+      expect(answersSection, piece).toContain(piece);
+    }
+  });
+
+  test("종목 정의 절의 예는 content/exams/gongin/exam.json과 같고 검증기를 통과한다", () => {
+    const example = jsonBlock(examSection);
+    expect(example).toEqual(examDefinitionDraft());
+    expect(errorLines(validateExamDefinition(example))).toEqual([]);
+    expect(examSection).toContain("합격 판정을 차수별로 묶는 방법(1차 2과목 / 2차 3과목)은 담지 않는다");
+  });
+
+  test("종목 정의 절에 적힌 오류 줄의 예가 검증기가 내는 줄과 글자까지 같다", () => {
+    const after = (change: (draft: Draft) => void) => {
+      const draft = examDefinitionDraft();
+      change(draft);
+      return errorLines(validateExamDefinition(draft));
+    };
+    const produced = [
+      ...after((d) => (d.sessions[0].minutes = 0)),
+      ...after((d) => (d.passing.subjectMin = 101)),
+      ...after((d) => (d.sessions[2].period = 1)),
+    ];
+    expect(produced).toHaveLength(3);
+    for (const line of produced) expect(examSection, line).toContain(`\`${line}\``);
+  });
+
+  test("폴더 교차 검사 절이 (가)~(라), 언제 하는지, 줄의 꼴을 말한다", () => {
+    for (const piece of [
+      "**(가) 종목 정의.**",
+      "**(나) 교시 파일.**",
+      "**(다) 정답 파일.**",
+      "**(라) 옮기는 중인 회차는 오류가 아니다.**",
+      "`npm run content:check`를 **인자 없이** 돌릴 때",
+      "`tests/content/exams.test.ts`",
+      "파일을 인자로 주면 그 파일의 형식만 보고 이 검사는 하지 않는다",
+      "`npm run content:check -- --dir <폴더>`",
+      "`<파일 경로>: <path>: <메시지>`",
+      "`(자리)`",
+      "`(파일)`",
+    ]) {
+      expect(folderSection, piece).toContain(piece);
+    }
+  });
+
+  test("부분 파일 방식 전의 말 두 군데를 맞췄다(교시 파일은 content:merge만 쓰고, independent도 content:merge만 적는다)", () => {
+    const format = sectionOf("형식");
+    expect(format).not.toContain("C-4b가 만든다");
+    expect(format).toContain("그 자리의 파일은 `npm run content:merge`만 쓴다");
+    expect(format).not.toContain("다른 담당이 원본과 독립 대조해 불일치를 모두 고침");
+    expect(format).toContain("이 값은 `content:merge`만 적고 누구도 손으로 바꾸지 않는다");
   });
 });

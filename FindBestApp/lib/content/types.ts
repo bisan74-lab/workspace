@@ -142,3 +142,96 @@ export type RichTextNode =
 export type RichTextResult =
   | { ok: true; nodes: RichTextNode[] }
   | { ok: false; message: string };
+
+// ── 정답 파일과 종목 정의 (C-2c) ──────────────────────────────────────
+
+/** 정답 파일의 원본(최종정답 PDF 하나). 교시 파일의 `Source`와 달리 `pdf`가 없다(받은 파일이 곧 PDF다). */
+export interface AnswersSource {
+  /** 큐넷 게시글 번호. */
+  artlSeq: number;
+  /** 받은 파일 이름. */
+  download: string;
+  /** 받은 파일의 SHA-256(소문자 16진수 64자). */
+  sha256: string;
+  pageCount: number;
+}
+
+/**
+ * 한 문항의 정답. 보기 번호(1~5)의 배열이고 1개 이상, 오름차순, 중복 없음이다.
+ * 정답이 하나면 `[3]`, 복수 정답은 `[2, 4]`, 전항 정답은 `[1, 2, 3, 4, 5]`.
+ */
+export type Answer = number[];
+
+/** 정답 파일 안의 한 교시. */
+export interface AnswersSession {
+  stage: number;
+  period: number;
+  /** 형별. 정답표에 형별 표시가 없으면 null. */
+  form: "A" | "B" | null;
+  /** `answers[i]`가 `i + 1`번의 정답이다. */
+  answers: Answer[];
+}
+
+/** 정답 파일(최종정답 PDF 하나 = 파일 하나). 자리는 `content/exams/<종목>/<연도>/answers.json`. */
+export interface AnswersFile {
+  kind: "answers";
+  schemaVersion: 1;
+  exam: Exam;
+  source: AnswersSource;
+  /** 옮긴 경로. image: 그림을 보고 옮김. text: PDF 글자에서 추출. */
+  method: "image" | "text";
+  /** 대조 상태. 파일 전체에 하나다. independent는 `content:merge`만 적는다. */
+  verification: "none" | "independent";
+  note?: string;
+  sessions: AnswersSession[];
+}
+
+export type AnswersFileResult =
+  | { ok: true; value: AnswersFile }
+  | { ok: false; errors: ContentError[] };
+
+/** 종목 정의 안의 한 교시. */
+export interface ExamSessionDefinition {
+  stage: number;
+  period: number;
+  /** 시험 시간(분). 문제지에 없는 값이다. */
+  minutes: number;
+  /** 그 교시의 문항 수(= 교시 파일 마지막 과목의 `to`). */
+  questionCount: number;
+}
+
+/** 합격 기준. 차수별로 묶는 방법은 담지 않는다. */
+export interface Passing {
+  /** 과목 만점. */
+  subjectFullScore: number;
+  /** 과목마다 넘어야 하는 점수(이상). */
+  subjectMin: number;
+  /** 전 과목 평균이 넘어야 하는 점수(이상). */
+  averageMin: number;
+}
+
+/** 종목 정의의 값(시험 시간, 합격 기준)을 확인한 곳. */
+export interface ExamDefinitionSource {
+  url: string;
+  /** 확인한 날. `YYYY-MM-DD`. */
+  checkedOn: string;
+  /** 확인한 화면이 말하는 회차(예: `2026년 제37회`). */
+  appliesTo: string;
+}
+
+/** 종목 정의. 자리는 `content/exams/<종목>/exam.json`. */
+export interface ExamDefinition {
+  kind: "exam";
+  schemaVersion: 1;
+  /** 종목 식별자. 폴더 이름, 교시 파일의 `exam.id`와 같다. */
+  id: string;
+  name: string;
+  publisher: string;
+  sessions: ExamSessionDefinition[];
+  passing: Passing;
+  source: ExamDefinitionSource;
+}
+
+export type ExamDefinitionResult =
+  | { ok: true; value: ExamDefinition }
+  | { ok: false; errors: ContentError[] };

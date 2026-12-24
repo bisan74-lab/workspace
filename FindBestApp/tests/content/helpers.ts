@@ -18,6 +18,11 @@ export const STRUCTURE_PATHS = [
   path.join(FIXTURES, "gongin-2026-2-2.structures.json"),
 ];
 
+/** 지어낸 정답 파일 표본(C-2c). 1차 1교시 40개(22번이 복수 정답), 2차 1교시 A형 10개(5번이 전항 정답). */
+export const ANSWERS_SAMPLE_PATH = path.join(FIXTURES, "answers.sample.json");
+/** 종목 정의(실제 콘텐츠 자리의 것). */
+export const EXAM_DEFINITION_PATH = path.join(ROOT, "content", "exams", "gongin", "exam.json");
+
 export function readJson(file: string): unknown {
   return JSON.parse(readFileSync(file, "utf8"));
 }
@@ -29,6 +34,16 @@ export type Draft = any;
 /** S를 새로 읽은 사본. 부를 때마다 다른 객체라 마음대로 고쳐도 된다. */
 export function sampleDraft(): Draft {
   return readJson(SAMPLE_PATH);
+}
+
+/** 정답 파일 표본을 새로 읽은 사본. */
+export function answersDraft(): Draft {
+  return readJson(ANSWERS_SAMPLE_PATH);
+}
+
+/** 종목 정의를 새로 읽은 사본. */
+export function examDefinitionDraft(): Draft {
+  return readJson(EXAM_DEFINITION_PATH);
 }
 
 /** `questions[18].blocks[0].items[7].rows[1][1].text` 꼴의 path를 키와 배열 자리로 나눈다. */
