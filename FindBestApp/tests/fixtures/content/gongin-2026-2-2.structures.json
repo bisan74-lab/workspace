@@ -1,0 +1,82 @@
+{
+  "kind": "session",
+  "schemaVersion": 1,
+  "exam": { "id": "gongin", "name": "공인중개사", "year": 2026, "round": 37, "publisher": "한국산업인력공단" },
+  "session": { "stage": 2, "period": 2, "form": null },
+  "source": { "artlSeq": 5281124, "download": "2026년 제37회 공인중개사 시험문제지.zip", "sha256": "0d7239f615045e20481cb97af2671d1285cf9e99b5cbf7793fca17b8805da841", "pdf": "2026년 제37회 공인중개사 2차 2교시 문제지.pdf", "pageCount": 6 },
+  "method": "image",
+  "complete": false,
+  "note": "구조만 본뜬 예이고 글은 옮기지 않았다(적지 않은 글은 모두 \"(생략)\"). 검증기 시험용이고 콘텐츠가 아니다. 문항 번호·쪽과 구조 값은 docs/facts.md \"정식 형식에 걸리는 구조 (C-2a 분석)\"의 \"구조 예의 값\"을 따른다: 38번은 줄 나(글상자 첫 항목이 표, 빈 모서리 칸), 39번은 줄 다(모서리 칸에 이름표, 칸 안 위첨자).",
+  "subjects": [
+    { "name": "부동산공시에 관한 법령 및 부동산 관련 세법", "from": 1, "to": 40 }
+  ],
+  "questions": [
+    {
+      "number": 38,
+      "page": 6,
+      "verification": "none",
+      "stem": "(생략)",
+      "blocks": [
+        {
+          "type": "box",
+          "items": [
+            {
+              "type": "table",
+              "level": 0,
+              "headerRows": 1,
+              "headerCols": 1,
+              "rows": [
+                [{ "text": "" }, { "text": "양도당시" }, { "text": "취득당시" }],
+                [{ "text": "실지거래가액" }, { "text": "(생략)" }, { "text": "-" }],
+                [{ "text": "매매사례가액" }, { "text": "-" }, { "text": "-" }],
+                [{ "text": "감정가액" }, { "text": "-" }, { "text": "-" }],
+                [{ "text": "기준시가" }, { "text": "(생략)" }, { "text": "(생략)" }]
+              ]
+            },
+            { "type": "text", "level": 0, "text": "○ (생략)" }
+          ]
+        }
+      ],
+      "choices": [
+        "(생략)",
+        "(생략)",
+        "(생략)",
+        "(생략)",
+        "(생략)"
+      ]
+    },
+    {
+      "number": 39,
+      "page": 6,
+      "verification": "none",
+      "stem": "(생략)",
+      "blocks": [
+        {
+          "type": "box",
+          "items": [
+            {
+              "type": "table",
+              "level": 0,
+              "headerRows": 1,
+              "headerCols": 1,
+              "rows": [
+                [{ "text": "구분" }, { "text": "기준시가" }, { "text": "보증금" }, { "text": "월세" }],
+                [{ "text": "A주택(59m<sup>2</sup>)" }, { "text": "(생략)" }, { "text": "(생략)" }, { "text": "-" }],
+                [{ "text": "(생략)" }, { "text": "(생략)" }, { "text": "(생략)" }, { "text": "(생략)" }],
+                [{ "text": "(생략)" }, { "text": "(생략)" }, { "text": "(생략)" }, { "text": "(생략)" }]
+              ]
+            },
+            { "type": "text", "level": 0, "text": "○ (생략)" }
+          ]
+        }
+      ],
+      "choices": [
+        "(생략)",
+        "(생략)",
+        "(생략)",
+        "(생략)",
+        "(생략)"
+      ]
+    }
+  ]
+}

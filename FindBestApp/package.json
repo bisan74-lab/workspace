@@ -11,7 +11,8 @@
     "start": "NEXT_TELEMETRY_DISABLED=1 next start",
     "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && tsc --noEmit",
     "lint": "npm run typecheck && eslint . --max-warnings 0",
-    "test": "vitest run"
+    "test": "vitest run",
+    "content:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/content-check.ts"
   },
   "dependencies": {
     "next": "16.5.3",

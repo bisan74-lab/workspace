@@ -4,6 +4,7 @@
 
 - 할 일과 진행 상태: `docs/backlog.md` (유일한 상태 기록. 대화가 요약돼도 여기서 이어 간다)
 - 확정된 사실과 출처: `docs/facts.md`
+- 문항 데이터 형식: `docs/content-format.md` (원본은 `lib/content/types.ts`)
 - 승인된 전체 계획: `~/.claude/plans/find-best-app-tranquil-lemon-of-177e4fb7-e092-4313-994e-7e862a50b504.md`
 
 ## 자율주행 루틴
@@ -17,7 +18,7 @@
 3. **개발** `cbt-developer`: 수용 기준대로 구현하고 테스트를 쓴다.
 4. **검증** `cbt-verifier`: 개발자의 설명을 받지 않고, 수용 기준과 코드만 보고 직접 돌려서 판정한다.
 5. **재수정** `cbt-fixer`: 검증에서 나온 결함만 고친다. 고친 뒤 4로 돌아간다. 3회 안에 통과하지 못하면 항목을 `막힘`으로 표시하고 이유를 적은 뒤 다음 항목으로 간다.
-6. 통과하면 메인 세션이 로컬 커밋을 하고 backlog를 갱신한 뒤 다음 사이클로 간다.
+6. 통과하면 메인 세션이 로컬 커밋을 하고 backlog를 갱신한 뒤, 아래 "GitHub에 올리기"대로 올리고 다음 사이클로 간다.
 
 에이전트 종류가 세션에 아직 잡히지 않으면 `general-purpose`에게 "`.claude/agents/<이름>.md`를 읽고 그 역할로 일하라"고 지시한다.
 
@@ -25,11 +26,25 @@
 
 아래는 되돌리기 어렵거나 돈·계정·외부 공개가 걸린다. 해당 항목은 backlog에서 `확인 대기`로 두고 다른 항목을 먼저 진행한다. 남은 항목이 전부 `확인 대기`나 `막힘`이면 루프를 멈추고 사용자에게 보고한다.
 
-- 배포와 도메인 연결, 원격 저장소 push
+- 배포와 도메인 연결
+- "GitHub에 올리기"에 적힌 것 말고의 push(다른 저장소, 다른 브랜치, 강제 push)
 - 외부 서비스 가입·신청·프로젝트 생성(AdSense, Supabase, Play Console, 결제 대행사)
 - 비용이 드는 API 호출(전 문항 해설 생성 등)과 API 키 사용
 - 결제·사업자등록에 관한 결정
 - 저장소 밖 파일의 삭제·변경
+
+## GitHub에 올리기
+
+사용자가 2026-12-24에 공개 저장소 `git@github.com:bisan74-lab/workspace.git`를 주며 "별도 폴더를 만들어서 git push를 해라"고 했다. 이 저장소(프로젝트)에는 원격이 없고, 로컬 클론 `/home/user/project/workspace`의 `FindBestApp/` 폴더에 내용을 넣어 올린다.
+
+사이클이 통과해 커밋한 뒤 메인 세션이 한다.
+
+1. 올리기 전에 커밋된 내용에 이메일·비밀 값이 없는지 `git grep`으로 본다.
+2. `workspace/FindBestApp/`의 내용을 지우고 `git archive HEAD | tar -x -C /home/user/project/workspace/FindBestApp`으로 다시 채운다.
+3. workspace 클론에서 `git add -A`, 커밋(메시지에 이 저장소의 커밋 해시), `git push origin main`.
+
+- workspace 클론의 커밋 작성자는 그 클론의 로컬 설정(`bisan74-lab`, GitHub noreply 주소)을 쓴다. 이 저장소의 커밋에는 개인 이메일이 적혀 있으므로 이력을 그대로 올리지 않는다.
+- 공개 저장소다. 사용자의 이름·이메일, API 키, 내려받은 원본(`content/raw/`)은 올리지 않는다.
 
 ## 지켜야 할 것
 

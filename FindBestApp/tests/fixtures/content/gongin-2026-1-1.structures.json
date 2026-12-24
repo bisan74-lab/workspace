@@ -1,0 +1,56 @@
+{
+  "kind": "session",
+  "schemaVersion": 1,
+  "exam": { "id": "gongin", "name": "공인중개사", "year": 2026, "round": 37, "publisher": "한국산업인력공단" },
+  "session": { "stage": 1, "period": 1, "form": null },
+  "source": { "artlSeq": 5281124, "download": "2026년 제37회 공인중개사 시험문제지.zip", "sha256": "0d7239f615045e20481cb97af2671d1285cf9e99b5cbf7793fca17b8805da841", "pdf": "2026년 제37회 공인중개사 1차 1교시 문제지.pdf", "pageCount": 12 },
+  "method": "image",
+  "complete": false,
+  "note": "구조만 본뜬 예이고 글은 옮기지 않았다(적지 않은 글은 모두 \"(생략)\"). 검증기 시험용이고 콘텐츠가 아니다. 문항 번호·쪽과 구조 값은 docs/facts.md \"정식 형식에 걸리는 구조 (C-2a 분석)\"의 \"구조 예의 값\"을 따른다: 10번은 줄 가(괘선 없이 여러 단에 늘어놓은 항목), 19번은 줄 라(지문 속 수식 3곳).",
+  "subjects": [
+    { "name": "부동산학개론", "from": 1, "to": 40 },
+    { "name": "민법 및 민사특별법 중 부동산 중개에 관련되는 규정", "from": 41, "to": 80 }
+  ],
+  "questions": [
+    {
+      "number": 10,
+      "page": 2,
+      "verification": "none",
+      "stem": "(생략)",
+      "blocks": [
+        {
+          "type": "box",
+          "items": [
+            { "type": "text", "level": 0, "text": "ㄱ. (생략)" },
+            { "type": "text", "level": 0, "text": "ㄴ. (생략)" },
+            { "type": "text", "level": 0, "text": "ㄷ. (생략)" },
+            { "type": "text", "level": 0, "text": "ㄹ. (생략)" },
+            { "type": "text", "level": 0, "text": "ㅁ. (생략)" },
+            { "type": "text", "level": 0, "text": "ㅂ. (생략)" }
+          ]
+        }
+      ],
+      "choices": [
+        "(생략)",
+        "(생략)",
+        "(생략)",
+        "(생략)",
+        "(생략)"
+      ]
+    },
+    {
+      "number": 19,
+      "page": 3,
+      "verification": "none",
+      "stem": "(생략) $Q_D = 120 - \\frac{5}{2}P$ (생략) $P$ (생략) $Q_D$ (생략)",
+      "blocks": [],
+      "choices": [
+        "(생략)",
+        "(생략)",
+        "(생략)",
+        "(생략)",
+        "(생략)"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,324 @@
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+// 문항 데이터 테스트가 같이 쓰는 것: 파일 자리, 표본 읽기, 검사 명령 실행, 어긋난 사본을 만드는 표.
+
+export const ROOT = path.resolve(import.meta.dirname, "..", "..");
+export const FIXTURES = path.join(ROOT, "tests", "fixtures", "content");
+
+/** 정식 형식 표본 S (수용 기준의 `S`). */
+export const SAMPLE_PATH = path.join(FIXTURES, "gongin-2026-1-1.sample.json");
+/** V-4 표본 (가) (수용 기준의 `P`). 측정 기록이라 고치지 않는다. */
+export const PILOT_PATH = path.join(ROOT, "content", "pilot", "gongin-2026-s1.json");
+
+export const STRUCTURE_PATHS = [
+  path.join(FIXTURES, "gongin-2026-1-1.structures.json"),
+  path.join(FIXTURES, "gongin-2026-2-1.structures.json"),
+  path.join(FIXTURES, "gongin-2026-2-2.structures.json"),
+];
+
+export function readJson(file: string): unknown {
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+// 어긋난 사본을 만들려면 형식에 없는 값을 넣어야 하므로 타입을 푼다.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Draft = any;
+
+/** S를 새로 읽은 사본. 부를 때마다 다른 객체라 마음대로 고쳐도 된다. */
+export function sampleDraft(): Draft {
+  return readJson(SAMPLE_PATH);
+}
+
+function dropLast(text: string, needle: string): string {
+  const index = text.lastIndexOf(needle);
+  if (index === -1) throw new Error(`"${needle}"가 글에 없다: ${text}`);
+  return text.slice(0, index) + text.slice(index + needle.length);
+}
+
+export interface Mutation {
+  /** docs/backlog.md C-2a 수용 기준 19의 표에서 몇째 줄인지. */
+  row: number;
+  /** 사본에 하는 일. */
+  what: string;
+  apply: (draft: Draft) => void;
+  /** 나와야 하는 path. */
+  paths: string[];
+  /** true이면 "그 path로 시작하는 줄"이면 된다. */
+  prefix?: boolean;
+  /** 메시지에 있어야 하는 것. */
+  includes?: string[];
+}
+
+const TABLE = "questions[18].blocks[0].items[7]";
+
+/** 수용 기준 19의 표 26줄. 문항 자리: [0]은 1번, [8]은 9번, [11]은 33번, [18]은 40번. */
+export const MUTATIONS: Mutation[] = [
+  {
+    row: 1,
+    what: "questions[0].choices의 마지막 원소를 지운다",
+    apply: (d) => d.questions[0].choices.pop(),
+    paths: ["questions[0].choices"],
+    includes: ["5", "1번"],
+  },
+  {
+    row: 2,
+    what: 'questions[0].stem을 ""로 바꾼다',
+    apply: (d) => {
+      d.questions[0].stem = "";
+    },
+    paths: ["questions[0].stem"],
+    includes: ["1번"],
+  },
+  {
+    row: 3,
+    what: "questions[1].number를 1로 바꾼다(중복)",
+    apply: (d) => {
+      d.questions[1].number = 1;
+    },
+    paths: ["questions[1].number"],
+  },
+  {
+    row: 4,
+    what: "questions[18].number를 81로 바꾼다(범위 밖)",
+    apply: (d) => {
+      d.questions[18].number = 81;
+    },
+    paths: ["questions[18].number"],
+  },
+  {
+    row: 5,
+    what: "subjects[1].from을 42로 바꾼다",
+    apply: (d) => {
+      d.subjects[1].from = 42;
+    },
+    paths: ["subjects[1].from"],
+  },
+  {
+    row: 6,
+    what: "complete를 true로 바꾼다",
+    apply: (d) => {
+      d.complete = true;
+    },
+    paths: ["questions"],
+    includes: ["61"],
+  },
+  {
+    row: 7,
+    what: 'session.form을 "C"로 바꾼다',
+    apply: (d) => {
+      d.session.form = "C";
+    },
+    paths: ["session.form"],
+  },
+  {
+    row: 8,
+    what: "questions[18].blocks[0].items[0].level을 1로 바꾼다",
+    apply: (d) => {
+      d.questions[18].blocks[0].items[0].level = 1;
+    },
+    paths: ["questions[18].blocks[0].items[0].level"],
+    includes: ["40번"],
+  },
+  {
+    row: 9,
+    what: "questions[18].blocks[0].items[2].level을 2로 바꾼다",
+    apply: (d) => {
+      d.questions[18].blocks[0].items[2].level = 2;
+    },
+    paths: ["questions[18].blocks[0].items[2].level"],
+  },
+  {
+    row: 10,
+    what: `${TABLE}.rows[1]의 마지막 칸을 지운다`,
+    apply: (d) => d.questions[18].blocks[0].items[7].rows[1].pop(),
+    paths: [TABLE],
+    prefix: true,
+  },
+  {
+    row: 11,
+    what: `${TABLE}.headerRows를 4로 바꾼다`,
+    apply: (d) => {
+      d.questions[18].blocks[0].items[7].headerRows = 4;
+    },
+    paths: [`${TABLE}.headerRows`],
+  },
+  {
+    row: 12,
+    what: `${TABLE}.rows[0][0]에 "colSpan": 2를 더한다`,
+    apply: (d) => {
+      d.questions[18].blocks[0].items[7].rows[0][0].colSpan = 2;
+    },
+    paths: [TABLE],
+    prefix: true,
+  },
+  {
+    row: 13,
+    what: "questions[8].stem에서 </u>를 지운다",
+    apply: (d) => {
+      d.questions[8].stem = dropLast(d.questions[8].stem, "</u>");
+    },
+    paths: ["questions[8].stem"],
+    includes: ["9번"],
+  },
+  {
+    row: 14,
+    what: "questions[8].stem의 <u>·</u>를 <b>·</b>로 바꾼다",
+    apply: (d) => {
+      d.questions[8].stem = d.questions[8].stem.replace("<u>", "<b>").replace("</u>", "</b>");
+    },
+    paths: ["questions[8].stem"],
+  },
+  {
+    row: 15,
+    what: "questions[11].choices[0]의 마지막 $를 지운다",
+    apply: (d) => {
+      d.questions[11].choices[0] = dropLast(d.questions[11].choices[0], "$");
+    },
+    paths: ["questions[11].choices[0]"],
+    includes: ["33번"],
+  },
+  {
+    row: 16,
+    what: "questions[11].choices[0]의 마지막 }를 지운다",
+    apply: (d) => {
+      d.questions[11].choices[0] = dropLast(d.questions[11].choices[0], "}");
+    },
+    paths: ["questions[11].choices[0]"],
+  },
+  {
+    row: 17,
+    what: 'questions[0]에 "layout": "3+2"를 더한다',
+    apply: (d) => {
+      d.questions[0].layout = "3+2";
+    },
+    paths: ["questions[0].layout"],
+  },
+  {
+    row: 18,
+    what: '맨 위에 "answers": []를 더한다',
+    apply: (d) => {
+      d.answers = [];
+    },
+    paths: ["answers"],
+  },
+  {
+    row: 19,
+    what: 'questions[0].verification을 "ok"로 바꾼다',
+    apply: (d) => {
+      d.questions[0].verification = "ok";
+    },
+    paths: ["questions[0].verification"],
+  },
+  {
+    row: 20,
+    what: "questions[0].page를 13으로 바꾼다",
+    apply: (d) => {
+      d.questions[0].page = 13;
+    },
+    paths: ["questions[0].page"],
+  },
+  {
+    row: 21,
+    what: "schemaVersion을 2로 바꾼다",
+    apply: (d) => {
+      d.schemaVersion = 2;
+    },
+    paths: ["schemaVersion"],
+  },
+  {
+    row: 22,
+    what: "kind를 지운다",
+    apply: (d) => {
+      delete d.kind;
+    },
+    paths: ["kind"],
+  },
+  {
+    row: 23,
+    what: 'questions[0].blocks[0].type을 "figure"로 바꾼다',
+    apply: (d) => {
+      d.questions[0].blocks[0].type = "figure";
+    },
+    paths: ["questions[0].blocks[0]"],
+    prefix: true,
+  },
+  {
+    row: 24,
+    what: "questions[0].blocks[0].items를 []로 바꾼다",
+    apply: (d) => {
+      d.questions[0].blocks[0].items = [];
+    },
+    paths: ["questions[0].blocks[0].items"],
+  },
+  {
+    row: 25,
+    what: 'source.sha256을 "abc"로 바꾼다',
+    apply: (d) => {
+      d.source.sha256 = "abc";
+    },
+    paths: ["source.sha256"],
+  },
+  {
+    row: 26,
+    what: "1과 7을 함께 한다",
+    apply: (d) => {
+      d.questions[0].choices.pop();
+      d.session.form = "C";
+    },
+    paths: ["questions[0].choices", "session.form"],
+  },
+];
+
+/** 검사 명령이 찍는 오류 줄 `<파일 경로>: <path>: <메시지>`에서 path와 메시지를 꺼낸다. */
+export function parseErrorLines(output: string, file: string): { path: string; message: string }[] {
+  const head = `${file}: `;
+  const found: { path: string; message: string }[] = [];
+  for (const line of output.split("\n")) {
+    if (!line.startsWith(head)) continue;
+    const rest = line.slice(head.length);
+    const cut = rest.indexOf(": ");
+    if (cut === -1) continue;
+    found.push({ path: rest.slice(0, cut), message: rest.slice(cut + 2) });
+  }
+  return found;
+}
+
+export interface RunResult {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+  /** stdout과 stderr를 이은 것. */
+  output: string;
+}
+
+function finish(result: SpawnSyncReturns<string>): RunResult {
+  if (result.error) throw result.error;
+  return {
+    status: result.status,
+    stdout: result.stdout,
+    stderr: result.stderr,
+    output: result.stdout + result.stderr,
+  };
+}
+
+/**
+ * 검사 명령을 돌린다. `package.json`의 `content:check`에 적힌 명령을 그대로 읽어 쓴다
+ * (npm을 거치지 않아 빠르다. npm을 거치는 길은 `runNpmCheck`로 한 번 따로 본다).
+ */
+export function runCheck(args: string[]): RunResult {
+  const pkg = readJson(path.join(ROOT, "package.json")) as { scripts: Record<string, string> };
+  const [bin, ...baseArgs] = pkg.scripts["content:check"].split(" ");
+  if (bin !== "node") throw new Error(`content:check가 node로 시작하지 않는다: ${bin}`);
+  return finish(
+    spawnSync(process.execPath, [...baseArgs, ...args], { cwd: ROOT, encoding: "utf8" }),
+  );
+}
+
+/** `npm run content:check -- <args>`를 그대로 돌린다. */
+export function runNpmCheck(args: string[]): RunResult {
+  return finish(
+    spawnSync("npm", ["run", "content:check", "--", ...args], { cwd: ROOT, encoding: "utf8" }),
+  );
+}

@@ -16,9 +16,9 @@ Claude Code에서 "기획 → 분석 → 개발 → 검증 → 재수정"을 역
 ## 새 프로젝트에 설치
 
 ```sh
-git clone <이 저장소 주소> FindBestApp
+git clone https://github.com/bisan74-lab/workspace.git
 mkdir my-project && cd my-project && git init -b main
-../FindBestApp/kit/install.sh . myapp      # 둘째 인자는 에이전트 이름 접두어(기본값 loop)
+../workspace/FindBestApp/kit/install.sh . myapp      # 둘째 인자는 에이전트 이름 접두어(기본값 loop)
 ```
 
 `.claude/agents/myapp-planner.md` 등 5개와 `CLAUDE.md`, `docs/backlog.md`, `docs/facts.md`가 생긴다. 이미 있는 파일은 덮어쓰지 않는다.
