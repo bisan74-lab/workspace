@@ -6,10 +6,10 @@ import { mathRanges, positionOf } from "./rich-text.ts";
 // 보는 것은 둘이다.
 //   1. 같은 모양 글자: 모양이 같은 글자는 한 가지 코드로 적는다. "잡는 코드"가 글에 있으면 오류다.
 //   2. 공백과 좁은 틈: 글 머리·끝의 공백, 이어진 공백, 숫자·닫는 괄호 뒤의 `%` 앞·숫자와 단위 사이·물결표 양옆의 공백,
-//      사이가 없는 빈 괄호, 수식 안의 맨 쉼표, NFC가 아닌 글.
+//      사이가 없는 빈 괄호, 수식 안의 맨 쉼표, 수식 안 공백(C-2d), NFC가 아닌 글.
 //
 // 수식(`$…$`) 안은 LaTeX 문법을 따르므로 따옴표·붙임표와 좁은 틈·빈 괄호는 수식 밖에서만 본다.
-// 수식 쉼표는 수식 안에서만 본다. 나머지는 글 전체에서 본다.
+// 수식 쉼표와 수식 안 공백은 수식 안에서만 본다. 나머지는 글 전체에서 본다.
 //
 // 검사가 일부러 보지 않는 것(진짜 띄어쓰기와 기계로 가를 수 없다): `</sup>` 뒤 한글 앞의 공백,
 // `기호 1` 같은 "낱말 + 숫자" 사이의 공백. 이것은 옮기는 사람이 지킨다.
@@ -294,6 +294,133 @@ function mathCommaProblems(text: string, math: readonly Range[]): string[] {
   return count === 0 ? [] : [`${MATH_COMMA_RULE}: ${where(count, positionOf(text, first))}`];
 }
 
+// ── 수식 안 공백(C-2d) ─────────────────────────────────────────────────
+// 수식 모드의 공백은 화면에 차이를 내지 않아 그림으로 가릴 수 없다. 그래서 한 가지 꼴로만 적는다
+// (docs/backlog.md "결정"의 사이클 7 첫 물결 뒤 줄). 수식 안에는 공백을 넣지 않고, 아래 두 자리에만 한 칸씩 넣는다.
+//   ① 영문자 명령(`\` 뒤에 영문자가 1자 이상 이어진 것) 바로 뒤에 영문자·숫자·`\`가 오는 자리: `\times 10`, `\pi r`
+//   ② `{,}` 꼴이 아닌 쉼표 뒤에 글자가 이어지는 자리: `f(1, 2)`
+// 그 두 자리에 공백이 없어도, 다른 자리에 공백이 있어도, 한 자리에 공백이 둘 이상이어도 어긋난 것이다.
+// 숫자 사이의 맨 쉼표(`1,000`)는 자릿수 쉼표인지 나열인지 알 수 없어 "수식 쉼표" 줄에 맡기고 여기서는 세지 않는다.
+// 잡지 못하는 것: `\timesb`(명령 이름이 `\timesb`로 읽힌다). `\ `(역슬래시 + 공백)는 화면에 틈을 내는
+// 띄우기 명령이라 그 공백은 세지 않는다(띄어 쓴 식은 옮기지 말고 보고하는 것이 규칙이다).
+
+const MATH_SPACE_RULE =
+  "수식 안 공백은 영문자 명령 뒤(영문자·숫자·\\ 앞)와 나열하는 쉼표 뒤에만 한 칸 넣습니다. 그 밖에는 붙입니다(예: \\times 10, f(1, 2))";
+
+/** 수식 안에서 공백이 아닌 토막 하나. 영문자 명령(`\times`), 역슬래시 + 글자 하나(`\{`, `\ `), 그 밖의 글자 하나. */
+interface MathToken {
+  start: number;
+  end: number;
+  text: string;
+  /** 영문자 명령인지. */
+  word: boolean;
+}
+
+const LETTERS_AT = /[A-Za-z]+/y;
+
+function mathTokens(tex: string): MathToken[] {
+  const tokens: MathToken[] = [];
+  let i = 0;
+  while (i < tex.length) {
+    if (tex[i] === " ") {
+      i += 1;
+      continue;
+    }
+    let end = i + String.fromCodePoint(tex.codePointAt(i) ?? 0).length;
+    let word = false;
+    if (tex[i] === "\\" && i + 1 < tex.length) {
+      LETTERS_AT.lastIndex = i + 1;
+      const letters = LETTERS_AT.exec(tex);
+      if (letters !== null) {
+        end = i + 1 + letters[0].length;
+        word = true;
+      } else {
+        // `\{`, `\%`, `\\`, `\ `: 역슬래시 뒤의 글자 하나까지가 한 토막이다.
+        end = i + 1 + String.fromCodePoint(tex.codePointAt(i + 1) ?? 0).length;
+      }
+    }
+    tokens.push({ start: i, end, text: tex.slice(i, end), word });
+    i = end;
+  }
+  return tokens;
+}
+
+const LETTER_DIGIT_OR_BACKSLASH = /^[A-Za-z0-9\\]/;
+const DIGIT = /^[0-9]$/;
+
+interface MathSpaceScan {
+  /** 어긋난 자리의 수(있으면 안 되는 공백 + 빠진 공백). */
+  count: number;
+  /** 첫 어긋난 자리(tex 안의 UTF-16 자리). 없으면 -1. 빠진 공백은 공백이 들어갈 자리(뒤 글자의 자리)다. */
+  first: number;
+  /** 규칙대로 고쳐 적은 꼴. 공백만 빼거나 넣는다. */
+  fixed: string;
+}
+
+function scanMathSpaces(tex: string): MathSpaceScan {
+  const tokens = mathTokens(tex);
+  let count = 0;
+  let first = -1;
+  let fixed = "";
+  const found = (howMany: number, at: number) => {
+    count += howMany;
+    if (first === -1) first = at;
+  };
+
+  // k번째 틈: tokens[k - 1]과 tokens[k] 사이. k가 0이면 수식 머리, tokens.length이면 수식 끝이다.
+  for (let k = 0; k <= tokens.length; k += 1) {
+    const before = k > 0 ? tokens[k - 1] : null;
+    const after = k < tokens.length ? tokens[k] : null;
+    const gapStart = before === null ? 0 : before.end;
+    const spaces = (after === null ? tex.length : after.start) - gapStart;
+
+    let wanted = false; // 이 틈에 공백 한 칸이 있어야 하는지
+    let leave = false; // 숫자 사이의 맨 쉼표: 세지도 고치지도 않는다
+    if (before !== null && after !== null) {
+      if (before.word) {
+        wanted = LETTER_DIGIT_OR_BACKSLASH.test(after.text);
+      } else if (before.text === ",") {
+        const twoBefore = k > 1 ? tokens[k - 2] : null;
+        const digitGroup = twoBefore?.text === "{" && after.text === "}"; // `{,}`
+        wanted = !digitGroup;
+        leave = wanted && spaces === 0 && twoBefore !== null && DIGIT.test(twoBefore.text) && DIGIT.test(after.text);
+      }
+    }
+
+    if (leave) {
+      // 그대로 둔다.
+    } else if (wanted) {
+      if (spaces === 0 && after !== null) found(1, after.start);
+      if (spaces > 1) found(spaces - 1, gapStart + 1);
+      fixed += " ";
+    } else if (spaces > 0) {
+      found(spaces, gapStart);
+    }
+    if (after !== null) fixed += after.text;
+  }
+  return { count, first, fixed };
+}
+
+/** 수식 안 공백 검사. 한 글에서 한 줄로 모으고, 처음 어긋난 수식의 바른 꼴을 적는다. */
+function mathSpaceProblems(text: string, math: readonly Range[]): string[] {
+  let count = 0;
+  let first = -1;
+  let fixed = "";
+  for (const [start, end] of math) {
+    const scan = scanMathSpaces(text.slice(start + 1, end - 1));
+    if (scan.count === 0) continue;
+    if (first === -1) {
+      first = start + 1 + scan.first;
+      fixed = scan.fixed;
+    }
+    count += scan.count;
+  }
+  if (count === 0) return [];
+  // 공백뿐인 수식(`$ $`)은 공백을 빼면 남는 것이 없어 바른 꼴을 적을 수 없다.
+  const instead = fixed === "" ? "공백뿐인 수식입니다" : `바른 꼴: $${fixed}$`;
+  return [`${MATH_SPACE_RULE}: ${where(count, positionOf(text, first))}, ${instead}`];
+}
+
 // 글상자 항목 머리의 동그라미를 한글 ㅇ(U+3147)으로 적은 것. `ㅇ.`은 여덟째 항목 이름일 수 있어 막지 않는다.
 const IEUNG_BULLET_AT_HEAD = /^ㅇ /;
 
@@ -318,7 +445,11 @@ export function checkRichTextRules(text: string, options: RichTextRuleOptions): 
     );
   }
   if (math !== null) {
-    problems.push(...outsideMathProblems(text, math), ...mathCommaProblems(text, math));
+    problems.push(
+      ...outsideMathProblems(text, math),
+      ...mathCommaProblems(text, math),
+      ...mathSpaceProblems(text, math),
+    );
   }
   problems.push(...nfcProblems(text));
   return problems;

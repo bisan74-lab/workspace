@@ -111,14 +111,14 @@ describe("구조 예 문항", () => {
   test("줄 라: 1차 1교시 19번(3쪽). 지문 속 수식 3곳, 블록 없음", () => {
     const q = question(first, 19);
     expect(q.page).toBe(3);
-    expect(q.stem).toBe("(생략) $Q_D = 120 - \\frac{5}{2}P$ (생략) $P$ (생략) $Q_D$ (생략)");
+    expect(q.stem).toBe("(생략) $Q_D=120-\\frac{5}{2}P$ (생략) $P$ (생략) $Q_D$ (생략)");
     expect(q.blocks).toEqual([]);
 
     const parsed = parseRichText(q.stem);
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       const tex = parsed.nodes.flatMap((node) => (node.type === "math" ? [node.tex] : []));
-      expect(tex).toEqual(["Q_D = 120 - \\frac{5}{2}P", "P", "Q_D"]);
+      expect(tex).toEqual(["Q_D=120-\\frac{5}{2}P", "P", "Q_D"]);
       expect(parsed.nodes.some((node) => node.type === "sub")).toBe(false);
     }
   });

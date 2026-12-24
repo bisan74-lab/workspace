@@ -12,6 +12,7 @@ import {
   sampleDraft,
   setAt,
 } from "./helpers";
+import { readJson, STRUCTURE_PATHS } from "./helpers";
 
 // docs/content-format.md의 "글 규칙" 절이 검증기와 어긋나지 않는지 본다(C-2b 수용 기준 9).
 // 옮기는 사람은 이 절만 읽고 옮기므로, 절에 적힌 코드와 예가 실제 검사와 같아야 한다.
@@ -134,7 +135,7 @@ describe("공백과 좁은 틈 표", () => {
   const examples = (cell: string) => Array.from(cell.matchAll(/`([^`]+)`/g), (match) => match[1]);
 
   test("공백, %, 단위, 물결표, 빈 괄호, 수식 쉼표, NFC 줄이 있다", () => {
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(8);
     const heads = rows.map((cells) => cells[0]).join("\n");
     for (const word of ["공백", "`%`", "단위", "물결표", "빈 괄호", "수식 쉼표", "NFC"]) {
       expect(heads).toContain(word);
@@ -145,6 +146,7 @@ describe("공백과 좁은 틈 표", () => {
       "수식 밖",
       "수식 밖",
       "수식 밖",
+      "수식 안",
       "수식 안",
       "글 전체",
     ]);
@@ -366,5 +368,241 @@ describe("정답 파일, 종목 정의, 폴더 교차 검사(C-2c 수용 기준 
     expect(format).toContain("그 자리의 파일은 `npm run content:merge`만 쓴다");
     expect(format).not.toContain("다른 담당이 원본과 독립 대조해 불일치를 모두 고침");
     expect(format).toContain("이 값은 `content:merge`만 적고 누구도 손으로 바꾸지 않는다");
+  });
+});
+
+describe("수식 안 공백과 첫 물결 뒤에 더한 잣대(C-2d 수용 기준 5)", () => {
+  const MATH_SPACE = "수식 안 공백";
+  const narrow = section.slice(section.indexOf("### 2."), section.indexOf("### 3."));
+  const manual = section.slice(section.indexOf("### 3."));
+  const codeSpans = (text: string) => Array.from(text.matchAll(/`([^`]+)`/g), (match) => match[1]);
+  /** "### 3."의 번호 붙은 항목 한 줄. */
+  const item = (number: number): string => {
+    const found = manual.split("\n").filter((line) => line.startsWith(`${number}. **`));
+    if (found.length !== 1) throw new Error(`3의 ${number}번 줄이 ${found.length}개다`);
+    return found[0];
+  };
+  const mathSpaceLines = (text: string) => stemMessages(text).filter((message) => message.includes(MATH_SPACE));
+
+  describe("2의 표: 수식 안 공백 행", () => {
+    const rows = narrow
+      .split("\n")
+      .filter((line) => line.startsWith(`| ${MATH_SPACE}`))
+      .map((line) => line.split(" | ").map((cell) => cell.replace(/^\| | \|$/g, "")));
+
+    test("행이 하나 있고 보는 곳은 '수식 안'이다. 수식 쉼표 행 바로 아래다", () => {
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toHaveLength(4);
+      expect(rows[0][3]).toBe("수식 안");
+      const heads = narrow
+        .split("\n")
+        .filter((line) => line.startsWith("| ") && !line.startsWith("| 규칙 "))
+        .map((line) => line.slice(2, line.indexOf(":")));
+      expect(heads.indexOf(MATH_SPACE)).toBe(heads.indexOf("수식 쉼표") + 1);
+    });
+
+    test("'오류인 꼴'은 모두 이 규칙 한 줄로 걸리고 '바른 꼴'은 모두 통과한다", () => {
+      const wrong = codeSpans(rows[0][1]);
+      const right = codeSpans(rows[0][2]);
+      expect(wrong.length).toBeGreaterThanOrEqual(6);
+      expect(right.length).toBeGreaterThanOrEqual(6);
+      // 예는 backlog의 잣대 (ㄱ)과 수용 기준 1에서 골랐다.
+      for (const piece of [String.raw`$Q_D = 120 - \frac{5}{2}P$`, String.raw`$a\times10$`, "$f(x,y)$"]) {
+        expect(wrong, piece).toContain(piece);
+      }
+      for (const piece of [String.raw`$Q_D=120-\frac{5}{2}P$`, String.raw`$(1+0.05/12)^{12\times 10}-1$`, "$f(x, y)$"]) {
+        expect(right, piece).toContain(piece);
+      }
+      for (const text of wrong) {
+        const messages = stemMessages(text);
+        expect({ text, count: messages.length }).toEqual({ text, count: 1 });
+        expect(messages[0]).toContain(MATH_SPACE);
+      }
+      for (const text of right) {
+        expect({ text, messages: stemMessages(text) }).toEqual({ text, messages: [] });
+      }
+    });
+
+    test("'오류인 꼴'을 검증기가 알려 준 바른 꼴로 고치면 표의 '바른 꼴'에 있다", () => {
+      const right = codeSpans(rows[0][2]);
+      for (const text of codeSpans(rows[0][1])) {
+        const fixed = /바른 꼴: (\$[^$]+\$)$/.exec(stemMessages(text)[0])?.[1];
+        expect(right, `${text} → ${fixed}`).toContain(fixed);
+      }
+    });
+  });
+
+  describe("표 아래의 풀이", () => {
+    test("①·②, 잡지 못하는 것, 보고할 것이 적혀 있다", () => {
+      for (const piece of [
+        "- **수식 안 공백** 줄(C-2d).",
+        "① **영문자 명령 바로 뒤에 영문자·숫자·`\\`가 오는 자리.**",
+        "② **`{,}` 꼴이 아닌 쉼표 뒤에 글자가 이어지는 자리**",
+        "`\\{`·`\\%`·`\\\\`처럼 역슬래시 뒤에 영문자가 아닌 글자 하나가 오는 것은 영문자 명령이 아니다",
+        "**검증기가 잡지 못하는 것**: 명령 뒤 영문자 앞의 공백을 빠뜨린 `$a\\timesb$`",
+        "명령 이름이 `\\timesb`로 읽혀서 통과한다",
+        "**수식 안에 띄어 쓴 글이 있어야 하는 식을 만나면 옮기지 말고 보고한다**",
+        "숫자 사이의 맨 쉼표(`$1,000$`, `$(1,2)$`)",
+        '위의 "수식 쉼표" 줄 하나만 나온다',
+      ]) {
+        expect(narrow, piece).toContain(piece);
+      }
+    });
+
+    test("①·②에 적은 토막은 수식에 넣으면 통과하고, 붙여야 할 자리를 띄거나 띄어야 할 자리를 붙이면 걸린다", () => {
+      const pieces = [
+        String.raw`\times 10`,
+        String.raw`\times \frac{1}{2}`,
+        String.raw`\pi r`,
+        String.raw`\frac{5}{2}`,
+        String.raw`\pi^{2}`,
+        String.raw`\times(1+r)`,
+        String.raw`\left(\frac{1}{2}\right)^{2}`,
+        "f(1, 2)",
+        "f(x, y)",
+        String.raw`\{1, 2\}`,
+        "100{,}000{,}000",
+      ];
+      for (const piece of pieces) {
+        expect(narrow, piece).toContain(`\`${piece}\``);
+        expect({ piece, messages: stemMessages(`$${piece}$`) }).toEqual({ piece, messages: [] });
+      }
+      // 공백이 있는 토막에서 공백을 빼면 걸린다(숫자 사이의 맨 쉼표가 되는 `f(1,2)`는 수식 쉼표 줄로 걸린다).
+      // 하나만 예외다: `\pi r`에서 공백을 빼면 명령 이름이 `\pir`로 읽혀 잡지 못한다(절이 밝힌 한계).
+      for (const piece of pieces.filter((candidate) => candidate.includes(" "))) {
+        const text = `$${piece.replaceAll(" ", "")}$`;
+        const caught = piece === String.raw`\pi r` ? 0 : 1;
+        expect({ text, caught: stemMessages(text).length }).toEqual({ text, caught });
+      }
+      // 붙여 적은 토막의 명령 뒤를 띄면 걸린다.
+      for (const text of [String.raw`$\frac {5}{2}$`, String.raw`$\pi ^{2}$`, String.raw`$\times (1+r)$`]) {
+        expect({ text, lines: mathSpaceLines(text).length }).toEqual({ text, lines: 1 });
+      }
+    });
+
+    test("잡지 못한다고 적은 것은 실제로 통과하고, 숫자 사이의 맨 쉼표는 수식 쉼표 줄 하나만 낸다", () => {
+      expect(stemMessages(String.raw`$a\timesb$`)).toEqual([]);
+      expect(stemMessages(String.raw`$a\times b$`)).toEqual([]);
+      for (const text of ["$1,000$", "$(1,2)$"]) {
+        const messages = stemMessages(text);
+        expect(messages).toHaveLength(1);
+        expect(messages[0]).toContain("{,}");
+        expect(messages[0]).not.toContain(MATH_SPACE);
+      }
+    });
+
+    test("오류 줄의 예가 고치기 전 구조 예의 19번에 검증기가 내는 줄과 글자까지 같다", () => {
+      const draft = readJson(STRUCTURE_PATHS[0]) as Draft;
+      const index = draft.questions.findIndex((question: Draft) => question.number === 19);
+      const before = String.raw`(생략) $Q_D = 120 - \frac{5}{2}P$ (생략) $P$ (생략) $Q_D$ (생략)`;
+      expect(draft.questions[index].stem.replaceAll(" ", "")).toBe(before.replaceAll(" ", ""));
+      draft.questions[index].stem = before;
+      const result = validateSessionFile(draft);
+      const lines = result.ok ? [] : result.errors.map((error) => `${error.path}: ${error.message}`);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain("19번");
+      expect(lines[0]).toContain(MATH_SPACE);
+      expect(lines[0]).toContain("4곳(첫 자리: 10번째 글자)");
+      expect(lines[0]).toContain(String.raw`바른 꼴: $Q_D=120-\frac{5}{2}P$`);
+      expect(narrow).toContain(`  - \`${lines[0]}\`(지문이 \`${before}\`일 때)`);
+    });
+  });
+
+  test("2의 머리글: 좁은 틈의 목록은 예이고, 한글과 한글 사이여도 붙인다", () => {
+    const head = narrow.slice(0, narrow.indexOf("| 규칙 | 오류인 꼴"));
+    expect(head).toContain(
+      "목록(숫자·단위 기호·위첨자 둘레, 물결표 양옆)은 예이고 전부가 아니다. 좁은 틈은 한글과 한글 사이여도 붙인다",
+    );
+  });
+
+  test("3의 1: 수식 뒤의 한글까지 넓혔다(문구, 예 셋, 잰 값)", () => {
+    const line = item(1);
+    for (const piece of [
+      "**`</sup>` 뒤와 수식(`$…$`) 뒤 한글 앞의 좁은 틈은 붙이고, 낱말 사이는 띈다.**",
+      "좁은 틈이면 붙이고 낱말 사이만큼 벌어졌으면 띈다. 조사라고 해서 붙이지 않는다",
+      "`$P$는 분양가격`",
+      "`$Q_D$는`",
+      "`$Q_D=120-\\frac{5}{2}P$ 로 주어져`",
+      "17~20px",
+      "65~70px",
+      "40~50px",
+    ]) {
+      expect(line, piece).toContain(piece);
+    }
+    for (const text of ["$P$는 분양가격", "$Q_D$는", String.raw`$Q_D=120-\frac{5}{2}P$ 로 주어져`]) {
+      expect({ text, messages: stemMessages(text) }).toEqual({ text, messages: [] });
+    }
+    // 수식 뒤를 붙이든 띄든 검증기는 통과시킨다(옮기는 사람이 지킨다).
+    expect(stemMessages("$P$ 는 분양가격")).toEqual([]);
+    expect(stemMessages(String.raw`$Q_D=120-\frac{5}{2}P$로 주어져`)).toEqual([]);
+  });
+
+  test("3의 3: 줄 끝을 그림으로 가릴 수 없을 때의 순서", () => {
+    const line = item(3);
+    const order = [
+      "같은 문항의 줄 안에 같은 말이 적힌 꼴을 따른다",
+      "같은 쪽의 줄 안에서 찾는다",
+      "읽은 대로 적고 번호·자리·적은 값을 보고에 적는다",
+    ].map((piece) => line.indexOf(piece));
+    expect(order.every((index) => index > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  test.each([
+    {
+      number: 11,
+      head: "**마침표로 끊은 날짜(`연. 월. 일.`)는 마침표 뒤가 낱말 사이만큼 벌어져 있으면 한 칸 띄고, 붙어 있거나 좁은 틈이면 붙인다.**",
+      examples: ["2000. 5.", "2025. 10.", "2026. 1.", "2001.1.13.", "2026.06.01.~2026.10.31."],
+      measured: ["41~48px", "40~53px", "22px", "43~45px"],
+    },
+    {
+      number: 12,
+      head: "**금액의 `원` 앞도 좁은 틈이면 붙이고, 낱말 사이만큼 벌어졌으면 띈다. 맞춤법으로 고쳐 적지 않는다.**",
+      examples: ["甲: 300만원, 乙: 0원", "3천만원이", "100만 원 이하의", "5억 원에", "2,517만원"],
+      measured: ["22~27px", "35~48px", "43~61px", "10~12px", "좁은 틈(19~28px)과 낱말 사이(35px 이상)"],
+    },
+    {
+      number: 13,
+      head: "**닫는 괄호 `)`와 닫는 낫표 `」` 뒤도 틈대로 적는다. 같은 쪽·같은 글꼴에서 그 부호에 조사가 붙은 자리와 견준다.**",
+      examples: ["( )에", "( ㄱ ) 이내에", "구(舊) 장사"],
+      measured: ["46~49px", "40~52px", '`docs/transcription.md` "6. 독립 대조의 규칙"'],
+    },
+  ])("3의 $number: 문구, 예, 잰 값이 있고 예는 검증기에 걸리지 않는다", ({ number, head, examples, measured }) => {
+    const line = item(number);
+    expect(line.startsWith(`${number}. ${head}`)).toBe(true);
+    for (const piece of measured) expect(line, piece).toContain(piece);
+    for (const text of examples) {
+      expect(line, text).toContain(`\`${text}\``);
+      expect({ text, messages: stemMessages(text) }).toEqual({ text, messages: [] });
+    }
+    // 그 줄에 코드 글로 적은 것은 모두 검증기를 통과한다(예가 아닌 낱글자도 걸리지 않는다).
+    for (const text of codeSpans(line)) {
+      expect({ text, messages: stemMessages(text) }).toEqual({ text, messages: [] });
+    }
+  });
+
+  test("3의 11·12·13의 꼴에는 검사를 더하지 않았다: 띈 꼴과 붙인 꼴이 둘 다 통과한다", () => {
+    for (const text of [
+      "2000. 5.",
+      "2000.5.",
+      "300만원",
+      "300만 원",
+      "100만 원 이하의",
+      "100만원 이하의",
+      "( ㄱ ) 이내에",
+      "( ㄱ )이내에",
+      "「은행법」에",
+      "「은행법」 제2조",
+      "구(舊) 장사",
+      "구(舊)장사",
+    ]) {
+      expect({ text, messages: stemMessages(text) }).toEqual({ text, messages: [] });
+    }
+  });
+
+  test("글 규칙 끝: 낱말 사이의 아래쪽 값이 35px까지 내려간다는 것이 적혀 있다", () => {
+    const last = section.trimEnd().split("\n").at(-1) ?? "";
+    expect(last).toContain("좁은 틈 19~28px, 낱말 사이 38~68px");
+    expect(last).toContain("낱말 사이의 아래쪽 값은 35px까지 내려간다(2차 1교시 23번 글상자 줄)");
   });
 });

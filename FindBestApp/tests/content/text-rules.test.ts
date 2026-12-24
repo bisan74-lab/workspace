@@ -3,6 +3,10 @@ import { describe, expect, test } from "vitest";
 import { validateSessionFile } from "@/lib/content";
 import type { ContentError } from "@/lib/content";
 import { type Draft, getAt, sampleBeforeTextRules, sampleDraft, setAt } from "./helpers";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { readJson, runCheck, SAMPLE_PATH, STRUCTURE_PATHS } from "./helpers";
 
 // 글 규칙 검사(docs/backlog.md C-2b 수용 기준 3~7의 표 A·B·C·D).
 // 모두 고친 표본 S′의 사본을 한 군데만 바꿔 `validateSessionFile`로 본다.
@@ -224,7 +228,7 @@ describe("표 A: 같은 모양 글자를 지문에 끼워 넣으면 걸린다", 
 describe("수식 안팎", () => {
   test("따옴표와 붙임표·줄표·빼기는 수식 밖에서만 본다", () => {
     // 수식 안의 U+0027(프라임), U+0022, U+0060, U+2212(빼기), U+2013은 LaTeX 문법을 따른다.
-    for (const text of ["$f'(x)$", '$a"b$', "$a`b$", "$a − b$", "$a – b$"]) {
+    for (const text of ["$f'(x)$", '$a"b$', "$a`b$", "$a−b$", "$a–b$"]) {
       expect({ text, errors: replaced(STEM, text) }).toEqual({ text, errors: [] });
     }
   });
@@ -233,7 +237,7 @@ describe("수식 안팎", () => {
     expect(messagesAt(replaced(STEM, "$f'(x)$의 '값'"), STEM)).toEqual([
       "1번: 글 규칙에 어긋납니다: 작은따옴표는 여는 ‘(U+2018)와 닫는 ’(U+2019)로 적습니다: U+0027('), 2곳(첫 자리: 10번째 글자)",
     ]);
-    const minus = messagesAt(replaced(STEM, "$a − b$와 가 − 나"), STEM);
+    const minus = messagesAt(replaced(STEM, "$a−b−c$와 가 − 나"), STEM);
     expect(minus).toHaveLength(1);
     expect(minus[0]).toContain("U+2212(−), 1곳(첫 자리: 12번째 글자)");
   });
@@ -254,7 +258,7 @@ describe("수식 안팎", () => {
   });
 
   test("좁은 틈과 빈 괄호는 수식 밖에서만 본다", () => {
-    for (const text of ["$g()$", "$a ~ b$", "$f(1, 2)$", "$100{,}000{,}000$", "$x$ 는 $y$"]) {
+    for (const text of ["$g()$", "$a~b$", "$f(1, 2)$", "$100{,}000{,}000$", "$x$ 는 $y$"]) {
       expect({ text, errors: replaced(STEM, text) }).toEqual({ text, errors: [] });
     }
     // 수식 바로 뒤는 수식 밖이다: 닫는 `$` 다음의 `) %`와 ` ~`는 잡힌다.
@@ -429,7 +433,7 @@ describe("표 B: 걸리면 안 되는 글", () => {
     "$100{,}000{,}000$",
     "$f(1, 2)$",
     `$f${String.fromCodePoint(0x0027)}(x)$`,
-    `$a ${String.fromCodePoint(0x2212)} b$`,
+    `$a${String.fromCodePoint(0x2212)}b$`,
     "$g()$",
   ])("수식 안: %s", (text) => {
     expect(validateSessionFile(replacedDraft(STEM, text)).ok).toBe(true);
@@ -539,5 +543,294 @@ describe("검사하지 않는 자리", () => {
       expect(inserted(path, 0x318d)).toEqual([]);
       expect(replaced(path, "2026년  제37회 'A' 60 %.zip")).toEqual([]);
     }
+  });
+});
+
+// ── 수식 안 공백(C-2d 수용 기준 1·2) ─────────────────────────────────────
+// 수식 안에는 공백을 넣지 않는다. 공백이 들어가는 자리는 둘뿐이고 한 칸씩이다:
+// ① 영문자 명령 바로 뒤에 영문자·숫자·`\`가 오는 자리 ② `{,}` 꼴이 아닌 쉼표 뒤에 글자가 이어지는 자리.
+// 수식은 String.raw로 적는다(역슬래시를 겹쳐 적지 않으려고).
+
+const MATH_SPACE = "수식 안 공백";
+
+function mathSpaceLines(text: string, path = STEM): string[] {
+  return messagesAt(replaced(path, text), path).filter((message) => message.includes(MATH_SPACE));
+}
+
+/** 오류 줄에서 `바른 꼴: $…$`의 `$…$`를 꺼낸다. */
+function fixedIn(message: string): string {
+  const found = /바른 꼴: (\$[^$]+\$)$/.exec(message);
+  if (found === null) throw new Error(`바른 꼴이 없다: ${message}`);
+  return found[1];
+}
+
+// 기준 1의 "걸린다" 11개. count는 어긋난 자리의 수, first는 첫 어긋난 자리, fixed는 바른 꼴(손으로 적었다).
+const MATH_SPACE_WRONG: { text: string; count: number; first: number; fixed: string }[] = [
+  { text: String.raw`$Q_D = 120 - \frac{5}{2}P$`, count: 4, first: 5, fixed: String.raw`$Q_D=120-\frac{5}{2}P$` },
+  {
+    text: String.raw`$(1 + 0.05/12)^{12 \times 10} - 1$`,
+    count: 5,
+    first: 4,
+    fixed: String.raw`$(1+0.05/12)^{12\times 10}-1$`,
+  },
+  { text: "$ x$", count: 1, first: 2, fixed: "$x$" },
+  { text: "$x $", count: 1, first: 3, fixed: "$x$" },
+  { text: String.raw`$a \times b$`, count: 1, first: 3, fixed: String.raw`$a\times b$` },
+  { text: String.raw`$\frac {1}{2}$`, count: 1, first: 7, fixed: String.raw`$\frac{1}{2}$` },
+  { text: String.raw`$\pi ^{2}$`, count: 1, first: 5, fixed: String.raw`$\pi^{2}$` },
+  { text: String.raw`$a\times (b+c)$`, count: 1, first: 9, fixed: String.raw`$a\times(b+c)$` },
+  { text: String.raw`$a\times10$`, count: 1, first: 9, fixed: String.raw`$a\times 10$` },
+  { text: String.raw`$a\times\frac{1}{2}$`, count: 1, first: 9, fixed: String.raw`$a\times \frac{1}{2}$` },
+  { text: "$f(x,y)$", count: 1, first: 6, fixed: "$f(x, y)$" },
+];
+
+// 기준에 없는 꼴. 세 갈래(있으면 안 되는 공백, 명령 뒤에 빠진 공백, 쉼표 뒤에 빠진 공백)가 섞인 것도 있다.
+const MATH_SPACE_WRONG_MORE: { text: string; count: number; first: number; fixed: string }[] = [
+  { text: String.raw`$a \times10 , b$`, count: 3, first: 3, fixed: String.raw`$a\times 10, b$` },
+  { text: String.raw`$\alpha,\beta$`, count: 1, first: 9, fixed: String.raw`$\alpha, \beta$` },
+  { text: String.raw`$\pi  r$`, count: 1, first: 6, fixed: String.raw`$\pi r$` },
+  // `\,`도 역슬래시로 시작하므로 앞의 영문자 명령 뒤를 띈다. `\,`는 쉼표로 세지 않는다.
+  { text: String.raw`$\sqrt{2}\times\pi\,r$`, count: 2, first: 16, fixed: String.raw`$\sqrt{2}\times \pi \,r$` },
+  { text: "$100{, }000$", count: 1, first: 7, fixed: "$100{,}000$" },
+  { text: "$100 {,} 000$", count: 2, first: 5, fixed: "$100{,}000$" },
+  { text: String.raw`$50\% p$`, count: 1, first: 6, fixed: String.raw`$50\%p$` },
+  { text: String.raw`$\{ 1, 2 \}$`, count: 2, first: 4, fixed: String.raw`$\{1, 2\}$` },
+  { text: String.raw`$\pi $`, count: 1, first: 5, fixed: String.raw`$\pi$` },
+  { text: "$f(1,2) + 3$", count: 2, first: 8, fixed: "$f(1,2)+3$" },
+];
+
+describe("수식 안 공백(C-2d 수용 기준 1)", () => {
+  test.each([
+    String.raw`$Q_D=120-\frac{5}{2}P$`,
+    // 표본 33번 ④
+    String.raw`$\frac{0.05}{12}\times \frac{(1+0.05/12)^{12\times 10}}{(1+0.05/12)^{12\times 10}-1}\times 100{,}000{,}000$`,
+    String.raw`$\pi r^{2}$`,
+    String.raw`$\pi^{2}$`,
+    String.raw`$a\times b$`,
+    String.raw`$a\times(b+c)$`,
+    String.raw`$\left(\frac{1}{2}\right)^{2}$`,
+    "$f(1, 2)$",
+    "$f(x, y)$",
+    String.raw`$\{1, 2\}$`,
+    "$100{,}000{,}000$",
+    "$g()$",
+    "$f'(x)$",
+  ])("걸리지 않는다: %s", (text) => {
+    expect(replaced(STEM, text)).toEqual([]);
+  });
+
+  test("표본 33번 ④의 글이 위의 둘째 예와 글자까지 같다", () => {
+    expect(getAt(sampleDraft(), "questions[11].choices[3]")).toBe(
+      String.raw`$\frac{0.05}{12}\times \frac{(1+0.05/12)^{12\times 10}}{(1+0.05/12)^{12\times 10}-1}\times 100{,}000{,}000$`,
+    );
+  });
+
+  test.each(MATH_SPACE_WRONG)("걸린다: $text ($count곳)", ({ text, count, first }) => {
+    const errors = replaced(STEM, text);
+    // 이 규칙 하나만 어긴 글이므로 오류도 그 자리의 한 줄뿐이다.
+    expect(errors.map((error) => error.path)).toEqual([STEM]);
+    expect(errors[0].message.startsWith("1번: 글 규칙에 어긋납니다: ")).toBe(true);
+    expect(errors[0].message).toContain(MATH_SPACE);
+    expect(errors[0].message).toContain(`: ${count}곳(첫 자리: ${first}번째 글자)`);
+  });
+
+  test("세 갈래를 하나씩: 있으면 안 되는 공백, 명령 뒤에 빠진 공백, 쉼표 뒤에 빠진 공백", () => {
+    // 갈래마다 그것만 어긴 수식과, 그 자리를 바르게 적은 수식.
+    expect(mathSpaceLines("$a +b$")).toHaveLength(1);
+    expect(mathSpaceLines("$a+b$")).toEqual([]);
+    expect(mathSpaceLines(String.raw`$2\pi r$`)).toEqual([]);
+    expect(mathSpaceLines(String.raw`$2\pi2$`)).toHaveLength(1);
+    expect(mathSpaceLines(String.raw`$2\pi\alpha$`)).toHaveLength(1);
+    expect(mathSpaceLines("$(a, b)$")).toEqual([]);
+    expect(mathSpaceLines("$(a,b)$")).toHaveLength(1);
+    // 세 갈래가 한 수식에 하나씩 있으면 3곳이다.
+    expect(mathSpaceLines(String.raw`$a +\pi2,b$`)[0]).toContain(": 3곳(첫 자리: 3번째 글자)");
+  });
+
+  test("명령 뒤에 영문자·숫자·\\가 아닌 글자가 오거나 수식이 끝나면 붙인다", () => {
+    for (const text of [
+      String.raw`$\frac{5}{2}$`,
+      String.raw`$\pi^{2}$`,
+      String.raw`$\pi_{0}$`,
+      String.raw`$\times(1+r)$`,
+      String.raw`$2\pi$`,
+      String.raw`$\pi+\pi$`,
+      String.raw`$\alpha, \beta$`,
+      String.raw`$\pi=3.14$`,
+    ]) {
+      expect({ text, errors: replaced(STEM, text) }).toEqual({ text, errors: [] });
+    }
+    for (const text of [
+      String.raw`$\frac {5}{2}$`,
+      String.raw`$\pi ^{2}$`,
+      String.raw`$\pi _{0}$`,
+      String.raw`$\times (1+r)$`,
+      String.raw`$2\pi $`,
+      String.raw`$\pi +\pi$`,
+      String.raw`$\alpha , \beta$`,
+      String.raw`$\pi =3.14$`,
+    ]) {
+      expect({ text, lines: mathSpaceLines(text).length }).toEqual({ text, lines: 1 });
+    }
+  });
+
+  test("역슬래시 뒤에 영문자가 아닌 글자 하나가 오는 것(\\{, \\%, \\\\)은 영문자 명령으로 세지 않는다", () => {
+    // 뒤에 영문자·숫자가 와도 공백이 필요 없고, 공백이 있으면 어긋난 것이다.
+    for (const text of [String.raw`$\{a\}$`, String.raw`$50\%p$`, String.raw`$a\\b$`, String.raw`$\%1$`]) {
+      expect({ text, errors: replaced(STEM, text) }).toEqual({ text, errors: [] });
+    }
+    for (const text of [String.raw`$\{ a\}$`, String.raw`$50\% p$`, String.raw`$a\\ b$`, String.raw`$\% 1$`]) {
+      expect({ text, lines: mathSpaceLines(text).length }).toEqual({ text, lines: 1 });
+    }
+  });
+
+  test("쉼표: {,} 꼴은 붙이고, 나열하는 쉼표 뒤는 한 칸 띈다. 수식 끝의 쉼표 뒤에는 공백이 없다", () => {
+    expect(replaced(STEM, "$100{,}000$")).toEqual([]);
+    expect(fixedIn(mathSpaceLines("$100{, }000$")[0])).toBe("$100{,}000$");
+    expect(fixedIn(mathSpaceLines("$100{ ,}000$")[0])).toBe("$100{,}000$");
+    expect(replaced(STEM, String.raw`$\{1, 2\}$`)).toEqual([]);
+    expect(fixedIn(mathSpaceLines(String.raw`$\{a,b\}$`)[0])).toBe(String.raw`$\{a, b\}$`);
+    expect(fixedIn(mathSpaceLines("$(a ,b)$")[0])).toBe("$(a, b)$");
+    expect(replaced(STEM, "$a,$")).toEqual([]);
+    expect(fixedIn(mathSpaceLines("$a, $")[0])).toBe("$a,$");
+  });
+
+  test("$1,000$와 $(1,2)$는 지금과 똑같이 '수식 쉼표' 한 줄만 낸다", () => {
+    const comma =
+      "1번: 글 규칙에 어긋납니다: 수식 안의 자릿수 쉼표는 {,}로 적습니다(예: 100{,}000{,}000). 나열하는 쉼표이면 뒤를 띕니다(예: f(1, 2)): ";
+    expect(messagesAt(replaced(STEM, "$1,000$"), STEM)).toEqual([`${comma}1곳(첫 자리: 3번째 글자)`]);
+    expect(messagesAt(replaced(STEM, "$(1,2)$"), STEM)).toEqual([`${comma}1곳(첫 자리: 4번째 글자)`]);
+    expect(messagesAt(replaced(STEM, "$(1,2,3)$"), STEM)).toEqual([`${comma}2곳(첫 자리: 4번째 글자)`]);
+    // 숫자 사이의 맨 쉼표는 이 규칙이 세지도 고치지도 않는다. 같은 수식의 다른 자리만 센다.
+    const mixed = messagesAt(replaced(STEM, "$f(1,2) + 3$"), STEM);
+    expect(mixed).toHaveLength(2);
+    expect(mixed[0]).toBe(`${comma}1곳(첫 자리: 5번째 글자)`);
+    expect(mixed[1]).toContain(": 2곳(첫 자리: 8번째 글자), 바른 꼴: $f(1,2)+3$");
+  });
+
+  test("잡지 못하는 것: 명령 뒤 영문자 앞의 공백을 빠뜨리면 명령 이름으로 읽힌다(문서에 적혀 있다)", () => {
+    expect(replaced(STEM, String.raw`$a\timesb$`)).toEqual([]);
+  });
+
+  test("세지 않는 것: 역슬래시 + 공백(띄우기 명령)의 공백", () => {
+    expect(replaced(STEM, String.raw`$a\ b$`)).toEqual([]);
+    // 그 뒤에 공백이 더 있으면 그것은 센다(이어진 공백 줄도 같이 나온다).
+    expect(mathSpaceLines(String.raw`$a\  b$`)).toHaveLength(1);
+  });
+
+  test("허용된 자리라도 한 칸만이다. 넘치는 공백을 센다", () => {
+    const messages = messagesAt(replaced(STEM, String.raw`$a\times   b$`), STEM);
+    expect(messages).toHaveLength(2);
+    expect(messages[0]).toContain("공백이 둘 이상 이어져 있습니다");
+    expect(messages[1]).toContain(String.raw`: 2곳(첫 자리: 10번째 글자), 바른 꼴: $a\times b$`);
+  });
+
+  test("공백뿐인 수식은 바른 꼴 대신 까닭을 적는다", () => {
+    const messages = messagesAt(replaced(STEM, "값은 $ $이다"), STEM);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain(MATH_SPACE);
+    expect(messages[0]).toContain(": 1곳(첫 자리: 5번째 글자), 공백뿐인 수식입니다");
+    expect(messages[0]).not.toContain("바른 꼴");
+  });
+
+  test("수식 밖의 공백과 태그 안의 공백은 이 규칙이 보지 않는다", () => {
+    for (const text of ["$x$ 는 $y$ 와 같다", "a + b = c", "<u>a + b</u>와 $a+b$", "가 , 나"]) {
+      expect({ text, lines: mathSpaceLines(text) }).toEqual({ text, lines: [] });
+    }
+  });
+
+  test("글 자리마다 본다(보기, 글상자 글 항목, 표 칸). 과목 이름은 보지 않는다", () => {
+    for (const path of [CHOICE_4, BOX_ITEM, CELL]) {
+      const errors = replaced(path, "$a + b$");
+      expect(errors.map((error) => error.path)).toEqual([path]);
+      expect(errors[0].message).toContain(": 2곳(첫 자리: 3번째 글자), 바른 꼴: $a+b$");
+      expect(replaced(path, "$a+b$")).toEqual([]);
+    }
+    expect(replaced(SUBJECT_NAME, "$a + b$")).toEqual([]);
+  });
+
+  test("글 문법에 어긋난 글에서는 보지 않는다(어디가 수식인지 알 수 없다)", () => {
+    const messages = messagesAt(replaced(STEM, "$a + b$는 US$100"), STEM);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("글 문법에 어긋납니다");
+  });
+});
+
+describe("수식 안 공백의 오류 줄과 바른 꼴(C-2d 수용 기준 2)", () => {
+  const RULE =
+    "1번: 글 규칙에 어긋납니다: 수식 안 공백은 영문자 명령 뒤(영문자·숫자·\\ 앞)와 나열하는 쉼표 뒤에만 한 칸 넣습니다. 그 밖에는 붙입니다(예: \\times 10, f(1, 2)): ";
+
+  test("한 글에서 한 줄로 모은다: N은 그 글의 어긋난 자리 수, k는 첫 자리, 바른 꼴은 처음 어긋난 수식의 것", () => {
+    // 고치기 전 구조 예의 19번 지문. 첫 수식의 공백 넷이 어긋났고 첫 자리는 `D` 뒤의 공백(10번째 글자)이다.
+    expect(
+      messagesAt(replaced(STEM, String.raw`(생략) $Q_D = 120 - \frac{5}{2}P$ (생략) $P$ (생략) $Q_D$ (생략)`), STEM),
+    ).toEqual([String.raw`${RULE}4곳(첫 자리: 10번째 글자), 바른 꼴: $Q_D=120-\frac{5}{2}P$`]);
+    // 수식 셋 가운데 둘째·셋째가 어긋났다: 2 + 1곳. 바른 꼴은 둘째 수식의 것이다.
+    expect(messagesAt(replaced(STEM, String.raw`$P$는 $a + b$이고 $x\times2$다`), STEM)).toEqual([
+      String.raw`${RULE}3곳(첫 자리: 8번째 글자), 바른 꼴: $a+b$`,
+    ]);
+  });
+
+  test.each([...MATH_SPACE_WRONG, ...MATH_SPACE_WRONG_MORE])(
+    "$text → 바른 꼴 $fixed",
+    ({ text, count, first, fixed }) => {
+      const lines = mathSpaceLines(text);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toBe(`${RULE}${count}곳(첫 자리: ${first}번째 글자), 바른 꼴: ${fixed}`);
+    },
+  );
+
+  test("수식 12개 이상에서: 바른 꼴은 이 규칙에 걸리지 않고, 원래 수식과 공백을 모두 빼면 같다", () => {
+    const cases = [...MATH_SPACE_WRONG, ...MATH_SPACE_WRONG_MORE];
+    expect(cases.length).toBeGreaterThanOrEqual(12);
+    const stripped = (text: string) => text.replaceAll(" ", "");
+    for (const { text } of cases) {
+      const fixed = fixedIn(mathSpaceLines(text)[0]);
+      expect({ text, fixed, lines: mathSpaceLines(fixed) }).toEqual({ text, fixed, lines: [] });
+      expect(stripped(fixed)).toBe(stripped(text));
+      expect(fixed).not.toBe(text);
+    }
+  });
+
+  describe("검사 명령으로 본다", () => {
+    let dir = "";
+    const file = () => path.join(dir, "structures-before.json");
+
+    test("고치기 전 구조 예(19번 수식에 공백 넷)는 종료 코드 1, 오류 1건이고 그 줄에 바른 꼴이 있다", () => {
+      dir = mkdtempSync(path.join(os.tmpdir(), "content-math-space-"));
+      try {
+        // 지금의 구조 예에서 19번 수식만 고치기 전 꼴(공백 넷)로 되돌린다. C-2d 전에 커밋돼 있던 그 파일의 19번과 같은 글이다.
+        const draft = readJson(STRUCTURE_PATHS[0]) as Draft;
+        const index = draft.questions.findIndex((question: Draft) => question.number === 19);
+        const now = String.raw`(생략) $Q_D=120-\frac{5}{2}P$ (생략) $P$ (생략) $Q_D$ (생략)`;
+        expect(draft.questions[index].stem).toBe(now);
+        draft.questions[index].stem = now.replace("Q_D=120-", "Q_D = 120 - ");
+        writeFileSync(file(), `${JSON.stringify(draft, null, 2)}\n`);
+
+        const result = runCheck([file()]);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toBe("");
+        const lines = result.stdout.trimEnd().split("\n");
+        expect(lines).toHaveLength(2);
+        expect(lines[0].startsWith(`${file()}: questions[${index}].stem: 19번: 글 규칙에 어긋납니다: `)).toBe(true);
+        for (const piece of [
+          "19번",
+          MATH_SPACE,
+          "4곳(첫 자리: 10번째 글자)",
+          String.raw`바른 꼴: $Q_D=120-\frac{5}{2}P$`,
+        ]) {
+          expect(lines[0], piece).toContain(piece);
+        }
+        expect(lines[1]).toBe("검사한 파일 1개, 어긋난 파일 1개, 오류 1건");
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    test("표본과 구조 예 3개는 오류 0건이다", () => {
+      const result = runCheck([SAMPLE_PATH, ...STRUCTURE_PATHS]);
+      expect(result.status).toBe(0);
+      expect(result.stdout.trimEnd()).toBe("검사한 파일 4개, 오류 0건");
+    });
   });
 });

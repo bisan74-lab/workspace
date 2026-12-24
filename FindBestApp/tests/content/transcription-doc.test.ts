@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { readJson, ROOT, SAMPLE_PATH, STRUCTURE_PATH } from "./helpers";
+import { createHash } from "node:crypto";
 
 // 절차 문서(docs/transcription.md)가 저장소의 명령·파일과 어긋나지 않는지 본다(C-4a 수용 기준 13·14의 일부).
 // C-4e(수용 기준 8)부터는 부분 파일 방식(쪽 묶음을 content/work/의 부분 파일로 옮기고 content:merge로 합친다)에 맞는지도 본다.
@@ -406,4 +407,133 @@ test("README의 명령·구조 줄이 새 파일 종류(정답 파일, 종목 �
   ]) {
     expect(structure, piece).toContain(piece);
   }
+});
+
+describe("첫 물결 뒤에 더한 잣대(C-2d 수용 기준 6)", () => {
+  test('3. 명령의 "확대": 구역을 셈하는 식, 위아래 여백 0.05, where.txt', () => {
+    const text = subsection("확대(400dpi)");
+    for (const piece of [
+      "쪽에서의 세로 자리 = 조각의 y0 + (그림 안의 세로 픽셀 ÷ 그림 높이) × (y1 − y0)",
+      "`0.05`씩 넉넉히 잡는다",
+      "`where.txt`",
+      "메인 세션이 회차마다 한 번",
+      "`page_structure.py --where`의 출력을 `content/work/<종목>/<연도>/where.txt`로 받아 둔다",
+      "커밋하지 않는다",
+      "담당은 읽기만 하고 `page_structure.py`를 돌리지 않는다",
+      "`--dpi 800`",
+    ]) {
+      expect(text, piece).toContain(piece);
+    }
+    // 식의 예가 "조각이 덮는 자리"에 적힌 조각 2의 값과 맞고 셈이 맞다.
+    expect(subsection("렌더링")).toContain("조각 2는 y 0.293 ~ 0.707");
+    const example = /조각 2\(y ([\d.]+) ~ ([\d.]+), 그림 높이 (\d+)px\)의 위에서 (\d+)px에 있는 줄은 [^=]+ = ([\d.]+)다/.exec(text);
+    if (example === null) throw new Error("식의 예가 없다");
+    const [y0, y1, height, pixel, result] = example.slice(1).map(Number);
+    expect([y0, y1, height]).toEqual([0.293, 0.707, 1186]);
+    expect(y0 + (pixel / height) * (y1 - y0)).toBeCloseTo(result, 3);
+    // 예로 든 --clip이 그 자리에서 위아래로 0.05씩이다.
+    const clip = /예라면 `--clip ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)`다/.exec(text);
+    if (clip === null) throw new Error("--clip의 예가 없다");
+    expect(Number(clip[2])).toBeCloseTo(result - 0.05, 3);
+    expect(Number(clip[4])).toBeCloseTo(result + 0.05, 3);
+  });
+
+  test('"1. 순서와 산출물": 렌더링 단계에 where.txt가 있고, 판정의 갈래가 넷이다', () => {
+    const rows = section("순서와 산출물")
+      .split("\n")
+      .filter((line) => /^\| \d+ \|/.test(line));
+    const row = (step: string) => {
+      const found = rows.filter((line) => line.split("|")[2].trim() === step);
+      if (found.length !== 1) throw new Error(`순서 표에 "${step}" 줄이 ${found.length}개다`);
+      return found[0];
+    };
+    expect(row("렌더링")).toContain("`where.txt`");
+    expect(row("판정")).toContain("부분 파일이 맞음 / 재옮김 파일이 맞음 / 둘 다 틀림 / `가릴 수 없음`");
+    expect(row("판정")).toContain("`가릴 수 없음`은 재옮김 파일을 부분 파일의 값에 맞춘다");
+  });
+
+  test("5. 400dpi로 다시 볼 자리: 대상 문항을 찍는 명령은 바이트까지 그대로이고, 스스로 골라 확대할 숫자가 적혀 있다", () => {
+    const text = section("400dpi로 다시 볼 자리");
+    const command = commands.find((line) => line.startsWith("node -e '"));
+    if (command === undefined) throw new Error("대상 문항을 찍는 명령이 없다");
+    // C-2d 전(커밋 4622764)의 그 줄을 sha256으로 굳힌다. 명령과 그 대상은 넓히지 않는다.
+    expect(createHash("sha256").update(command).digest("hex")).toBe(
+      "5b371ad705bf150de0b7fc2a53ab776007ec79cffeef3ae93d5604f38baca38e",
+    );
+    for (const piece of [
+      "**명령이 찍지 않는 숫자는 스스로 골라 확대한다.**",
+      "조문 번호, 기간, 날짜, 분수, 금액, 소수는 명령이 찍지 않는다",
+      "200dpi에서 획이 뭉개져 다른 숫자로도 읽히는 자리",
+      "0이 이어져 자릿수를 세어야 하는 숫자(`0.0004`, `1/6000`)",
+      "종류를 `스스로 고름`으로 적는다",
+      "없으면 없다고 적는다",
+      "모든 문항을 덮을 필요는 없다",
+    ]) {
+      expect(text, piece).toContain(piece);
+    }
+    // 좁은 틈 문단: 옮길 때의 말로 남기고, 불일치의 판정은 6절로 잇는다.
+    const gap = text.split("\n").find((line) => line.startsWith("좁은 틈을 띌지 붙일지는 확대해서 재지 않는다."));
+    if (gap === undefined) throw new Error('"좁은 틈은 확대해서 재지 않는다" 문단이 없다');
+    for (const piece of [
+      "수식 뒤의 한글과 날짜의 마침표 뒤는 글 규칙 3의 1·11의 예와 견주어 정하고",
+      "그 자리만 확대한다",
+      "이것은 옮길 때의 말이다",
+      '두 옮김의 불일치를 판정할 때는 "6. 독립 대조의 규칙"의 "틈으로 띄어쓰기를 판정하는 법"을 따른다',
+    ]) {
+      expect(gap, piece).toContain(piece);
+    }
+  });
+
+  test("6. 독립 대조의 규칙: 판정의 갈래가 넷이고, 가릴 수 없음의 조건과 처리가 있다", () => {
+    const text = section("독립 대조의 규칙");
+    for (const piece of [
+      "**판정의 갈래는 넷이다**: 부분 파일이 맞음 / 재옮김 파일이 맞음 / 둘 다 틀림 / `가릴 수 없음`",
+      "**넷째 갈래 `가릴 수 없음`.**",
+      "① `띄어쓰기` 종류의 불일치다",
+      "② 그 자리를 400dpi로 봤는데도 그림으로 가릴 수 없다",
+      "③ 글 규칙(1·2·3)에도 맞는 줄이 없다",
+      "`글자`·`구조` 불일치에는 쓰지 못한다",
+      "대조하는 담당이 재옮김 파일을 부분 파일의 값에 맞춘다(부분 파일은 고치지 않는다)",
+      "보고에 번호·자리·두 값을 적는다",
+      "`가릴 수 없음 d곳`",
+      "한 묶음에 3곳 이상이면 새 묶음을 열기 전에 기획을 부른다",
+    ]) {
+      expect(text, piece).toContain(piece);
+    }
+  });
+
+  test("6. 독립 대조의 규칙: 틈으로 띄어쓰기를 판정하는 법", () => {
+    const text = section("독립 대조의 규칙");
+    for (const piece of [
+      "**틈으로 띄어쓰기를 판정하는 법.**",
+      "눈어림한 픽셀 숫자로 판정하지 않는다",
+      "그 줄 하나만 든 800dpi 조각을 그린다(`--dpi 800 --clip`, 세로 0.02쯤)",
+      "같은 줄의 낱말 사이, 낱말 안 글자 사이와 나란히 놓고 셋 가운데 하나로 적는다",
+      "`붙음` / `좁은 틈`(낱말 사이의 절반쯤) / `낱말 사이만큼`",
+      "그 줄의 낱말 사이 너비만큼만 좁게 잘라 그 조각이 온통 흰지 본다",
+      "닫는 괄호·낫표 뒤는 같은 쪽·같은 글꼴에서 그 부호에 조사가 붙은 자리와도 견준다",
+      "좁은 틈을 한쪽은 띄고 한쪽은 붙여 생긴 불일치는 `가릴 수 없음`이 아니라 띈 쪽이 틀린 것이다",
+      "셋 가운데 어느 것인지 가릴 수 없을 때만 `가릴 수 없음`이다",
+    ]) {
+      expect(text, piece).toContain(piece);
+    }
+  });
+
+  test("7·8: 띄어 쓴 글이 든 수식은 보고하고, 묶음 기록에 가릴 수 없음·줄 끝·스스로 고른 자리가 있다", () => {
+    expect(section("옮기지 말고 보고할 것")).toContain("**수식 안에 띄어 쓴 글이 있어야 하는 식.**");
+    const record = section("묶음 기록");
+    for (const piece of [
+      "(부분 파일 / 재옮김 파일 / 둘 다 틀림 / `가릴 수 없음`)",
+      "줄 끝에서 줄 안 용례 없이 적은 자리",
+      "스스로 골라 확대한 자리는 종류를 `스스로 고름`으로 적는다",
+    ]) {
+      expect(record, piece).toContain(piece);
+    }
+  });
+
+  test("기준이 든 낱말이 문서에 있다", () => {
+    for (const piece of ["`where.txt`", "`가릴 수 없음`", "`스스로 고름`", "`0.05`", "`--dpi 800`", "`낱말 사이만큼`"]) {
+      expect(doc, piece).toContain(piece);
+    }
+  });
 });
