@@ -1,0 +1,19 @@
+node_modules/
+.next/
+out/
+coverage/
+test-results/
+playwright-report/
+.env*
+!.env.example
+*.log
+.DS_Store
+content/raw/
+
+# TypeScript·Next.js가 만드는 파일
+next-env.d.ts
+*.tsbuildinfo
+
+# Python 도구(콘텐츠 제작용)
+.venv/
+__pycache__/

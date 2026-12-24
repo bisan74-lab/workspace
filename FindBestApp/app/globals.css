@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+/* 코드가 아닌 폴더는 클래스 이름을 찾는 대상에서 뺀다(문항 JSON과 문서가 늘어도 빌드가 느려지지 않게). */
+@source not "../content";
+@source not "../docs";
+
+@theme {
+  /* 글꼴은 기기에 있는 것을 쓴다. 웹 글꼴을 내려받지 않는다. */
+  --font-sans:
+    system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic",
+    "Noto Sans KR", sans-serif;
+}
