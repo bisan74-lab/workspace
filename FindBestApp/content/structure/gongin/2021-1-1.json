@@ -1,0 +1,41 @@
+{
+  "kind": "structure",
+  "download": "2021년 제32회 시험문제지_1차 1교시.zip",
+  "sha256": "7a09e7b320f1940af54237923da146027167f2db9173c0a513904b05e1fbcf7c",
+  "pdfs": [
+    {
+      "pdf": "1차 1교시/2021년 제32회 공인중개사 자격시험 문제지_1차 1교시 A형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 2, "underlines": 2, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 2, "boxes": 5, "underlines": 1, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 0, "underlines": 5, "tables": [{"rows": 2, "cols": 9, "merged": true}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 3, "underlines": 0, "tables": [{"rows": 4, "cols": 3, "merged": true}, {"rows": 8, "cols": 5, "merged": true}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 2, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 3, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 7, "boxes": 1, "underlines": 5, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 8, "boxes": 1, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 9, "boxes": 1, "underlines": 6, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 10, "boxes": 3, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 11, "boxes": 1, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 12, "boxes": 3, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0}
+      ]
+    },
+    {
+      "pdf": "1차 1교시/2021년 제32회 공인중개사 자격시험 문제지_1차 1교시 B형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 2, "underlines": 2, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 2, "boxes": 5, "underlines": 1, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 0, "underlines": 5, "tables": [{"rows": 2, "cols": 9, "merged": true}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 3, "underlines": 0, "tables": [{"rows": 4, "cols": 3, "merged": true}, {"rows": 8, "cols": 5, "merged": true}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 2, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 3, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 7, "boxes": 1, "underlines": 5, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 8, "boxes": 1, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 9, "boxes": 1, "underlines": 6, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 10, "boxes": 3, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 11, "boxes": 1, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 12, "boxes": 3, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0}
+      ]
+    }
+  ]
+}
