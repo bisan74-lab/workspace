@@ -281,7 +281,7 @@ describe("표시가 없어야 하는 때", () => {
     await press("1번");
     await press("결과로 돌아가기");
     await press("다시 풀기");
-    await press("모두 지우기");
+    await press("시작 화면으로");
     await press("시간 없이 풀기");
     expect(container.innerHTML).not.toMatch(GRADE_WORDS);
     expect(radios(container, 1).map((radio) => radio.getAttribute("aria-label"))).toEqual(names);

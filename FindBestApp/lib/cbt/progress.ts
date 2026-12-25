@@ -23,26 +23,52 @@ export interface Progress {
 
 export const EMPTY_PROGRESS: Progress = { answers: {}, current: 1, run: null };
 
+interface Place {
+  examId: string;
+  year: number;
+  stage: number;
+  period: number;
+}
+
+const placeName = ({ examId, year, stage, period }: Place) => `${examId}-${year}-${stage}-${period}`;
+
 /** 저장소의 열쇠 `cbt:<종목>-<연도>-<차수>-<교시>`. 교시마다 풀이가 하나다. */
-export function progressKey(place: { examId: string; year: number; stage: number; period: number }): string {
-  return `cbt:${place.examId}-${place.year}-${place.stage}-${place.period}`;
+export function progressKey(place: Place): string {
+  return `cbt:${placeName(place)}`;
+}
+
+/** 지난 풀이(`log.ts`)의 열쇠 `cbt-log:<종목>-<연도>-<차수>-<교시>`. */
+export function logKey(place: Place): string {
+  return `cbt-log:${placeName(place)}`;
 }
 
 export function serializeProgress({ answers, current, run }: Progress): string {
   return JSON.stringify({ v: VERSION, answers, current, run });
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isIntegerIn(value: unknown, max: number): value is number {
+export function isIntegerIn(value: unknown, max: number): value is number {
   return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= max;
 }
 
 /** 밀리초. 0 이상 `max` 이하의 정수다. */
-function isMs(value: unknown, max = Number.MAX_SAFE_INTEGER): value is number {
+export function isMs(value: unknown, max = Number.MAX_SAFE_INTEGER): value is number {
   return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
+}
+
+/** 저장된 답을 읽는다. 하나라도 어긋나면(없는 번호, 1~5가 아닌 답) null이다. */
+export function parseAnswers(value: unknown, questionCount: number): Record<number, number> | null {
+  if (!isRecord(value)) return null;
+  const answers: Record<number, number> = {};
+  for (const [key, choice] of Object.entries(value)) {
+    if (!/^[1-9]\d*$/.test(key) || !isIntegerIn(Number(key), questionCount)) return null;
+    if (!isIntegerIn(choice, CHOICE_COUNT)) return null;
+    answers[Number(key)] = choice;
+  }
+  return answers;
 }
 
 /** 저장된 채점 결과를 읽는다. 답에서 다시 셈할 수 있는 값이라, 어긋나면 풀이를 버리지 않고 채점하지 않은 것으로 읽는다. */
@@ -89,16 +115,11 @@ export function parseProgress(text: string | null, questionCount: number, limit:
   } catch {
     return null;
   }
-  if (!isRecord(data) || !isRecord(data.answers)) return null;
+  if (!isRecord(data)) return null;
   if (data.v !== VERSION && data.v !== VERSION_WITHOUT_RUN) return null;
   const run = data.v === VERSION_WITHOUT_RUN ? null : parseRun(data.run, questionCount, limit);
   if (run === undefined) return null;
   if (!isIntegerIn(data.current, questionCount)) return null;
-  const answers: Record<number, number> = {};
-  for (const [key, choice] of Object.entries(data.answers)) {
-    if (!/^[1-9]\d*$/.test(key) || !isIntegerIn(Number(key), questionCount)) return null;
-    if (!isIntegerIn(choice, CHOICE_COUNT)) return null;
-    answers[Number(key)] = choice;
-  }
-  return { answers, current: data.current, run };
+  const answers = parseAnswers(data.answers, questionCount);
+  return answers === null ? null : { answers, current: data.current, run };
 }

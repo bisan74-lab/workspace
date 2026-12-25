@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
-import { parseProgress, progressKey, serializeProgress } from "@/lib/cbt/progress";
+import { logKey, parseProgress, progressKey, serializeProgress } from "@/lib/cbt/progress";
 import type { Run } from "@/lib/cbt/run";
 
 // 저장 값의 꼴(W-2b-1 수용 기준 8, W-2b-2의 `run`). 하나라도 어긋난 값은 통째로 버린다.
@@ -12,6 +12,7 @@ describe("열쇠", () => {
   test("종목·연도·차수·교시가 다르면 열쇠가 다르다", () => {
     const place = { examId: "gongin", year: 2026, stage: 1, period: 1 };
     expect(progressKey(place)).toBe("cbt:gongin-2026-1-1");
+    expect(logKey(place)).toBe("cbt-log:gongin-2026-1-1");
     const others = [{ examId: "other" }, { year: 2025 }, { stage: 2 }, { period: 2 }];
     const keys = [place, ...others.map((change) => ({ ...place, ...change }))].map(progressKey);
     expect(new Set(keys).size).toBe(5);

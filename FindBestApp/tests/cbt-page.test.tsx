@@ -346,6 +346,7 @@ describe("이어 풀기", () => {
     const container = await show();
     press(/^답안 표/);
     press("처음부터");
+    expect(container.textContent).toContain("이 교시의 고른 답과 시간을 모두 지우고 시작 화면으로 갑니다. 지운 것은 되돌릴 수 없습니다.");
     press("돌아가기");
     expect(stored().answers).toEqual({ 1: 4 });
     press("처음부터");

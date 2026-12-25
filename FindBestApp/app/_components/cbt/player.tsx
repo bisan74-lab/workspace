@@ -3,6 +3,7 @@
 import { type ChangeEvent, type FocusEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { type AnswerKey, numbersWith } from "@/lib/cbt/grade";
+import { createLogStore } from "@/lib/cbt/log";
 import { clockLabel } from "@/lib/cbt/run";
 import { createProgressStore } from "@/lib/cbt/store";
 import type { Subject } from "@/lib/content";
@@ -10,6 +11,7 @@ import { AnswerSheet } from "./answer-sheet";
 import { BUTTON } from "./button";
 import { Clock } from "./clock";
 import { ResetButton } from "./dialog";
+import { PastAttempts } from "./history";
 import { ResultView, type Stage } from "./result";
 import { gradeText, useGradeMarks } from "./review";
 import { pickRow } from "./pick-row";
@@ -52,6 +54,7 @@ interface Review {
 
 export function Player({
   storageKey,
+  logKey,
   minutes,
   subjects,
   intro,
@@ -62,6 +65,8 @@ export function Player({
   children,
 }: {
   storageKey: string;
+  /** 지난 풀이의 열쇠. */
+  logKey: string;
   /** 시험 시간(분). */
   minutes: number;
   subjects: readonly Subject[];
@@ -85,6 +90,13 @@ export function Player({
     store.getSnapshot,
     store.getServerSnapshot,
   );
+  const [log] = useState(() => createLogStore(logKey, subjects, limit));
+  const attempts = useSyncExternalStore(log.subscribe, log.getSnapshot, log.getServerSnapshot);
+  const own = run?.state === "submitted" ? attempts.find(({ at }) => at === run.at) : undefined;
+  // 풀이는 적었는데 채점한 것을 적지 못했으면(자리가 모자람) 결과가 남은 것이 아니다.
+  const kept =
+    own !== undefined &&
+    (run?.state !== "submitted" || run.result === undefined || String(own.result?.correct) === String(run.result.correct));
   const root = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const [clockShown, setClockShown] = useState(true);
@@ -150,7 +162,11 @@ export function Player({
   return (
     <div ref={root} className="flex grow flex-col gap-4">
       <p role="status" className="text-sm font-semibold empty:hidden">
-        {saved ? "" : "이 브라우저에는 답이 저장되지 않습니다. 이 화면을 닫으면 고른 답이 사라집니다."}
+        {saved
+          ? ""
+          : kept
+            ? "이 브라우저에 답을 저장하지 못했습니다. 이번 결과는 지난 풀이에 남아 있습니다."
+            : "이 브라우저에는 답이 저장되지 않습니다. 이 화면을 닫으면 고른 답이 사라집니다."}
       </p>
       {ready && run === null ? (
         <Panel title="시작하기 전에">
@@ -164,6 +180,9 @@ export function Player({
           <button type="button" onClick={() => show(() => store.start(false))} className={BUTTON}>
             시간 없이 풀기
           </button>
+          <div className="pb-4 empty:hidden">
+            <PastAttempts attempts={attempts} subjects={subjects} passing={stage.passing} />
+          </div>
         </Panel>
       ) : null}
       {run?.state === "paused" ? (
@@ -183,6 +202,9 @@ export function Player({
             answers={answers}
             total={items.length}
             store={store}
+            log={log}
+            past={attempts.filter(({ at }) => at !== run.at)}
+            kept={kept}
             answersPath={answersPath}
             storageKey={storageKey}
             subjects={subjects}
@@ -199,6 +221,7 @@ export function Player({
               label="다시 풀기"
               title="다시 풀까요?"
               erased="채점 결과, 고른 답, 시간"
+              kept={kept}
               onReset={() => show(store.reset)}
             />
           </div>

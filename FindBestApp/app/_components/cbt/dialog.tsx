@@ -34,12 +34,15 @@ export function ResetButton({
   label,
   title,
   erased,
+  kept = false,
   onReset,
 }: {
   label: string;
   title: string;
   /** 지워지는 것. `…을 모두 지우고`로 이어진다. */
   erased: string;
+  /** 지난 풀이에 적힌 결과인가. 그러면 잃는 것이 없으므로 지운다고 말하지 않는다. */
+  kept?: boolean;
   onReset: () => void;
 }) {
   const confirm = useRef<HTMLDialogElement>(null);
@@ -50,14 +53,16 @@ export function ResetButton({
       </button>
       <Dialog ref={confirm} title={title}>
         <p className="mt-2 leading-relaxed break-keep">
-          {`이 교시의 ${erased}을 모두 지우고 시작 화면으로 갑니다. 지운 것은 되돌릴 수 없습니다.`}
+          {kept
+            ? "이번 결과는 지난 풀이에 남습니다. 답을 비우고 시작 화면으로 갑니다."
+            : `이 교시의 ${erased}을 모두 지우고 시작 화면으로 갑니다. 지운 것은 되돌릴 수 없습니다.`}
         </p>
         <div className="mt-4 flex gap-2">
           <button type="button" onClick={() => confirm.current?.close()} className={`${BUTTON} flex-1`}>
             돌아가기
           </button>
           <button type="button" onClick={onReset} className={`${BUTTON} flex-1`}>
-            모두 지우기
+            {kept ? "시작 화면으로" : "모두 지우기"}
           </button>
         </div>
       </Dialog>

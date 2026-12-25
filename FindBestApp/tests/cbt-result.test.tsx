@@ -165,7 +165,7 @@ describe("받지 못한 때", () => {
     const container = await open("1-1");
     expect(panel(container)).toContain("채점하는 중입니다.");
     await press("다시 풀기");
-    await press("모두 지우기");
+    await press("시작 화면으로");
     await press("시간 없이 풀기");
     await act(async () => arrive(Response.json({ answers: keyOf("2020/1-1") })));
     expect(stored("1-1")).toMatchObject({ answers: {}, run: { state: "untimed" } });

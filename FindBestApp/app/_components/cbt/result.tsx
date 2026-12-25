@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import {
   type AnswerKey,
   gradeAnswers,
@@ -10,15 +10,18 @@ import {
   type SubjectScore,
 } from "@/lib/cbt/grade";
 import { parseProgress } from "@/lib/cbt/progress";
-import { elapsedLabel, type Run } from "@/lib/cbt/run";
+import type { Attempt, LogStore } from "@/lib/cbt/log";
+import { elapsedText, type Run } from "@/lib/cbt/run";
 import type { ProgressStore } from "@/lib/cbt/store";
 import type { Passing, Subject } from "@/lib/content";
 import { BUTTON } from "./button";
+import { PastAttempts } from "./history";
 import { NumberButtons } from "./number-buttons";
 
 // 결과 화면(W-3a, W-3b). 정답은 이 화면이 뜰 때 한 번 받아 셈하고, 결과만 풀이의 저장 값에 적는다.
 // 받지 못하면 0점으로 치지 않는다: 저장된 결과가 있으면 그것을, 없으면 채점하지 못했다는 글을 보인다.
 // 틀린 문항의 번호는 정답을 받은 때만 보인다. 정답은 저장하지 않는다.
+// 지난 풀이(W-5a)에는 이 화면이 뜰 때 적고, 정답을 받으면 결과를 채운다. "다시 풀기"는 기록을 책임지지 않는다.
 
 /** 합격 기준을 함께 보는 한 차수. 값은 모두 서버(쪽)에서 온다. */
 export interface Stage {
@@ -45,13 +48,6 @@ async function fetchAnswerKey(path: string, questionCount: number): Promise<Answ
   }
 }
 
-/** 걸린 시간의 글. */
-function elapsedText({ elapsed, late }: Submitted): string {
-  if (elapsed === null) return "시간 없이 풀었습니다.";
-  const text = `걸린 시간 ${elapsedLabel(elapsed)}`;
-  return late ? `${text}. 시험 시간이 끝난 뒤에 제출해 시험 시간으로 적었습니다.` : text;
-}
-
 function read(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
@@ -75,6 +71,9 @@ export function ResultView({
   answers,
   total,
   store,
+  log,
+  past,
+  kept,
   answersPath,
   storageKey,
   subjects,
@@ -88,6 +87,11 @@ export function ResultView({
   answers: Readonly<Record<number, number>>;
   total: number;
   store: ProgressStore;
+  log: LogStore;
+  /** 지금 보는 것을 뺀 지난 풀이. */
+  past: readonly Attempt[];
+  /** 지금 보는 결과가 지난 풀이에 적혔는가. */
+  kept: boolean;
   /** 정답 파일의 주소. */
   answersPath: string;
   storageKey: string;
@@ -106,18 +110,33 @@ export function ResultView({
   const [attempt, setAttempt] = useState(0);
   const [answerKey, setAnswerKey] = useState<AnswerKey | null>(null);
 
+  // 제출한 풀이는 바뀌지 않는다. 이 화면은 풀이마다(`key`) 새로 뜨므로 뜬 때의 것을 들고 있는다.
+  const [own] = useState<Attempt>(() => ({
+    at: run.at,
+    elapsed: run.elapsed,
+    late: run.late,
+    answers,
+    ...(run.result === undefined ? {} : { result: run.result }),
+  }));
+
+  // 그리기 전에 적어, 남기지 못했다는 글이 잠깐 보였다 사라지지 않게 한다.
+  useLayoutEffect(() => log.record(own, null), [log, own]);
+
   useEffect(() => {
     let live = true;
     void fetchAnswerKey(answersPath, total).then((key) => {
       if (!live) return;
-      if (key !== null) store.record((picked) => gradeAnswers(subjects, picked, key));
+      if (key !== null) {
+        log.record(own, key);
+        store.record((picked) => gradeAnswers(subjects, picked, key));
+      }
       setAnswerKey(key);
       setGrading(key === null ? "failed" : "done");
     });
     return () => {
       live = false;
     };
-  }, [attempt, answersPath, total, store, subjects]);
+  }, [attempt, answersPath, total, store, log, own, subjects]);
 
   const scores = run.result === undefined ? null : scoreSubjects(subjects, run.result, stage.passing);
   const answered = Object.keys(answers).length;
@@ -167,6 +186,9 @@ export function ResultView({
           <p>{`전항 정답인 문항 ${run.result.voidUnanswered}개에 답하지 않아 틀린 것으로 셈했습니다. 실제 채점과 다를 수 있습니다.`}</p>
         ) : null}
       </div>
+      <p role="status" className="leading-relaxed font-semibold empty:hidden">
+        {kept ? "" : "이번 결과를 지난 풀이에 남기지 못했습니다. 다시 풀면 이번 결과는 지워집니다."}
+      </p>
       {scores === null || answerKey === null ? null : (
         <Mistakes
           subjects={subjects}
@@ -175,6 +197,7 @@ export function ResultView({
           onPick={(number) => onReview(answerKey, number)}
         />
       )}
+      <PastAttempts attempts={past} subjects={subjects} passing={stage.passing} current />
       {notes}
     </>
   );

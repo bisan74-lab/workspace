@@ -6,7 +6,7 @@ import { QuestionView } from "@/app/_components/question/question-view";
 import { NoticeText } from "@/app/_components/notice-text";
 import { SourceSection } from "@/app/_components/source-section";
 import { resultNotices } from "@/lib/attribution";
-import { progressKey } from "@/lib/cbt/progress";
+import { logKey, progressKey } from "@/lib/cbt/progress";
 import {
   answersPath,
   cbtPath,
@@ -104,6 +104,7 @@ export default async function CbtPage(props: PageProps<"/[exam]/[year]/[session]
       <Player
         key={storageKey}
         storageKey={storageKey}
+        logKey={logKey({ ...round, ...session })}
         minutes={session.minutes}
         subjects={session.subjects}
         intro={<Intro {...session} />}

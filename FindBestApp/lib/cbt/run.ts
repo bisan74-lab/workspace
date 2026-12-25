@@ -65,3 +65,10 @@ export function elapsedLabel(elapsed: number): string {
   const [minutes, rest] = [Math.floor(seconds / 60), seconds % 60];
   return [minutes > 0 ? `${minutes}분` : "", rest > 0 || minutes === 0 ? `${rest}초` : ""].filter(Boolean).join(" ");
 }
+
+/** 제출한 풀이의 걸린 시간을 적는 문장. */
+export function elapsedText({ elapsed, late }: { elapsed: number | null; late: boolean }): string {
+  if (elapsed === null) return "시간 없이 풀었습니다.";
+  const text = `걸린 시간 ${elapsedLabel(elapsed)}`;
+  return late ? `${text}. 시험 시간이 끝난 뒤에 제출해 시험 시간으로 적었습니다.` : text;
+}

@@ -275,7 +275,7 @@ describe("제출", () => {
     expect(stored().run.state).toBe("running");
   });
 
-  test("제출하면 답을 고칠 수 없고, 다시 열어도 결과 화면이다. 다시 풀기는 확인을 받고 지운다", async () => {
+  test("제출하면 답을 고칠 수 없고, 다시 열어도 결과 화면이다. 다시 풀기는 확인을 받고 시작 화면으로 간다", async () => {
     let container = await load();
     press("시간 재고 풀기");
     pick(container, 1, 4);
@@ -293,11 +293,12 @@ describe("제출", () => {
     ]);
     expect(screen.getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["다시 풀기"]);
     press("다시 풀기");
-    expect(dialog()?.textContent).toContain("이 교시의 채점 결과, 고른 답, 시간을 모두 지우고");
+    expect(dialog()?.textContent).toContain("이번 결과는 지난 풀이에 남습니다.");
+    expect(dialog()?.textContent).not.toMatch(/되돌릴 수 없|지우/);
     press("돌아가기");
     expect(stored().answers).toEqual({ 1: 4 });
     press("다시 풀기");
-    press("모두 지우기");
+    press("시작 화면으로");
     expect(stored()).toBeNull();
     expect(has("시간 재고 풀기")).toBe(true);
   });
