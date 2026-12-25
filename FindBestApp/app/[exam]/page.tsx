@@ -1,0 +1,80 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AccessBadge } from "@/app/_components/access-badge";
+import {
+  findExam,
+  listExams,
+  passingLabel,
+  questionCountLabel,
+  roundPath,
+  roundTitle,
+} from "@/lib/exams";
+
+// 종목 홈 `/<종목>`. 공개 회차가 있는 종목만 빌드 때 미리 만들고, 목록에 없는 주소는 404다.
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return listExams().map((exam) => ({ exam: exam.id }));
+}
+
+export async function generateMetadata(props: PageProps<"/[exam]">): Promise<Metadata> {
+  const { exam: examId } = await props.params;
+  const exam = findExam(examId);
+  if (exam === null) return {};
+  return {
+    title: `${exam.name} 기출문제`,
+    description: `${exam.name} 기출문제의 회차 목록과 합격 기준`,
+  };
+}
+
+export default async function ExamPage(props: PageProps<"/[exam]">) {
+  const { exam: examId } = await props.params;
+  const exam = findExam(examId);
+  if (exam === null) notFound();
+
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-6 break-keep">
+      <nav aria-label="위치">
+        <Link
+          href="/"
+          className="-ml-2 inline-flex min-h-12 items-center px-2 text-base text-neutral-700 underline underline-offset-4 dark:text-neutral-300"
+        >
+          ← 홈
+        </Link>
+      </nav>
+      <header className="flex flex-col gap-2">
+        <h1 className="text-2xl font-bold tracking-tight">{`${exam.name} 기출문제`}</h1>
+        <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">
+          {`합격 기준: ${passingLabel(exam.passing)}`}
+        </p>
+      </header>
+      <section aria-labelledby="rounds-heading" className="flex flex-col gap-3">
+        <h2
+          id="rounds-heading"
+          className="text-sm font-semibold text-neutral-600 dark:text-neutral-400"
+        >
+          회차
+        </h2>
+        <ol className="flex flex-col gap-3">
+          {exam.rounds.map((round) => (
+            <li key={round.year}>
+              <Link
+                href={roundPath(round)}
+                className="flex min-h-16 items-center justify-between gap-3 rounded-xl border border-neutral-300 px-4 py-3 active:bg-neutral-100 dark:border-neutral-700 dark:active:bg-neutral-900"
+              >
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-lg font-semibold">{roundTitle(round)}</span>
+                  <span className="text-sm text-neutral-600 dark:text-neutral-400">
+                    {questionCountLabel(round.questionCount)}
+                  </span>
+                </span>
+                <AccessBadge round={round} />
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </main>
+  );
+}

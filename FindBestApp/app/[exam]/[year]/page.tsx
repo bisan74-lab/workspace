@@ -1,0 +1,122 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AccessBadge } from "@/app/_components/access-badge";
+import { NoticeText } from "@/app/_components/notice-text";
+import { sourceNotice } from "@/lib/attribution";
+import {
+  examPath,
+  findRound,
+  listExams,
+  minutesLabel,
+  numberRangeLabel,
+  questionCountLabel,
+  roundTitle,
+  sessionTitle,
+} from "@/lib/exams";
+
+// 회차 `/<종목>/<연도>`. 공개 회차만 빌드 때 미리 만들고, 목록에 없는 주소는 404다.
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return listExams().flatMap((exam) =>
+    exam.rounds.map((round) => ({ exam: exam.id, year: String(round.year) })),
+  );
+}
+
+export async function generateMetadata(props: PageProps<"/[exam]/[year]">): Promise<Metadata> {
+  const { exam: examId, year } = await props.params;
+  const round = findRound(examId, year);
+  if (round === null) return {};
+  const title = `${roundTitle(round)} ${round.examName} 기출문제`;
+  return {
+    title,
+    description: `${title}의 교시별 시험 시간, 문항 수, 과목과 출처`,
+  };
+}
+
+export default async function RoundPage(props: PageProps<"/[exam]/[year]">) {
+  const { exam: examId, year } = await props.params;
+  const round = findRound(examId, year);
+  if (round === null) notFound();
+
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-6 break-keep">
+      <nav aria-label="위치">
+        <Link
+          href={examPath(round.examId)}
+          className="-ml-2 inline-flex min-h-12 items-center px-2 text-base text-neutral-700 underline underline-offset-4 dark:text-neutral-300"
+        >
+          {`← ${round.examName} 회차 목록`}
+        </Link>
+      </nav>
+      <header className="flex flex-col gap-3">
+        <h1 className="text-2xl font-bold tracking-tight">
+          {`${roundTitle(round)} ${round.examName} 기출문제`}
+        </h1>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <AccessBadge round={round} />
+          <span className="text-sm text-neutral-700 dark:text-neutral-300">
+            {questionCountLabel(round.questionCount)}
+          </span>
+        </div>
+        {round.free ? null : (
+          <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">
+            이용권이 있어야 풀 수 있는 회차입니다.
+          </p>
+        )}
+      </header>
+      <section aria-labelledby="sessions-heading" className="flex flex-col gap-3">
+        <h2
+          id="sessions-heading"
+          className="text-sm font-semibold text-neutral-600 dark:text-neutral-400"
+        >
+          교시와 과목
+        </h2>
+        <ol className="flex flex-col gap-3">
+          {round.sessions.map((session) => (
+            <li
+              key={`${session.stage}-${session.period}`}
+              className="flex flex-col gap-3 rounded-xl border border-neutral-300 p-4 dark:border-neutral-700"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <h3 className="text-lg font-semibold">{sessionTitle(session)}</h3>
+                <p className="flex gap-2 text-sm text-neutral-700 dark:text-neutral-300">
+                  <span>{minutesLabel(session.minutes)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{questionCountLabel(session.questionCount)}</span>
+                </p>
+              </div>
+              <ul className="flex flex-col gap-2">
+                {session.subjects.map((subject) => (
+                  <li
+                    key={subject.from}
+                    className="flex items-start justify-between gap-3 text-base leading-snug"
+                  >
+                    <span>{subject.name}</span>
+                    <span className="shrink-0 text-sm text-neutral-600 tabular-nums dark:text-neutral-400">
+                      {numberRangeLabel(subject)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section
+        aria-labelledby="source-heading"
+        className="flex flex-col gap-2 rounded-xl bg-neutral-100 p-4 text-sm leading-relaxed text-neutral-800 dark:bg-neutral-900 dark:text-neutral-200"
+      >
+        <h2 id="source-heading" className="font-semibold">
+          출처
+        </h2>
+        {sourceNotice(round).map((sentence, index) => (
+          <p key={index}>
+            <NoticeText sentence={sentence} />
+          </p>
+        ))}
+      </section>
+    </main>
+  );
+}

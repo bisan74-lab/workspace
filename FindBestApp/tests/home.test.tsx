@@ -1,20 +1,118 @@
+import { mkdirSync } from "node:fs";
+import path from "node:path";
 import { render, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { renderToString } from "react-dom/server";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import HomePage from "@/app/page";
 import { SITE_NAME } from "@/lib/site";
+import {
+  FORBIDDEN_EXPRESSIONS,
+  makeOneRound,
+  makeTempRoot,
+  makeTwoRounds,
+  remove,
+  removeDir,
+  setExamsDir,
+} from "./exams/helpers";
 
-test("홈 화면에 사이트 이름이 든 h1이 하나 있다", () => {
-  render(<HomePage />);
+// 홈 `/`(W-1 수용 기준 6). 종목은 읽기 계층이 낸 것만 나온다.
 
+let root = "";
+let one = "";
+
+beforeAll(() => {
+  root = makeTempRoot("home");
+  one = makeOneRound(path.join(root, "one"));
+});
+
+afterAll(() => {
+  removeDir(root);
+});
+
+afterEach(() => {
+  setExamsDir(null);
+});
+
+function expectOneHeading(): void {
   const headings = screen.getAllByRole("heading", { level: 1 });
   expect(headings).toHaveLength(1);
   expect(headings[0].textContent).toBe(SITE_NAME);
+}
+
+test("실제 content/exams/: h1이 하나이고 사이트 이름이다. 종목 홈으로 가는 링크가 있고 준비 중이라는 글이 없다", () => {
+  const { container } = render(<HomePage />);
+
+  expectOneHeading();
+  const links = screen.getAllByRole("link");
+  expect(links.map((link) => link.getAttribute("href"))).toEqual(["/gongin"]);
+  expect(links[0].textContent).toContain("공인중개사");
+  expect(container.textContent).not.toMatch(/준비 중/);
 });
 
-test("홈 화면은 준비 중이라고 알리고, 아직 없는 기능으로 가는 링크를 두지 않는다", () => {
-  render(<HomePage />);
+describe("한 회차 폴더(종목 정의와 2026년 제37회)", () => {
+  test("h1이 하나이고 사이트 이름이다", () => {
+    setExamsDir(one);
+    render(<HomePage />);
+    expectOneHeading();
+  });
 
-  expect(screen.getByText(/준비 중/)).toBeDefined();
-  expect(screen.queryAllByRole("link")).toHaveLength(0);
-  expect(screen.queryAllByRole("button")).toHaveLength(0);
+  test("공개 회차가 있는 종목의 이름과 그 종목 홈으로 가는 링크가 있고, 준비 중이라는 글이 없다", () => {
+    setExamsDir(one);
+    const { container } = render(<HomePage />);
+
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute("href")).toBe("/gongin");
+    expect(links[0].textContent).toContain("공인중개사");
+    expect(links[0].textContent).toContain("1개 회차");
+
+    expect(container.textContent).not.toMatch(/준비 중/);
+    expect(container.textContent).not.toMatch(FORBIDDEN_EXPRESSIONS);
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(container.querySelectorAll("img, svg, form, input")).toHaveLength(0);
+  });
+
+  test("미리 만든 HTML에서 종목 이름과 회차 수가 끊기지 않은 글자열로 있다", () => {
+    setExamsDir(one);
+    const html = renderToString(<HomePage />);
+    expect(html).toContain(">공인중개사<");
+    expect(html).toContain(">1개 회차<");
+    expect(html).toContain('href="/gongin"');
+  });
+});
+
+describe("지어낸 회차 폴더", () => {
+  test("두 회차 폴더: 종목 링크는 하나이고 회차 수가 2개다", () => {
+    setExamsDir(makeTwoRounds(path.join(root, "two")));
+    render(<HomePage />);
+
+    expectOneHeading();
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/gongin"]);
+    expect(links[0].textContent).toContain("2개 회차");
+  });
+
+  test("빈 폴더: 준비 중이라고 알리고 종목 링크가 없다", () => {
+    const empty = path.join(root, "empty");
+    mkdirSync(empty);
+    setExamsDir(empty);
+    render(<HomePage />);
+
+    expectOneHeading();
+    expect(screen.getByText("준비 중입니다.")).toBeDefined();
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+
+  test("공개 회차가 하나도 없는 종목은 홈에 나오지 않는다", () => {
+    const dir = makeTwoRounds(path.join(root, "none-public"));
+    remove(dir, "gongin/2026");
+    remove(dir, "gongin/2025/answers.json");
+    setExamsDir(dir);
+    const { container } = render(<HomePage />);
+
+    expect(screen.getByText("준비 중입니다.")).toBeDefined();
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    expect(container.textContent).not.toContain("공인중개사");
+  });
 });
