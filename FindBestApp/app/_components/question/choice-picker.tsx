@@ -30,7 +30,7 @@ export function ChoicePicker({ question, place }: { question: Question; place: Q
             // 라디오는 묶음에서 하나만 Tab으로 간다. 막지 않는다. 글쇠만 쓰는 사람이 화살표로 식의 끝을 보는 길이다.
             <label
               key={index}
-              className={`flex min-h-12 cursor-pointer items-baseline gap-1.5 rounded-lg border border-neutral-300 px-2 py-2.5 has-checked:border-neutral-900 has-checked:ring-2 has-checked:ring-neutral-900 dark:border-neutral-700 dark:has-checked:border-neutral-100 dark:has-checked:ring-neutral-100 ${hasWideMath(choice) ? "scroll-cue flex-wrap overflow-x-auto" : ""}`}
+              className={`flex min-h-12 cursor-pointer has-disabled:cursor-default items-baseline gap-1.5 rounded-lg border border-neutral-300 px-2 py-2.5 has-checked:border-neutral-900 has-checked:ring-2 has-checked:ring-neutral-900 dark:border-neutral-700 dark:has-checked:border-neutral-100 dark:has-checked:ring-neutral-100 ${hasWideMath(choice) ? "scroll-cue flex-wrap overflow-x-auto" : ""}`}
             >
               <Radio place={place} index={index} texts={[choice]} />
               <span className="shrink-0">{CHOICE_MARKS[index]}</span>
@@ -76,10 +76,10 @@ function ColumnPicker({
             <tr
               key={row}
               data-choice-row=""
-              className="cursor-pointer border-t border-neutral-300 align-baseline has-checked:outline-2 has-checked:-outline-offset-2 has-checked:outline-neutral-900 dark:border-neutral-700 dark:has-checked:outline-neutral-100"
+              className="cursor-pointer has-disabled:cursor-default border-t border-neutral-300 align-baseline has-checked:outline-2 has-checked:-outline-offset-2 has-checked:outline-neutral-900 dark:border-neutral-700 dark:has-checked:outline-neutral-100"
             >
               <th scope="row" className="font-normal">
-                <label className="flex min-h-12 cursor-pointer items-baseline gap-1.5 px-2 py-2.5">
+                <label className="flex min-h-12 cursor-pointer has-disabled:cursor-default items-baseline gap-1.5 px-2 py-2.5">
                   <Radio
                     place={place}
                     index={row}

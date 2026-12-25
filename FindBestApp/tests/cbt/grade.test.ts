@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
-import { gradeAnswers, judgeStage, numberLabel, parseAnswerKey, scoreSubjects } from "@/lib/cbt/grade";
+import { gradeAnswers, judgeStage, numberLabel, numbersWith, parseAnswerKey, scoreSubjects } from "@/lib/cbt/grade";
 
 // 채점의 셈(W-3a 수용 기준 5). 과목과 정답은 모두 지어낸 것이다.
 
@@ -35,6 +35,15 @@ describe("맞고 틀림", () => {
     expect(all.map((choice) => one(all, choice))).toEqual(all.map(() => ({ correct: [1], voidUnanswered: 0 })));
     expect(one(all)).toEqual({ correct: [0], voidUnanswered: 1 });
   });
+});
+
+test("문항마다 맞음·틀림·답 없음을 가른다", () => {
+  const key = [[1], [1], [1], [2, 4], [1, 2, 3, 4, 5]];
+  const answers = { 1: 1, 2: 5, 4: 4 };
+  expect(numbersWith(key, answers, ["correct"])).toEqual([1, 4]);
+  expect(numbersWith(key, answers, ["wrong"])).toEqual([2]);
+  expect(numbersWith(key, answers, ["unanswered"])).toEqual([3, 5]);
+  expect(numbersWith(key, answers, ["wrong", "unanswered"])).toEqual([2, 3, 5]);
 });
 
 describe("과목의 점수", () => {

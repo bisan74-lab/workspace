@@ -2,6 +2,7 @@
 
 import { type ChangeEvent, type FocusEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
+import { type AnswerKey, numbersWith } from "@/lib/cbt/grade";
 import { clockLabel } from "@/lib/cbt/run";
 import { createProgressStore } from "@/lib/cbt/store";
 import type { Subject } from "@/lib/content";
@@ -10,10 +11,11 @@ import { BUTTON } from "./button";
 import { Clock } from "./clock";
 import { ResetButton } from "./dialog";
 import { ResultView, type Stage } from "./result";
+import { gradeText, useGradeMarks } from "./review";
 import { SubmitButton } from "./submit";
 
-// 푸는 화면에서 브라우저가 맡는 일(W-2b-1, W-2b-2, W-3a): 고른 답 듣기, 한 문항씩 보이기, 답안 표, 저장, 시계, 제출, 채점.
-// 화면은 넷이다: 시작, 문항, 멈춤, 결과. 문항은 늘 HTML에 있고 다른 화면에서는 숨긴다.
+// 푸는 화면에서 브라우저가 맡는 일(W-2b-1, W-2b-2, W-3): 고른 답 듣기, 한 문항씩 보이기, 답안 표, 저장, 시계, 제출, 채점, 다시 보기.
+// 화면은 다섯이다: 시작, 문항, 멈춤, 결과, 채점한 문항. 문항은 늘 HTML에 있고 다른 화면에서는 숨긴다.
 // 문항은 서버에서 그려진 것을 받는다. 문항의 글과 수식 변환기는 여기로 가져오지 않는다.
 
 /** 라디오의 `name`(`q-<번호>`)에서 문항 번호를 꺼낸다. */
@@ -26,15 +28,25 @@ function radios(form: HTMLFormElement | null, selector = "input[type=radio]"): H
 }
 
 /** 문항 대신 보이는 화면(시작, 멈춤, 결과) 하나. 바뀔 때 초점이 제목으로 간다. */
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+function Panel({ title, hidden, children }: { title: string; hidden?: boolean; children: ReactNode }) {
   return (
-    <section data-panel="" aria-labelledby="panel-heading" className="flex flex-col gap-4">
+    <section data-panel="" hidden={hidden} aria-labelledby="panel-heading" className="flex flex-col gap-4">
       <h2 id="panel-heading" tabIndex={-1} className="text-lg font-bold">
         {title}
       </h2>
       {children}
     </section>
   );
+}
+
+/** 채점한 풀이를 다시 보는 상태. 저장하지 않는다: 새로 고치면 결과 화면부터 연다. */
+interface Review {
+  /** 어느 풀이의 것인가(제출한 때). 다른 탭에서 지우고 새로 푼 풀이에 앞 풀이의 정답이 붙지 않게 한다. */
+  at: number;
+  key: AnswerKey;
+  /** 보고 있는 문항. 결과 화면이면 null이다. */
+  number: number | null;
+  wrongOnly: boolean;
 }
 
 export function Player({
@@ -75,9 +87,18 @@ export function Player({
   const root = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const [clockShown, setClockShown] = useState(true);
+  const [lastReview, setReview] = useState<Review | null>(null);
+  const review = run?.state === "submitted" && lastReview?.at === run.at ? lastReview : null;
   const answered = Object.keys(answers).length;
   // 저장을 읽기 전(서버에서 그린 HTML)에는 1번 문항이 보인다. 자바스크립트가 없어도 문항이 있어야 한다.
   const solving = !ready || (run !== null && run.state !== "paused" && run.state !== "submitted");
+  const answerKey = review === null || review.number === null ? null : review.key;
+  const shown = review?.number ?? current;
+  const mistakes = answerKey === null ? [] : numbersWith(answerKey, answers, ["wrong", "unanswered"]);
+  // 이전·다음이 멈추는 문항들.
+  const stops = answerKey !== null && review?.wrongOnly ? mistakes : items.map((_, index) => index + 1);
+  const previous = stops.filter((number) => number < shown).at(-1);
+  const next = stops.find((number) => number > shown);
 
   // 자바스크립트가 붙기 전에 고른 답은 화면에 남아 있지만 이벤트가 오지 않는다. 붙을 때 한 번 읽는다.
   // 아래의 칠하기보다 먼저여야 한다.
@@ -95,12 +116,19 @@ export function Player({
     }
   }, [ready, answers]);
 
+  useGradeMarks(form, answerKey, answers);
+
   /** 바뀐 문항이나 화면이 보이게 된 뒤에 초점을 제목으로 보낸다. 문항은 그 위에서, 다른 화면은 쪽의 맨 위에서 시작한다. */
   function show(change: () => void): void {
     flushSync(change);
-    const target = root.current?.querySelector("[data-panel], form:not([hidden]) > [data-item]:not([hidden])");
+    const target = root.current?.querySelector("[data-panel]:not([hidden]), form:not([hidden]) > [data-item]:not([hidden])");
     target?.querySelector("h2")?.focus({ preventScroll: true });
     (target?.matches("[data-panel]") ? target.closest("main") : target)?.scrollIntoView();
+  }
+
+  function go(number: number | undefined): void {
+    if (number === undefined) return;
+    show(() => (review === null ? store.move(number) : setReview({ ...review, number })));
   }
 
   function onChange(event: ChangeEvent<HTMLFormElement>): void {
@@ -155,7 +183,7 @@ export function Player({
         </Panel>
       ) : null}
       {run?.state === "submitted" ? (
-        <Panel title="채점 결과">
+        <Panel title="채점 결과" hidden={answerKey !== null}>
           <ResultView
             key={run.at}
             run={run}
@@ -167,7 +195,11 @@ export function Player({
             subjects={subjects}
             stage={stage}
             notes={notes}
+            saved={saved}
             show={show}
+            onReview={(key, number) =>
+              show(() => setReview({ at: run.at, key, number, wrongOnly: review?.wrongOnly ?? false }))
+            }
           />
           <div className="flex pb-4">
             <ResetButton
@@ -182,31 +214,37 @@ export function Player({
       {/* autoComplete="off": 뒤로 왔을 때 브라우저가 라디오를 되살려, 지운 답을 새로 고른 답으로 잘못 읽는 일을 막는다. */}
       <form
         ref={form}
-        hidden={!solving}
+        hidden={!solving && answerKey === null}
         autoComplete="off"
         onChange={onChange}
         onFocus={onFocus}
         onClick={onClick}
         onSubmit={(event) => event.preventDefault()}
-        className={solving ? "flex flex-col gap-4" : undefined}
+        className={solving || answerKey !== null ? "flex flex-col gap-4" : undefined}
       >
         {/* 라디오에서 Enter를 눌러도 폼이 보내지지 않게 한다. 자바스크립트가 붙기 전에도 듣는다. */}
         <button type="submit" disabled hidden />
         {items.map((item, index) => (
-          <div key={index} data-item="" hidden={index + 1 !== current} className="scroll-mt-4">
+          <div key={index} data-item="" hidden={index + 1 !== shown} className="scroll-mt-4">
             {item}
           </div>
         ))}
-        <button
-          type="button"
-          disabled={!ready}
-          onClick={() => store.clear(current)}
-          className={`${BUTTON} min-w-28 self-end`}
-        >
-          답 지우기
-        </button>
+        {answerKey === null ? (
+          <button
+            type="button"
+            disabled={!ready}
+            onClick={() => store.clear(current)}
+            className={`${BUTTON} min-w-28 self-end`}
+          >
+            답 지우기
+          </button>
+        ) : (
+          <p data-grade="" className="rounded-lg border border-neutral-500 p-3 leading-relaxed font-semibold">
+            {gradeText(answerKey[shown - 1], answers[shown])}
+          </p>
+        )}
       </form>
-      {solving ? (
+      {solving || answerKey !== null ? (
         <>
           <div className="flex flex-wrap gap-2">
             {run?.state === "running" ? (
@@ -219,20 +257,44 @@ export function Player({
                 </button>
               </>
             ) : null}
-            <SubmitButton
-              answers={answers}
-              total={items.length}
-              disabled={!ready}
-              onPick={(number) => show(() => store.move(number))}
-              onSubmit={() => show(store.submit)}
-            />
+            {review === null ? (
+              <SubmitButton
+                answers={answers}
+                total={items.length}
+                disabled={!ready}
+                onPick={go}
+                onSubmit={() => show(store.submit)}
+              />
+            ) : (
+              <>
+                {mistakes.length === 0 ? (
+                  <p className="flex min-h-12 flex-1 items-center font-semibold">모든 문항을 맞혔습니다.</p>
+                ) : (
+                  <button
+                    type="button"
+                    aria-pressed={review.wrongOnly}
+                    onClick={() => setReview({ ...review, wrongOnly: !review.wrongOnly })}
+                    className={`${BUTTON} flex-1 aria-pressed:ring-2 aria-pressed:ring-neutral-900 dark:aria-pressed:ring-neutral-100`}
+                  >
+                    틀린 문항만{review.wrongOnly ? <span aria-hidden="true">&nbsp;✓</span> : null}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => show(() => setReview({ ...review, number: null }))}
+                  className={`${BUTTON} flex-1`}
+                >
+                  결과로 돌아가기
+                </button>
+              </>
+            )}
           </div>
           {children}
           <div
             data-bottom-bar=""
             className="sticky bottom-0 -mx-3 mt-auto flex flex-col gap-1 border-t border-neutral-300 bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-950"
           >
-            {run === null ? null : (
+            {run === null || review !== null ? null : (
               <Clock
                 run={run}
                 limit={limit}
@@ -246,8 +308,8 @@ export function Player({
             <nav aria-label="문항 이동" className="flex gap-2">
               <button
                 type="button"
-                disabled={!ready || current === 1}
-                onClick={() => show(() => store.move(current - 1))}
+                disabled={!ready || previous === undefined}
+                onClick={() => go(previous)}
                 className={`${BUTTON} flex-1`}
               >
                 이전
@@ -255,15 +317,16 @@ export function Player({
               <AnswerSheet
                 subjects={subjects}
                 answers={answers}
-                current={current}
+                current={shown}
+                answerKey={answerKey}
                 disabled={!ready}
-                onPick={(number) => show(() => store.move(number))}
+                onPick={go}
                 onReset={() => show(store.reset)}
               />
               <button
                 type="button"
-                disabled={!ready || current === items.length}
-                onClick={() => show(() => store.move(current + 1))}
+                disabled={!ready || next === undefined}
+                onClick={() => go(next)}
                 className={`${BUTTON} flex-1`}
               >
                 다음

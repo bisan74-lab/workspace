@@ -1,6 +1,6 @@
 import type { Passing, Subject } from "../content/index.ts";
 
-// 채점(W-3a). 브라우저에서 도는 순수 함수만 둔다. 과목·만점·기준값은 모두 받은 것을 쓴다.
+// 채점(W-3a, W-3b). 브라우저에서 도는 순수 함수만 둔다. 과목·만점·기준값은 모두 받은 것을 쓴다.
 //
 // - 고른 답이 그 문항의 정답에 들어 있으면 맞다(복수 정답은 그 가운데 하나, 전항 정답은 아무거나).
 // - 답하지 않은 문항은 틀린 것으로 친다. 전항 정답인 문항도 그렇다. 공단이 그런 문항을 어떻게 채점하는지는 확인하지 못했으므로
@@ -31,7 +31,29 @@ export interface Judgement {
   passed: boolean;
 }
 
+/** 문항 하나의 채점. 답하지 않은 문항은 점수에서는 틀린 것과 같고 화면에서는 따로 보인다. */
+export type Outcome = "correct" | "wrong" | "unanswered";
+
 const CHOICES = [1, 2, 3, 4, 5];
+
+/** 전항 정답인가(어느 보기를 골라도 맞는가). */
+export function acceptsAll(accepted: readonly number[]): boolean {
+  return CHOICES.every((choice) => accepted.includes(choice));
+}
+
+export function outcomeOf(accepted: readonly number[], choice: number | undefined): Outcome {
+  if (choice === undefined) return "unanswered";
+  return accepted.includes(choice) ? "correct" : "wrong";
+}
+
+/** 그 채점이 나온 문항의 번호들. */
+export function numbersWith(
+  key: AnswerKey,
+  answers: Readonly<Record<number, number>>,
+  outcomes: readonly Outcome[],
+): number[] {
+  return key.flatMap((accepted, i) => (outcomes.includes(outcomeOf(accepted, answers[i + 1])) ? [i + 1] : []));
+}
 
 /** 받은 정답 파일을 읽는다. 꼴이 다르거나 정답 수가 문항 수와 다르면 null이다(모자란 정답으로 채점하지 않는다). */
 export function parseAnswerKey(value: unknown, questionCount: number): AnswerKey | null {
@@ -47,14 +69,11 @@ export function gradeAnswers(
   answers: Readonly<Record<number, number>>,
   key: AnswerKey,
 ): Result {
-  const isCorrect = (accepted: readonly number[], index: number) => accepted.includes(answers[index + 1]);
+  const correct = numbersWith(key, answers, ["correct"]);
+  const unanswered = numbersWith(key, answers, ["unanswered"]);
   return {
-    correct: subjects.map(
-      ({ from, to }) => key.filter((accepted, i) => i + 1 >= from && i + 1 <= to && isCorrect(accepted, i)).length,
-    ),
-    voidUnanswered: key.filter(
-      (accepted, i) => CHOICES.every((choice) => accepted.includes(choice)) && answers[i + 1] === undefined,
-    ).length,
+    correct: subjects.map(({ from, to }) => correct.filter((number) => number >= from && number <= to).length),
+    voidUnanswered: unanswered.filter((number) => acceptsAll(key[number - 1])).length,
   };
 }
 

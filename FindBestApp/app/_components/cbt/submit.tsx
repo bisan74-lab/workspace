@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { BUTTON } from "./button";
 import { Dialog } from "./dialog";
+import { NumberButtons } from "./number-buttons";
 
 /** 제출 단추와 그 확인 창. 답하지 않은 문항의 번호를 누르면 그 문항으로 간다. */
 export function SubmitButton({
@@ -43,21 +44,13 @@ export function SubmitButton({
         {missing.length === 0 ? null : (
           <section aria-label="답하지 않은 문항" className="mt-4 flex flex-col gap-2">
             <h3 className="text-sm font-semibold break-keep">답하지 않은 문항 (누르면 그 문항으로 갑니다)</h3>
-            <div className="grid grid-cols-5 gap-1.5">
-              {missing.map((number) => (
-                <button
-                  key={number}
-                  type="button"
-                  onClick={() => {
-                    confirm.current?.close();
-                    onPick(number);
-                  }}
-                  className="min-h-12 rounded-lg border border-neutral-400 text-sm tabular-nums active:bg-neutral-100 dark:border-neutral-600 dark:active:bg-neutral-800"
-                >
-                  {`${number}번`}
-                </button>
-              ))}
-            </div>
+            <NumberButtons
+              numbers={missing}
+              onPick={(number) => {
+                confirm.current?.close();
+                onPick(number);
+              }}
+            />
           </section>
         )}
       </Dialog>

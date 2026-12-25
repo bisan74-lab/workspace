@@ -55,8 +55,9 @@ function Intro({ minutes, questionCount, subjects }: FreeSession["session"]) {
       <p className="font-semibold">{`시험 시간 ${minutesLabel(minutes)}, ${questionCountLabel(questionCount)}`}</p>
       <ul className="flex flex-col gap-2">
         {subjects.map((subject) => (
-          <li key={subject.from} className="flex items-start justify-between gap-3 leading-snug">
-            <span>{subject.name}</span>
+          <li key={subject.from} className="flex flex-wrap items-start gap-x-3 leading-snug">
+            {/* 글자를 크게 키워 나란히 들어가지 않으면 번호가 다음 줄로 간다. */}
+            <span className="grow basis-48">{subject.name}</span>
             <span className="shrink-0 text-sm text-neutral-600 tabular-nums dark:text-neutral-400">
               {numberRangeLabel(subject)}
             </span>

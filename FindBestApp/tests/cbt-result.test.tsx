@@ -127,6 +127,7 @@ describe("받지 못한 때", () => {
   const FAILURES: [string, () => Promise<Response>][] = [
     ["요청 실패", () => Promise.reject(new TypeError("Failed to fetch"))],
     ["404에 HTML", async () => new Response("<!DOCTYPE html><p>없는 주소</p>", { status: 404 })],
+    ["404에 정답 꼴의 JSON", async () => Response.json({ answers: keyOf("2020/1-1") }, { status: 404 })],
     ["200인데 JSON이 아님", async () => new Response("<!DOCTYPE html>", { status: 200 })],
     ["정답 수가 다름", async () => Response.json({ answers: keyOf("2020/2-2") })],
   ];
@@ -289,10 +290,24 @@ describe("2차의 판정", () => {
   });
 });
 
-test("저장이 막힌 브라우저에서도 채점한다", async () => {
+function blockStorage(): void {
   vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
     throw new DOMException("막음", "SecurityError");
   });
+}
+
+test("저장이 막힌 브라우저에서는 다른 교시를 풀면 판정을 볼 수 있다고 말하지 않는다", async () => {
+  blockStorage();
+  await open("2-1");
+  await press("시간 없이 풀기");
+  await press("제출");
+  await press("제출하기");
+  expect(judgement()).toContain("결과가 저장되지 않아 다른 교시의 점수와 함께 보는 2차의 합격 기준을 볼 수 없습니다.");
+  expect(judgement()).not.toMatch(/풀어야|다시 열면/);
+});
+
+test("저장이 막힌 브라우저에서도 채점한다", async () => {
+  blockStorage();
   const container = await open("1-1");
   await press("시간 없이 풀기");
   fireEvent.click(container.querySelector('input[name="q-2"][value="2"]') as Element);

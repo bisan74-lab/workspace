@@ -1,13 +1,24 @@
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
-import { gradeAnswers, judgeStage, numberLabel, parseAnswerKey, scoreSubjects, type SubjectScore } from "@/lib/cbt/grade";
+import {
+  type AnswerKey,
+  gradeAnswers,
+  judgeStage,
+  numberLabel,
+  numbersWith,
+  parseAnswerKey,
+  scoreSubjects,
+  type SubjectScore,
+} from "@/lib/cbt/grade";
 import { parseProgress } from "@/lib/cbt/progress";
 import { elapsedLabel, type Run } from "@/lib/cbt/run";
 import type { ProgressStore } from "@/lib/cbt/store";
 import type { Passing, Subject } from "@/lib/content";
 import { BUTTON } from "./button";
+import { NumberButtons } from "./number-buttons";
 
-// 결과 화면(W-3a). 정답은 이 화면이 뜰 때 한 번 받아 셈하고, 결과만 풀이의 저장 값에 적는다.
+// 결과 화면(W-3a, W-3b). 정답은 이 화면이 뜰 때 한 번 받아 셈하고, 결과만 풀이의 저장 값에 적는다.
 // 받지 못하면 0점으로 치지 않는다: 저장된 결과가 있으면 그것을, 없으면 채점하지 못했다는 글을 보인다.
+// 틀린 문항의 번호는 정답을 받은 때만 보인다. 정답은 저장하지 않는다.
 
 /** 합격 기준을 함께 보는 한 차수. 값은 모두 서버(쪽)에서 온다. */
 export interface Stage {
@@ -25,7 +36,7 @@ type Submitted = Extract<Run, { state: "submitted" }>;
 const FETCH_TIMEOUT = 15_000;
 
 /** 정답을 받는다. 요청이 실패하거나 온 것이 그 교시의 정답이 아니면 null이다(없는 주소는 404에 HTML이 온다). */
-async function fetchAnswerKey(path: string, questionCount: number) {
+async function fetchAnswerKey(path: string, questionCount: number): Promise<AnswerKey | null> {
   try {
     const response = await fetch(path, { signal: AbortSignal.timeout(FETCH_TIMEOUT) });
     return response.ok ? parseAnswerKey(await response.json(), questionCount) : null;
@@ -69,7 +80,9 @@ export function ResultView({
   subjects,
   stage,
   notes,
+  saved,
   show,
+  onReview,
 }: {
   run: Submitted;
   answers: Readonly<Record<number, number>>;
@@ -84,15 +97,21 @@ export function ResultView({
   notes: ReactNode;
   /** 화면을 바꾸고 초점을 제목으로 보낸다. */
   show: (change: () => void) => void;
+  /** 이 브라우저에 풀이가 저장되고 있는가. */
+  saved: boolean;
+  /** 채점한 문항을 연다. */
+  onReview: (key: AnswerKey, number: number) => void;
 }) {
   const [grading, setGrading] = useState<"loading" | "failed" | "done">("loading");
   const [attempt, setAttempt] = useState(0);
+  const [answerKey, setAnswerKey] = useState<AnswerKey | null>(null);
 
   useEffect(() => {
     let live = true;
     void fetchAnswerKey(answersPath, total).then((key) => {
       if (!live) return;
       if (key !== null) store.record((picked) => gradeAnswers(subjects, picked, key));
+      setAnswerKey(key);
       setGrading(key === null ? "failed" : "done");
     });
     return () => {
@@ -138,7 +157,7 @@ export function ResultView({
               <SubjectItem key={index} subject={subject} subjectMin={stage.passing.subjectMin} />
             ))}
           </ul>
-          <StageJudgement stage={stage} storageKey={storageKey} own={scores} />
+          <StageJudgement stage={stage} storageKey={storageKey} own={scores} saved={saved} />
         </>
       )}
       <div className="flex flex-col gap-1 leading-relaxed tabular-nums">
@@ -148,6 +167,14 @@ export function ResultView({
           <p>{`전항 정답인 문항 ${run.result.voidUnanswered}개에 답하지 않아 틀린 것으로 셈했습니다. 실제 채점과 다를 수 있습니다.`}</p>
         ) : null}
       </div>
+      {scores === null || answerKey === null ? null : (
+        <Mistakes
+          subjects={subjects}
+          answers={answers}
+          answerKey={answerKey}
+          onPick={(number) => onReview(answerKey, number)}
+        />
+      )}
       {notes}
     </>
   );
@@ -169,8 +196,63 @@ function SubjectItem({ subject, subjectMin }: { subject: SubjectScore; subjectMi
   );
 }
 
+/** 과목마다 틀린 문항과 답하지 않은 문항의 번호. 누르면 그 문항이 열린다. */
+function Mistakes({
+  subjects,
+  answers,
+  answerKey,
+  onPick,
+}: {
+  subjects: readonly Subject[];
+  answers: Readonly<Record<number, number>>;
+  answerKey: AnswerKey;
+  onPick: (number: number) => void;
+}) {
+  const groups = [
+    { name: "틀린 문항", numbers: numbersWith(answerKey, answers, ["wrong"]) },
+    { name: "답하지 않은 문항", numbers: numbersWith(answerKey, answers, ["unanswered"]) },
+  ];
+  return (
+    <section aria-labelledby="review-heading" className="flex flex-col gap-3">
+      <h3 id="review-heading" className="font-semibold">
+        문항 다시 보기
+      </h3>
+      {groups.every(({ numbers }) => numbers.length === 0) ? <p>모든 문항을 맞혔습니다.</p> : null}
+      <button type="button" onClick={() => onPick(1)} className={BUTTON}>
+        1번부터 모두 보기
+      </button>
+      {subjects.map(({ name, from, to }) => {
+        const own = groups
+          .map((group) => ({ ...group, numbers: group.numbers.filter((number) => number >= from && number <= to) }))
+          .filter(({ numbers }) => numbers.length > 0);
+        return own.length === 0 ? null : (
+          <section key={from} aria-label={`${name} 다시 볼 문항`} className="flex flex-col gap-2">
+            <h4 className="text-sm leading-snug font-semibold">{name}</h4>
+            {own.map((group) => (
+              <div key={group.name} role="group" aria-label={group.name} className="flex flex-col gap-1.5">
+                <p className="text-sm tabular-nums">{`${group.name} ${group.numbers.length}개`}</p>
+                <NumberButtons numbers={group.numbers} onPick={onPick} />
+              </div>
+            ))}
+          </section>
+        );
+      })}
+    </section>
+  );
+}
+
 /** 차수의 평균과 판정. 같은 차수의 다른 교시는 저장된 결과를 읽는다. 하나라도 채점하지 않았으면 판정하지 않는다. */
-function StageJudgement({ stage, storageKey, own }: { stage: Stage; storageKey: string; own: readonly SubjectScore[] }) {
+function StageJudgement({
+  stage,
+  storageKey,
+  own,
+  saved,
+}: {
+  stage: Stage;
+  storageKey: string;
+  own: readonly SubjectScore[];
+  saved: boolean;
+}) {
   // 저장된 글들을 한 문자열로 낸다. 부를 때마다 새 배열이면 React가 끝없이 다시 그린다.
   const texts: (string | null)[] = JSON.parse(
     useSyncExternalStore(subscribe, () => JSON.stringify(stage.sessions.map((session) => read(session.storageKey)))),
@@ -201,6 +283,9 @@ function StageJudgement({ stage, storageKey, own }: { stage: Stage; storageKey: 
           <p>{`${stage.stage}차 ${all.length}과목 평균 ${numberLabel(average)}점`}</p>
           {failed.length === 0 ? null : <p>{`과락 과목: ${failed.join(", ")}`}</p>}
         </>
+      ) : !saved ? (
+        // 다른 교시를 풀어도 그 결과를 여기서 읽을 수 없다. 풀면 볼 수 있다고 말하지 않는다.
+        <p>{`이 브라우저에는 결과가 저장되지 않아 다른 교시의 점수와 함께 보는 ${stage.stage}차의 합격 기준을 볼 수 없습니다.`}</p>
       ) : (
         missing.map(({ period, submitted }) => (
           <p key={period}>
