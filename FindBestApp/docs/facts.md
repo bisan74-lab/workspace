@@ -1840,3 +1840,137 @@ npm run --silent content:check -- "$S/check/probe-2025-1-1.json"
 ### 판정
 
 **`도구를 조금 고치면 됨`.** 2025년 제36회는 2026년과 같은 절차(쪽 그림 → 옮김 → 독립 대조 → 합침)로 옮길 수 있다. `render_pages.py`는 그대로 돌고 읽기 품질은 2026년과 같다(원래 해상도 600dpi). 고칠 도구는 `scripts/py/page_structure.py` 하나이고 고칠 것은 있는 함수 하나의 예외 처리다(좌표 변환 `cm` 따라가기, 겹쳐 그린 선분 한 번만 세기. 스크래치 사본으로 30쪽에서 확인했고 2026년 출력은 바뀌지 않는다). 그 밖에 묶음을 열기 전에 정할 것이 넷 있다: ① 2차 2교시 32번의 줄 넘김 밑줄을 구조 견주기가 어떻게 셀지 ② 1차 1교시 7번(보기의 열 머리글)을 형식에 어떻게 담을지(이 회차에서 형식 밖인 문항은 이 하나) ③ 1차 1교시 16번(글상자 + 글상자 밖 표)을 절차 문서가 받아들이게 고치기 ④ 문제지는 A형이고 정답표에는 형별이 없을 때 정답 파일의 `form`. ①·③·④는 있는 코드·문서의 작은 고침이고, ②만 형식에 대한 결정이다.
+
+## 문항을 그리기 전에 확인한 것 (W-2a 분석)
+
+확인 2026-12-25. backlog W-2a "분석할 것"의 질문 1~5에 대한 답이다. 저장소의 패키지는 바꾸지 않았고 `next build`를 돌리지 않았다. 줄마다 **확인**(직접 봄), **추정**, **확인 못 함**을 가른다.
+
+### 권고
+
+**(마) 직접 쓴다. 새 의존성을 더하지 않는다.** 허용 목록의 명령만 받아 React의 MathML 요소를 돌려주는 서버 쪽 변환기다. 받을 것은 `\frac`, `\times`, `\div`, `^`, `_`, `{…}`, `{,}`, 숫자, 영문 낱글자, `+ - = / ( ) ,`까지다. 그 밖의 명령과 글자는 오류를 던진다. 까닭:
+
+1. 지금 필요한 명령이 `\frac`과 `\times` 둘뿐이다(2026년 200문항, 2025년 1차 1교시의 수식. 질문 4). 시험용 변환기는 `\sqrt`·`\sum`·`\left`까지 받고도 62줄이었다.
+2. 라이브러리의 MathML(나·다)은 변수 한 글자를 수식용 기울임 글자(U+1D44E 무리)로 바꿔 그리게 하는데, 그 글자가 든 글꼴이 없으면 `Q`·`P`가 **네모로 나온다**(아래 "먼저 알릴 것" 1). 직접 쓰면 `mathvariant="normal"`과 CSS `font-style: italic`으로 피한다.
+3. 브라우저로 가는 글꼴·CSS 파일·자바스크립트가 없다. `dangerouslySetInnerHTML`이 한 곳도 필요 없다. 출력에 TeX 원문이 남지 않는다.
+4. 모르는 명령(`\timesb`)이 반드시 걸린다.
+
+차선은 **(가) KaTeX `katex@0.19.1`의 HTML 출력**이다. 그림은 가장 좋고 기기 글꼴을 타지 않는다. 대신 글꼴 48 KB와 CSS가 붙고 `dangerouslySetInnerHTML` 한 줄이 필요하다. 과거 회차에서 `\sqrt`·`\sum`·늘어나는 괄호가 여럿 나오거나, 실제 안드로이드 기기에서 (마)의 모습이 받아들일 만하지 않으면 이리로 바꾼다. 부르는 쪽을 `<MathText tex=…>` 같은 조각 하나로 두면 바꿀 곳이 한 곳이다.
+
+### 먼저 알릴 것(예상과 달랐던 것)
+
+1. **확인**: 수식용 기울임 글자가 든 글꼴이 없는 환경(글꼴이 Noto Sans KR 하나뿐이게 만든 설정)에서 KaTeX MathML과 Temml은 `Q_D`, `P`, `x` 같은 변수를 모두 네모로 그린다. 이 기기의 기본 설정에서도 `\pi`가 네모였다. 직접 쓴 것은 두 설정 모두 글자로 나온다.
+2. **확인**: Temml이 함께 주는 글꼴 `Temml.woff2`의 이름표(name 13번)에 `This font is made with the home edition of FontCreator. You may not use this font for commercial purposes.`가 적혀 있다. 패키지의 `LICENSE`는 MIT다. 둘이 어긋나므로 돈을 받는 서비스에는 이 글꼴을 싣지 않는다(함께 주는 CSS 여섯 가운데 `Temml-Local`·`Temml-Latin-Modern`·`Temml-Libertinus`가 이 글꼴을 부른다).
+3. **확인**: `RSC: 1` 머리를 붙인 요청은 있는 주소든 없는 주소든 먼저 **307**(`?_rsc…`로 넘김)이고, 따라가야 200/404가 나온다. backlog 기준 8의 "`RSC: 1` 머리를 붙여 요청해도 404"는 `curl -L`로 봐야 한다.
+4. **확인**: 가로로 밀리는 칸(`overflow-x: auto`)은 위아래와 오른쪽도 자른다. 지수의 윗부분과 기울인 끝 글자의 오른쪽이 잘렸다. 안쪽 여백이 필요하다.
+
+### 질문 1. 후보 견줌
+
+크기는 2026년 수식 8개(19번 지문 3개, 33번 보기 5개)를 이은 HTML이다. gzip은 9단계이고, 수식만 따로 누른 값이라 쪽 전체에 넣으면 달라진다. 모두 **확인**.
+
+| | (가) KaTeX HTML | (나) KaTeX MathML | (다) Temml | (라) MathJax SVG | (마) 직접 씀(시험용) |
+|---|---|---|---|---|---|
+| 패키지와 판(낸 날) | `katex@0.19.1`(2026-10-23) | 같음 | `temml@0.14.1`(2026-12-09) | `@mathjax/src@4.1.3`(2026-07-03) | 없음 |
+| 이용 허락(패키지의 `LICENSE`) | MIT | MIT | MIT | Apache-2.0 | 해당 없음 |
+| 글꼴의 허락(글꼴 파일의 이름표) | SIL OFL 1.1, 예약 이름 `KaTeX_…`(쓰인 3개를 봄) | 안 씀 | `Temml.woff2`: 상업 이용 금지 문구 | 원본이 GUST Font License(woff2 1개를 봄). SVG는 글자 모양을 HTML에 넣는다 | 안 씀 |
+| 딸려 오는 패키지 | 1(`commander`) | 1 | 0 | 15 | 0 |
+| 설치 크기(`node_modules`) | 4.8 MB | 4.8 MB | 2.5 MB | 114 MB | 0 |
+| 서버에서 굳히기 | 문자열 | 문자열 | 문자열 | 문자열 | React 요소 |
+| `dangerouslySetInnerHTML` | 필요 | 필요 | 필요 | 필요 | 필요 없음 |
+| 수식 8개의 HTML(원래 / gzip) | 23,649 / 1,303 B. `output: "html"`이면 19,517 / 872 B | 4,076 / 482 B | 2,660 / 304 B | 103,845 / 4,938 B(`fontCache: "none"`) | 2,661 / 312 B |
+| CSS(원래 / gzip) | 24,793 / 3,518 B | 없음 | `Temml-Local.css` 8,992 / 2,796 B | 있음(크기를 재지 않음) | 몇 줄 |
+| 글꼴(woff2) | 이 수식들과 지어낸 예에서 3개, 48,180 B | 없음 | 9,404 B(부르는 글자가 있을 때) | 없음 | 없음 |
+| 브라우저 자바스크립트 | 필요 없음 | 필요 없음 | 필요 없음 | 필요 없음 | 필요 없음 |
+| `a\timesb` | 던짐(`throwOnError` 기본값) | 던짐 | 던짐(`throwOnError: true`를 줘야) | 던짐(`formatError`에서 던지게 하고 `noundefined`를 뺐을 때) | 던짐 |
+| 출력에 남는 TeX | `annotation`에 남음. `output: "html"`이면 없음(그러면 낭독기용 MathML도 없음) | `annotation`에 남음 | 없음(기본값) | `annotation`은 없고 다른 자리에 `\frac`이 남음 | 없음 |
+| 인라인 `style` | 있음 | 없음 | 없음 | 있음 | 없음 |
+
+- **확인**: 크롬의 `document.body.innerText`에는 다섯 후보 모두 `$`, `\frac`, `\times`, `{,}`가 없다. `textContent`에는 (가)·(나)의 TeX 원문이 들어간다.
+- **확인**: `katex`와 `temml`의 `exports`에 ESM과 CommonJS, 타입이 있다. **확인 못 함**: 이 후보들을 Next 빌드에 넣었을 때의 동작(빌드를 돌리지 않았다).
+- **확인**: 설치된 `@types/react` 19.3.4에는 JSX의 `<math>`·`<mn>` 타입이 없다(`TS2339`). `createElement("math", …)`는 `--strict`에서 통과한다. React 19.3.1의 서버 렌더링이 `className`을 `class`로, `mathvariant`를 그대로 낸다.
+
+### 질문 2. 실제로 그린 결과
+
+`chrome-headless-shell`(1255), 가로 390, 바깥 여백 20px, 글자 16px/줄 간격 1.6. 그림을 열어 봤다. 모두 **확인**.
+
+- 분수의 위아래, 지수의 자리(33번의 `-1`이 지수 안인지 밖인지), `100{,}000{,}000`의 쉼표는 다섯 후보 모두 바르다. 쉼표 뒤가 벌어진 것은 없다.
+- 33번 보기의 수식 폭(px, ①~⑤): (가) 249·225·302·302·231 / (나)·(다) 264·246·312·312·239 / (라) 261·239·319·319·242 / (마) 264·246·312·312·239. Noto Sans KR만 있을 때 (마)는 220·193·264·264·203이다. 여백 20px과 보기 표식 자리를 뺀 칸에는 모두 든다. **카드 안쪽 여백을 더 두면 312px은 넘칠 수 있다**(390 - 40 - 안쪽 32 - 표식 24 = 294).
+- 19번 지문(여섯 줄)의 높이: 수식이 없으면 153.6px일 자리에서 (가)·(나)·(라) 153.6, (다) 157.1, (마) 154.2. 줄이 눈에 띄게 벌어지지 않는다.
+- 어두운 바탕에서 (가)와 (마)의 분수 줄과 글자가 글자색을 따른다.
+- 수식 글꼴이 없으면 MathML의 분수는 줄이 숫자에 거의 닿는다. (마)에 `mfrac > * { padding-block: .12em }`을 주니 떨어졌다. STIX Two Math와 Noto Sans Math를 웹 글꼴로 물려 본 그림에서도 어색하지 않았다.
+- 지어낸 예에서 (마)의 약점: Noto Sans KR만 있을 때 `\left( … \right)`의 괄호가 늘어나지 않고, `\sqrt`의 기호와 윗줄 사이가 벌어진다. 기본 설정에서는 괄호가 분수보다 훨씬 크게 늘어난다. 읽을 수는 있다. 그래서 이 명령들은 실제 문항에 나올 때 더한다.
+- 폭 200px 칸에 긴 수식을 넣으면 (가)는 연산자에서 줄을 바꾸고, MathML은 줄을 바꾸지 않아 칸이 밀린다(`scrollWidth` 365).
+- 글 사이의 긴 수식을 밀리는 칸에 넣을 때 `inline-block` + `overflow-x: auto`는 기준선이 어긋나 수식이 위로 뜬다. `inline-flex`는 맞는다.
+
+### 질문 3. MathML만 내보내도 되는가
+
+그리기 시작한 판. 출처는 npm `@mdn/browser-compat-data` 8.1.14(2026-12-17)의 `mathml.elements`이고 **확인**(자료를 읽음. 그 판들에서 그려 본 것은 아니다).
+
+| | `mfrac` | `msup`·`msub` | `mi`의 `mathvariant="normal"` |
+|---|---|---|---|
+| 크롬, 안드로이드 크롬, 안드로이드 웹뷰, 엣지 | 109(2023-01-10) | 109 | 109 |
+| 삼성 인터넷 | 21.0(2023-05-19) | 21.0 | 21.0 |
+| 사파리 / iOS 사파리 | 5.1 / 5 | 6 / 6 | 10 / 10 |
+| 파이어폭스 / 안드로이드 파이어폭스 | 1 / 4 | 1 / 4 | 70 / 79 |
+
+- MDN(`https://developer.mozilla.org/en-US/docs/Web/MathML`)은 MathML을 `available across browsers since January 2023`으로 적는다. 저장소에 깔린 `caniuse-lite` 1.0.30001835도 삼성 인터넷 21부터 된다고 하고, UC 브라우저(안드로이드 15.5)는 안 된다고 한다.
+- **추정**: TWA는 기기의 크롬이 그리므로 크롬의 판을 따른다.
+- 더 낡은 브라우저에서는 분수가 풀려 위아래 숫자가 이어 보인다(**추정**. 그런 판에서 그려 보지 않았다). 33번처럼 식이 곧 보기인 문항은 그 기기에서 풀 수 없다.
+- **안드로이드의 수식 글꼴: 확인 못 함.** 출처가 엇갈린다. MDN의 글꼴 안내(`https://developer.mozilla.org/en-US/docs/Web/MathML/Guides/Fonts`)는 안드로이드에 `You must use the MathML-fonts add-on`이라 하고, Temml 문서(`https://temml.org/docs/en/administration.html`)는 Noto Sans Math를 두고 `I think comes pre-installed in Android`라고 한다. 실제 기기에서 보지 않았다. (마)는 어느 쪽이어도 변수가 글자로 나온다.
+- 화면 낭독기: 크롬의 접근성 트리에 `MathMLFraction`·`MathMLSub`·`MathMLNumber`가 나온다((가)는 숨긴 MathML로, (다)·(마)는 그대로. (라)는 `image`이고 이름이 비어 있다). **확인**. TalkBack·VoiceOver가 한국어로 어떻게 읽는지는 **확인 못 함**.
+
+### 질문 4. 2025년 1차 1교시의 명령
+
+쪽 조각 그림에서 봤다. **확인**. 명령 이름은 `\frac` 하나다(11번). 그 밖에 `_`(11번)와 자릿수 쉼표 `{,}`(21번)가 나온다. 6번과 9번은 낱글자 변수뿐이다. `\times`와 `^`는 없다. 변수 두 글자가 이어진 이름이 있으므로 영문자는 한 글자씩 `mi`로 낸다.
+
+### 질문 5. Next 16.5.3
+
+- **마디 셋**(문서 `app/api-reference/functions/generate-static-params.md`): `app/[exam]/[year]/[session]/page.tsx`가 `{ exam, year, session }`의 배열을 한 번에 돌려주면 된다. 값은 문자열이고 `session`은 `"1-1"`이다. 같은 파일에 `export const dynamicParams = false`를 둔다. 위 마디의 값은 만들 수 있고 아래 마디의 값은 만들 수 없다. 마디 셋으로 만들어 보지는 않았다.
+- **미리 만든 쪽이 남기는 파일**(지금 있는 `.next/server/app/gongin/`에서 **확인**): `2026.html`(18,883 B), `2026.rsc`(10,669 B), `2026.meta`, `2026.segments/_tree.segment.rsc`(336 B), `2026.segments/$d$exam/$d$year/__PAGE__.segment.rsc`(9,786 B). 쪽의 글은 `.html`에 두 벌(보이는 것과 RSC 자료), `.rsc`와 `__PAGE__` 조각에 한 벌씩 든다. 교시 쪽은 마디가 하나 더 깊다(**추정**: `$d$exam/$d$year/$d$session/__PAGE__.segment.rsc`).
+- **브라우저가 받을 수 있는 것**(있는 빌드를 스크래치로 베껴 `next start`만 돌림. **확인**):
+
+  | 요청 | 결과 |
+  |---|---|
+  | `/gongin/2026` | 200, `.html` |
+  | 같은 주소 + `RSC: 1` | 307 → 200, `.rsc`와 같은 10,669 B |
+  | + `Next-Router-Prefetch: 1`, `Next-Router-Segment-Prefetch: /_tree` | 307 → 200, 336 B |
+  | + `Next-Router-Segment-Prefetch: /$d$exam/$d$year/__PAGE__` | 307 → 200, 9,786 B(쪽의 글이 들어 있음) |
+  | `/gongin/2026.html`, `.rsc`, `.meta`, `.segments/…` | 404 |
+  | `/gongin/1999`, 거기에 위의 머리를 붙인 것 | 404(머리를 붙이면 307 뒤 404) |
+  | `/_next/static/…` | 200 |
+
+  배포처가 파일을 그대로 내주면(CDN) `.rsc`와 `.segments/…`의 주소가 열릴 수 있다(문서 `app/guides/cdn-caching.md`가 그런 주소를 적는다). 그래서 잠긴 회차의 글은 화면이 아니라 `.next/server/app`에 없어야 한다.
+- **미리 받기 끄기**: `<Link prefetch={false}>`. 문서(`app/api-reference/components/link.md`): `Prefetching will never happen both on entering the viewport and on hover.` 기본값은 미리 만든 쪽을 통째로 미리 받는다. 쪽 파일의 `export const prefetch`는 `cacheComponents`를 켤 때만 듣는다.
+
+### 수용 기준에 주는 뜻
+
+1. 기준 8: `RSC: 1` 요청은 `curl -L`로 본다. `Next-Router-Prefetch: 1`과 `Next-Router-Segment-Prefetch`(`/_tree`, `/$d$exam/$d$year/$d$session/__PAGE__`)를 붙인 요청도 더한다.
+2. 기준 7: (마)를 고르면 `grep -rn "dangerouslySetInnerHTML" app lib`가 빈 출력이어야 한다("한 줄뿐"이라는 예외를 지운다).
+3. 기준 6: (마)를 고르면 받는 명령의 목록을 이 기준에 적는다. "분자·분모·지수가 같은지"는 글꼴이 Noto Sans KR 하나뿐인 설정에서도 한 번 본다(아래 명령).
+4. 기준 5와 12: `render-cases.json`의 수식은 받는 명령 안에서 짓는다. 긴 수식은 390을 넘게 짓는다(33번은 넘치지 않아 밀리는 칸을 시험하지 못한다).
+
+### 개발에 주는 뜻
+
+- 변수는 `<mi mathvariant="normal">`에 클래스를 주고 CSS로 기울인다. 빼기는 U+2212, `/`는 `lspace="0" rspace="0"`, `100{,}000`은 `<mn>` 하나로 묶는다. 이 셋을 빼면 틈이 달라진다.
+- 던지는 오류에 교시와 문항 번호를 붙이는 것은 변환기를 부르는 쪽이 한다.
+- 밀리는 칸은 위아래와 오른쪽에 안쪽 여백을 둔다. 글 사이의 수식에는 `inline-flex`를 쓴다.
+- `<math>`는 JSX로 쓰지 않고 `createElement`로 만든다(타입이 없다).
+
+### 확인하지 못한 것
+
+- 실제 안드로이드·아이폰·삼성 인터넷·파이어폭스에서 그려진 모습(크롬 헤드리스 하나만 봤다), 안드로이드에 깔린 수식 글꼴, 낭독기가 읽는 말.
+- Next 빌드 안에서의 동작과 교시 쪽의 실제 크기. 참고로 2026년 교시 파일의 gzip은 17,797·17,832·11,239 B다.
+- 2014~2024년 문제지에 드는 명령(받지 않은 회차가 많다).
+
+### 돌린 명령
+
+```sh
+S=<스크래치>/w2a-analysis
+npm view katex name version license time.modified dependencies --json      # 후보마다
+npm install --ignore-scripts --no-audit --no-fund katex@0.19.1             # 후보마다 새 폴더에서. npm ls --all, du -sh node_modules
+node "$S/tool/gen.mjs" "$S"          # 후보마다 수식 8개 + 지어낸 7개의 HTML, 크기, \timesb 시험
+node "$S/tool/shot.mjs" …            # "질문 3. 가로 390 화면을 보는 명령"의 스크립트에 배율 2와 재는 값을 더한 것
+FONTCONFIG_FILE="$S/fc/fonts.conf" node "$S/tool/shot.mjs" …   # 글꼴 폴더에 NotoSansKR.ttf 하나만 둔 설정
+node "$S/tool/sizes.mjs" "$S"        # CSS·글꼴 크기, woff2의 이름표
+node "$S/tool/bcd.cjs" "$S"          # 브라우저 판
+node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 4627            # .next/ 를 베낀 폴더에서. PID로 끝냄
+```

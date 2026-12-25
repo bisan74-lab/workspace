@@ -58,7 +58,7 @@ test("Python 명령은 모두 격리 방식(-I)으로 적혀 있다", () => {
   expect(python.length).toBeGreaterThanOrEqual(5);
   for (const line of python) {
     if (line.includes("pip install")) continue;
-    expect(line, line).toMatch(/bin\/python -I scripts\/py\/(render_pages|page_structure)\.py /);
+    expect(line, line).toMatch(/bin\/python -I scripts\/py\/(render_pages|page_structure|measure_gaps)\.py /);
   }
 });
 
@@ -616,5 +616,45 @@ describe("2025년 제36회 준비물(C-4f-1 수용 기준 7·8)", () => {
     for (const [name, text] of Object.entries(sources)) {
       for (const piece of FORM_RULE) expect(plain(text), `${name}: ${piece}`).toContain(piece);
     }
+  });
+});
+
+describe("틈 재는 명령(C-4f-2 수용 기준 4)", () => {
+  test('3. 명령의 "틈 재기": 그리는 명령이 만드는 그림을 재는 명령이 그대로 읽는다', () => {
+    const text = subsection("틈 재기");
+    expect(section("명령")).toContain("\n### 틈 재기\n");
+    const [render, measure, ...rest] = (/```sh\n([\s\S]*?)```/.exec(text)?.[1] ?? "").trimEnd().split("\n");
+    expect(rest).toEqual([]);
+    const drawn = /render_pages\.py "\$Z26" "[^"]+" (\d) (\S+) --dpi 800 --clip ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)$/.exec(render);
+    if (drawn === null) throw new Error(`꼴이 다른 명령: ${render}`);
+    const [page, folder, ...clip] = drawn.slice(1);
+    expect(measure).toBe(
+      `.venv/bin/python -I scripts/py/measure_gaps.py ${folder}/p0${page}-clip-${clip.join("-")}-800dpi.png`,
+    );
+    for (const piece of [
+      "`measure_gaps.py <조각 PNG> [--y Y0 Y1]`",
+      "파일을 만들지 않는다",
+      "소괄호는 400dpi로 환산한 폭이다",
+      "**먹 구간은 글자가 아니다.**",
+      "`멈춤: …`을 찍고 종료 코드 1이다",
+      "`높음`이 붙은 줄은 보통 글줄보다 뚜렷이 높은 것이다",
+    ]) {
+      expect(text, piece).toContain(piece);
+    }
+  });
+
+  test("6. 독립 대조의 규칙: 쓰는 때와 쓰지 않는 때, 적는 법", () => {
+    const text = section("독립 대조의 규칙");
+    for (const piece of [
+      "쓰는 때: 첫 견주기에서 나온 `띄어쓰기` 불일치 가운데 틈의 폭으로 갈린 자리를 판정할 때, 그런 자리를 고치기 전에 확인할 때",
+      '쓰지 않는 때: 옮길 때("5. 400dpi로 다시 볼 자리"의 끝), 두 옮김이 같은 자리, 줄 끝, 수식 안',
+      "같은 줄의 낱말 사이, 글자 사이를 잰 값과 견주어 위의 셋 가운데 하나로 적는다",
+      "비율이나 px로 새 금을 긋지 않는다",
+      "보고에 적는 px는 이 명령이 찍은 값뿐이다",
+      "눈어림한 px는 적지 않는다",
+    ]) {
+      expect(text, piece).toContain(piece);
+    }
+    expect(section("400dpi로 다시 볼 자리")).toContain("그때만 쓰고 옮길 때는 쓰지 않는다");
   });
 });
