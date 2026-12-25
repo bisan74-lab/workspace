@@ -3327,3 +3327,244 @@ curl -sSL -A "$UA" -o <빈 폴더>/a.hwp 'https://n-osp80.ebs.co.kr/storage/post
 curl -sSL -A "$UA" -o <빈 폴더>/a.hwp 'https://n-osp80.ebs.co.kr/storage/post/10000517890/attachment/10000173048?type=common&ott=123'   # 2014년
 # HWP는 다른 폴더의 표준 라이브러리 스크립트로 python3 -I 로 읽었다(본문 구역의 압축을 풀고 표를 칸 순서대로 찍음)
 ```
+
+## 잠긴 회차를 열기 전에 확인한 것 (M-1a 분석)
+
+(확인 2026-12-25. backlog M-1a의 여섯 질문에 대한 답이다. 코드는 스크래치에 만든 사본(커밋 `405a18f`)에서만 고치고 빌드했다. 줄마다 **확인**(돌려 봄 또는 원문을 읽음), **문서**(문서로만 봄), **해석**, **추정**, **확인 못 함**을 가른다. 가입·로그인·배포는 하지 않았다. 이 절은 법률 자문이 아니다.)
+
+### 권하는 길
+
+**무료 회차의 쪽은 지금 파일 그대로 두고(`dynamicParams = false`), 잠긴 회차는 요청 때 그리는 쪽을 `app/pass/[exam]/[year]/[session]/…`에 따로 만든다. `next.config.ts`의 `beforeFiles` rewrite가 잠긴 연도의 주소만 그리로 넘긴다.** 사용자가 보는 주소는 `/gongin/2025/1-1/cbt` 그대로다. 판정은 `app/pass/`의 쪽과 정답 파일이 저마다 문항을 읽기 전에 한다.
+
+버린 길:
+
+| 길 | 버린 까닭 |
+|---|---|
+| 한 쪽 파일에서 `dynamicParams = true`로 바꾸고 잠긴 회차만 쿠키를 읽는다 | **확인** 이용권이 있어도 없어도 500이다(`DYNAMIC_SERVER_USAGE`) |
+| 한 쪽 파일을 통째로 요청 때 그린다 | 무료 회차의 굳은 쪽을 잃는다(정한 것 ③) |
+| `fallback` rewrite(연도 목록이 필요 없다) | **확인** HTML은 되지만 `RSC: 1` 요청이 이용권과 상관없이 500이다(`Expected RSC response, got text/html`) |
+| 주소를 가른다(`/pass/gongin/2025/…`를 그대로 보인다) | 된다. 다만 2027년에 2026년이 잠기면 주소가 바뀐다 |
+| `cacheComponents` | **문서** 켜면 `dynamicParams`를 쓸 수 없다. 모든 쪽을 옮겨야 한다. 빌드해 보지 않았다 |
+| `proxy.ts`에서 판정 | 해 보지 않았다. 없어도 되고, Cloudflare의 OpenNext에서는 실험 단계다(질문 5) |
+
+### 먼저 알릴 것(예상과 달랐던 것)
+
+1. **`dynamicParams = true`로 바꾸고 쿠키를 읽는 가장 쉬운 고침은 500이 된다.** 빌드는 통과하므로 요청해 봐야 안다.
+2. **요청 때 내는 `answers.json`의 200 응답에는 `Cache-Control`이 없다.** 쪽에는 Next가 `private, no-cache, no-store…`를 붙이지만 라우트 핸들러에는 붙이지 않는다. 직접 적어야 한다.
+3. **공개 묶음(2026년만 있음)에서는 잠긴 연도가 하나도 없어 rewrite의 `source`가 `:year()`가 되고 빌드가 실패한다.** 잠긴 회차가 있는 종목만 넣어야 한다.
+4. **Vercel의 무료 요금제로는 이 서비스를 할 수 없다고 읽힌다.** 약관이 개인적이거나 비상업적인 용도로 한정한다.
+5. **Cloudflare Workers의 무료 요금제는 요청당 CPU 10ms다.** 이 기기에서 잠긴 쪽 하나를 그리는 데 67~86ms가 들었다.
+
+### 질문 1. 미리 만든 쪽과 요청 때 그리는 쪽
+
+**같은 주소 꼴을 쓸 수 있다. 파일만 둘로 가르고 rewrite로 잇는다. `dynamicParams = false`는 무료 쪽에 그대로 둔다.**
+
+- **문서** `dynamicParams`의 `false`는 목록에 없는 주소를 404로 한다(`api-reference/file-conventions/route-segment-config/dynamicParams.md`). `beforeFiles`는 쪽 파일보다 먼저 적용되고 보이는 주소는 바뀌지 않는다(`api-reference/config/next-config-js/rewrites.md`).
+- **확인** 권하는 길의 빌드 출력: 2026년의 세 교시는 교시 쪽·`cbt`·`answers.json` 모두 `●`, `/pass/…` 셋은 `ƒ`. `/gongin/2026/1-1/cbt`는 `x-nextjs-cache: HIT`, `Cache-Control: s-maxage=31536000`으로 지금과 같다.
+- **확인** `/gongin/2025/1-1`과 `/cbt`: 이용권 없음·기한 지남·서명 틀림은 404, 이용권 있음은 200. 응답의 `Cache-Control`은 `private, no-cache, no-store, max-age=0, must-revalidate`.
+- **확인** rewrite의 연도 목록은 `next.config.ts`에서 `./lib/exams/catalog.ts`의 `listExams()`를 불러 만들 수 있다. 무료 연도는 빠지므로 2027년 회차를 합치면 저절로 2026년이 잠긴 쪽으로 간다.
+- **해석** `/gongin/2025`(회차 쪽)는 굳은 쪽이라 이용권이 있는지 알 수 없다. 링크를 누구에게나 보이고 판정은 누른 뒤에 하는 것이 가장 작다.
+
+```ts
+async rewrites() {
+  const beforeFiles = listExams()
+    .filter((exam) => exam.rounds.some((round) => !round.free)) // 없으면 공개 묶음의 빌드가 실패한다
+    .map((exam) => ({
+      source: `/:exam(${exam.id})/:year(${exam.rounds.filter((r) => !r.free).map((r) => r.year).join("|")})/:rest+`,
+      destination: "/pass/:exam/:year/:rest+",
+    }));
+  return { beforeFiles, afterFiles: [], fallback: [] };
+}
+```
+
+**그래서 M-1c가 할 일:** `app/pass/`에 쪽 둘과 정답 파일 하나를 `export const dynamic = "force-dynamic"`으로 만들고, 화면 조각은 무료 쪽과 같은 것을 쓰며, 위 rewrite를 넣는다.
+
+### 질문 2. 새는 자리
+
+**권하는 길에서는 이용권 없이 잠긴 글이 나온 응답이 없었다.** 잠긴 11개 회차의 31개 교시마다 주소 셋(읽기·`cbt`·`answers.json`), 앞 마디 둘(그대로·`/pass`), 방식 셋(HTML, `RSC: 1`, `RSC: 1` + `Next-Router-Prefetch: 1`)으로 **558번** 요청해, 그 교시의 문항 글(14자 이상 이어진 것)과 정답이 든 응답을 세었더니 **0개**였다. 같은 검사기가 이용권이 있는 1차 1교시 응답에서는 80문항 가운데 74~77문항을 찾는다(나머지는 표와 수식이라 글이 끊긴다. 추정).
+
+| 자리 | 본 것 | 막는 법 |
+|---|---|---|
+| 거절한 HTML | **확인** 404, 8KB, 문항 0 | 문항을 읽기 **전에** 판정하고 `notFound()` |
+| RSC 자료, 미리 받기 | **확인** 문항 0. 다만 **거절도 상태는 200**이고 본문에 404 화면이 온다 | 검사는 상태 코드가 아니라 본문으로 한다 |
+| `/pass/…`로 바로 들어옴 | **확인** 같은 판정을 받는다(404) | 판정을 rewrite에 맡기지 않고 쪽마다 한다 |
+| 정답 파일 | **확인** 없으면 404에 빈 본문. 200에 `Cache-Control`이 없었다 | `Cache-Control: private, no-store`를 직접 적는다(적으면 그대로 나간다. **확인**) |
+| 오류 화면 | **확인** 쪽에서 던진 오류의 글은 HTML과 RSC에 없고 서버 로그에만 있다 | 오류 글에 문항을 넣지 않는다(로그에 남는다) |
+| 서버의 응답 저장 | **확인** 쿠키를 읽지 않는 쪽이 `dynamicParams = true`이면 첫 응답이 저장돼 모두에게 나간다(`MISS` → `HIT`, `s-maxage=31536000`) | `force-dynamic`. 잠긴 자료에 `use cache`·`unstable_cache`를 쓰지 않는다 |
+| CDN | **문서** 요청 때 그리는 쪽은 `private, no-cache, no-store`다(`guides/cdn-caching.md`). 배포한 CDN에서는 보지 않았다 | CDN에 "모두 저장" 규칙을 만들지 않는다 |
+| 빌드 산출물 | **확인** `.next/static`과 2026년 밖의 미리 만든 쪽에 잠긴 문항 글 0개 | `generateStaticParams`에 잠긴 회차를 넣지 않는다 |
+| 서버 묶음 | **확인** `.next/standalone/content/exams/`에 모든 회차가 들어 있다(정상) | 서버 묶음을 공개 폴더나 공개 저장소에 올리지 않는다 |
+
+검사하는 명령(교시마다 돌리고, 본문에 문항 글과 `"answers"`가 없는지 본다):
+
+```sh
+curl -s "$U/gongin/2025/1-1/cbt"; curl -sL -H 'RSC: 1' "$U/gongin/2025/1-1/cbt"
+curl -sL -H 'RSC: 1' -H 'Next-Router-Prefetch: 1' "$U/gongin/2025/1-1/cbt"
+curl -s "$U/gongin/2025/1-1/answers.json"; curl -s "$U/pass/gongin/2025/1-1/cbt"   # 앞 마디 /pass도 같은 만큼
+```
+
+**그래서 M-1c가 할 일:** 위 전수 요청을 기준으로 넣는다. 먼저 이용권이 있는 응답에서 글이 잡히는 것을 보여 검사기가 헛돌지 않음을 확인한다.
+
+### 질문 3. 요청 때 교시 파일을 읽는 법
+
+**지금의 `node:fs` 읽기가 Node 서버에서는 그대로 된다. 다만 첫 요청에 모든 회차를 읽고 검사하므로 느리다.**
+
+- **확인** 파일 추적이 자료를 따라가게 한다. 화면마다의 `.nft.json`에 `content/exams`의 JSON 47개가 모두 있고 `content/raw`는 0개다. `output: "standalone"`으로 만든 폴더를 다른 자리로 옮겨 띄워도 2015·2025년이 열렸다. 설정(`outputFileTracingIncludes`)은 필요 없었다.
+- **문서** Vercel도 함수가 쓰는 파일을 추적해 묶고 `process.cwd()`로 읽게 한다(`https://vercel.com/guides/how-can-i-use-files-in-serverless-functions`). 배포해 보지는 않았다.
+- **확인** 크기: 회차마다 약 208~238KB, `content/exams` 전체를 gzip하면 약 540KB. Vercel 함수의 한도는 압축 전 250MB다(`https://vercel.com/docs/functions/limitations`).
+- **확인** 시간(다른 일이 같이 돌아 부하 14인 이 기기): 목록 전체를 처음 읽고 검사하는 데 CPU 약 380ms, 그 뒤에는 부를 때마다 약 0.5ms(47개 파일의 `stat`). 교시 파일 하나만 읽고 풀면 약 1ms. 옮긴 서버의 첫 요청은 1.7초, 두 번째는 0.18초였다.
+- **확인** 한 번 그리는 CPU: 읽기 쪽 약 67ms, 푸는 쪽 약 86ms, 정답 파일 약 8ms.
+- **확인** 자료에서 2025년을 지운 서버는 이용권이 있어도 404이고 무료 쪽은 그대로 열린다(닫히는 쪽으로 넘어진다).
+- **해석** `answers.json`도 같은 읽기 계층의 같은 판정을 거치면 된다. 문항과 정답을 내는 함수를 "판정 결과를 받아야만 부를 수 있는" 꼴로 만들면 빠뜨릴 수 없다.
+
+**그래서 M-1c가 할 일:** 처음에는 지금 읽기 계층을 그대로 쓴다. 첫 요청이 문제가 되면 요청 때는 그 교시 파일만 읽게 줄인다(검사는 빌드가 이미 했다).
+
+### 질문 4. 판정의 모양
+
+**해석(설계 제안).** 이용권의 출처를 읽는 함수와 여는지 정하는 함수를 가른다. 뒤의 것은 순수 함수라 시험이 쉽고, M-3과 A-2는 앞의 것만 바꾼다.
+
+```ts
+interface Grant { examId: string; expiresAt: number }            // 종목별 이용권 한 장
+function readGrants(): Promise<readonly Grant[]>                  // 지금은 서명한 쿠키, 나중에 계정·Play. 모르면 []
+function canOpen(round, grants, now): boolean                     // 무료이거나, 열린 회차 목록에 있고 기한 안의 이용권이 있다
+```
+
+- **확인** `node:crypto`의 HMAC-SHA256으로 서명한 쿠키와 `timingSafeEqual`로 정상·기한 지남·다른 열쇠가 갈렸다(200/404/404). 열쇠(환경 변수)가 없으면 올바른 쿠키도 404다.
+- **문서** 쿠키는 쪽에서 읽을 수만 있고, 심기는 라우트 핸들러나 서버 함수에서 한다(`api-reference/functions/cookies.md`).
+- **해석** 쿠키의 조건: `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`. 기한은 쿠키의 `Max-Age`가 아니라 **서명한 값 안의 시각**으로 서버가 판정한다(시험일이 끝나는 한국 시각). 담는 것은 종목과 기한뿐이고 이메일·주문 번호를 넣지 않는다.
+- **해석** 되돌리기(환불): 서명한 쿠키만으로는 한 사람의 것을 거둘 수 없다. 열쇠를 바꾸면 모두 풀린다. 그래서 M-3 뒤에는 원본을 서버의 표에 두고 쿠키는 짧게(예: 하루) 주고 다시 확인한다. 쿠키를 복사해 나누는 것도 막지 못한다.
+- **시험용 값.** 권고: **판정 코드에 시험용 갈래를 두지 않는다.** 그 기기에서만 쓰는 열쇠로 서명한 쿠키를 스크립트로 만들어 넣는다. 배포판의 열쇠가 다르면 그 쿠키는 통하지 않는다(**확인**: 다른 열쇠 → 404).
+- **확인** 다른 길인 `process.env.NODE_ENV !== "production" && …` 갈래도 배포용 빌드의 `.js`에서는 사라지고, 띄울 때 `NODE_ENV=development`와 시험용 환경 변수를 줘도 열리지 않았다. 다만 서버 쪽 `.map` 파일 2개에는 글자가 남는다. 확인 명령: `grep -rl <시험용 이름> .next --include='*.js'`가 빈 출력.
+
+**그래서 M-1b가 할 일:** 위 세 가지와 열린 회차 목록(처음에는 2025년)을 `lib/entitlement.ts`에 두고, 열쇠 없음·짧은 열쇠·깨진 쿠키·기한 지남·다른 종목·목록에 없는 회차가 모두 닫히는 것을 시험한다. 시험용 열쇠는 저장소에 넣지 않는다.
+
+### 질문 5. 배포처의 제약
+
+| | Vercel | Cloudflare |
+|---|---|---|
+| 요청 때 그리기 | **문서** 된다 | **문서** Pages는 정적 내보내기만 권하고, 전체 기능은 Workers로 보낸다(`vinext` 권장, 베타. 또는 OpenNext) |
+| `node:fs`로 자료 읽기 | **문서** 된다 | **문서** Workers의 `node:fs`는 가상 파일 시스템이고 묶음에 든 모듈만 `/bundle`에 보인다. **해석** 지금의 읽기 계층은 그대로는 안 될 것으로 본다. 돌려 보지 않았다 |
+| 무료 요금제로 돈을 받는 서비스 | **안 된다고 읽힌다** | 상업적 이용을 막는 문장을 찾지 못했다. 카드 정보에 관한 제한이 있다(아래) |
+| 무료의 한도 | 월 Active CPU 4시간, 함수 호출 100만 번 | 하루 10만 요청, **요청당 CPU 10ms** |
+| 유료 | Pro 월 20달러 | Workers Paid 월 5달러부터 |
+
+- **확인(원문)** Vercel 약관 4조(`https://vercel.com/legal/terms`, Last Updated October 19, 2026): `You shall only use the Services under a Hobby plan for your personal or non-commercial use.` **해석** 이용권 판매는 물론이고, 광고를 붙이거나 판매를 앞둔 무료 공개도 비상업적이라고 말하기 어렵다.
+- **확인(원문)** Cloudflare 셀프서비스 약관 2.2.1(h)(`https://www.cloudflare.com/terms/`): 다음을 하지 않는다고 적는다. `process or collect personal or business credit card information on any web property that is receiving Free Services`. 2027-01-15부터 쓰이는 새 판(`https://www.cloudflare.com/terms-update/`)에도 같은 항목이 있다. **해석** 결제 대행사의 창에서 카드 번호를 받으면 걸리지 않을 수 있으나 약관만으로는 가려지지 않는다.
+- **확인** Cloudflare로 갈 때의 다른 읽기 길: 교시 JSON을 `await import()`로 부르면 파일 시스템 없이 읽힌다(Next 빌드와 Node 서버에서 80문항. Workers에서는 돌려 보지 않았다).
+- 출처: `https://developers.cloudflare.com/workers/platform/limits/`, `…/workers/platform/pricing/`, `…/workers/runtime-apis/nodejs/fs/`, `…/workers/framework-guides/web-apps/nextjs/`, `…/pages/framework-guides/nextjs/`, `https://opennext.js.org/cloudflare`, `https://vercel.com/docs/plans/hobby`, `https://vercel.com/docs/plans/pro-plan`.
+
+**해석** 이 구조를 고치지 않고 올릴 수 있는 곳은 Vercel Pro(또는 Node 서버를 띄우는 곳)다. Cloudflare는 싸지만 읽기 계층을 바꾸고 새 빌드 도구를 시험해야 한다.
+
+비공개 자료로 빌드하는 길:
+
+1. **이 기기에서 빌드해 결과만 올린다.** **문서** `vercel build` 뒤 `vercel deploy --prebuilt`는 `without sharing the Vercel Project's source code with Vercel`로 배포한다(`https://vercel.com/docs/cli/build`). 새 저장소가 필요 없다. 올리는 결과(서버 함수)에는 잠긴 자료가 들어간다.
+2. **배포용 비공개 저장소를 연결한다.** **문서** Hobby 팀은 조직의 비공개 저장소를 배포할 수 없고, 비공개 저장소는 커밋한 사람이 그 프로젝트에 권한이 있어야 한다(`https://vercel.com/docs/git`). 이 저장소의 커밋에는 개인 이메일이 있으므로 이력을 올릴지도 정해야 한다.
+3. 공개 저장소에서 빌드하면 2026년만 나온다. **확인** 공개 묶음(`git archive`)에 권하는 길을 넣어 빌드했다. 위 3번의 거름이 있으면 성공하고 2026년만 나온다.
+
+**그래서 M-1c가 할 일:** 공개 묶음으로도 빌드되는 것을 기준에 넣는다. 배포처와 요금제는 사용자가 정한다(W-9, R-1의 ⓗ).
+
+### 질문 6. 그 해의 합격 기준
+
+**2015·2016년과 2019~2025년 공고 9개에는 선발예정인원·최소선발인원·최소선발비율이 없다. 2017·2018년은 확인 못 함이다.** 공고문 전체에서 `선발`이라는 낱말을 찾았고 9개 모두 0번이다. 2차의 기준은 모두 `매 과목 100점 만점으로 하여 매 과목 40점 이상, 전 과목 평균 60점 이상 득점한 자`다(2015·2016년은 1·2차 공통으로 한 번 적는다).
+
+| 해 | 공고 | 받은 곳 | 선발인원·비율 | SHA-256 앞 12자 |
+|---|---|---|---|---|
+| 2025 | 제2025-128호 | 큐넷 | 없음 | `d9e759f05a81` |
+| 2024 | 제2024-116호 | 큐넷 | 없음 | `00f36b378e93` |
+| 2023 | 제2023-105호 | 큐넷 | 없음 | `40a519a2d4ac` |
+| 2022 | 제2022-110호 | 큐넷 | 없음 | `e05b96f74179` |
+| 2021 | 제2021 - 096호 | 큐넷 | 없음 | `c5a9ea5064ec` |
+| 2020 | 제2020 - 103호 | 큐넷 | 없음 | `7d6599703ebf` |
+| 2019 | 제2019 - 110호 | 큐넷 | 없음 | `dcace2139482` |
+| 2018 | | | **확인 못 함** | |
+| 2017 | | | **확인 못 함** | |
+| 2016 | 제2016 - 094호 | "2016~2014년 시험 시간" 절의 파일 | 없음 | `0d4047788de5` |
+| 2015 | 제2015 - 083호 | 같은 절의 파일(EBS가 다시 올린 것) | 없음 | `e68bcec9a0c1` |
+
+- 파일 이름은 큐넷 시행공고 화면의 보관본(web.archive.org, `crf002.do?id=crf00201`)에서 읽었고, 파일은 지금의 큐넷에서 받았다. 2025년은 2026년의 이름을 본떠 `impl_noti/08_2025_01`로 받았다.
+- 2017·2018년은 보관본이 `시행공고 정보가 없습니다`이고, 이름을 본떠 해마다 세 번 요청했지만 파일이 없다고 왔다.
+- 정정 공고가 따로 있었는지는 보지 않았다.
+
+**그래서 M-1b가 할 일:** 열린 회차 목록에 2017·2018년을 넣는 조건으로 "그 해의 공고 확인"을 남긴다. 나머지 해는 합격 기준 때문에 막히지 않는다(R-2는 따로다).
+
+### 확인하지 못한 것
+
+- 2017·2018년 시행계획 공고.
+- 실제 배포에서의 동작(Vercel·Cloudflare의 CDN, 함수의 첫 요청 시간, rewrite). 가입과 배포를 하지 않았다.
+- 지금의 읽기 계층이 OpenNext나 `vinext`에서 도는지.
+- 브라우저에서 링크를 눌러 잠긴 쪽으로 옮겨 가는 것. RSC 요청은 `curl`로만 봤다.
+- 광고나 판매 전의 무료 공개가 Vercel의 `non-commercial`에 드는지에 대한 Vercel의 답.
+- 결제 대행사의 창을 쓰는 것이 Cloudflare의 카드 정보 조항에 걸리는지.
+
+### 돌린 명령
+
+```sh
+# 사본에서 네 가지 꼴을 빌드했다: 한 파일 + 쿠키, fallback rewrite(standalone), beforeFiles rewrite, 공개 묶음
+NEXT_TELEMETRY_DISABLED=1 nice -n 10 node_modules/.bin/next build
+PASS_SECRET=<시험용 열쇠> node node_modules/next/dist/bin/next start -p 4873
+cp -a .next/standalone <다른 폴더> && cd <다른 폴더> && PASS_SECRET=<시험용 열쇠> PORT=4872 node server.js
+# 공고문(요청 사이 2초). N은 보관본에서 읽은 이름
+curl -sSL -A '<일반 브라우저 User-Agent>' -G 'https://www.q-net.or.kr/crf002.do' --data-urlencode id=crf00201s01 --data-urlencode gSite=L --data-urlencode gId=08 \
+  --data-urlencode "filePath=impl_noti/$N" --data-urlencode "fileName=$N" --data-urlencode href=0 -o <빈 폴더>/n.bin
+```
+
+## 푸는 화면의 뒤로 가기 (W-2c 분석)
+
+(확인 2026-12-25. backlog W-2c의 ㉮~㉳에 대한 답이다. 커밋 `e3f787b`의 사본에 기록 층의 시제품을 넣어 `next build` → `next start`로 돌리고, 헤드리스 크롬 159로 봤다. **확인**(돌려 봄), **소스**(크로뮴·Next의 코드를 읽음), **문서**(문서로만 봄), **추정**, **확인 못 함**을 가른다. 실제 휴대폰은 쓰지 않았다. 크로뮴의 문서와 코드는 2026-12-25의 `HEAD`다.)
+
+### 권하는 길
+
+**방향 그대로 된다. 층은 하나만 두고, 사용자가 누른 때 주소 없이 쌓는다: `history.pushState({ cbtLayer: true }, "")`.** 지금 층 위인지는 변수가 아니라 `history.state?.cbtLayer`로 본다(새로 고침과 다른 쪽에 갔다 온 뒤에도 맞다). 시제품에서 ①~④가 모두 됐다. 새 패키지는 필요 없다.
+
+`CloseWatcher`만 쓰는 길은 버린다. 안드로이드 크롬의 뒤로 가기는 받지만 iOS의 밀기는 닫기 요청의 예에 없고(아래 ㉱), 데스크톱의 뒤로 단추도 기록을 움직이는 것이라 받지 못한다.
+
+### 답
+
+**㉮ Next의 라우터.**
+- **소스** `node_modules/next/dist/client/components/app-router.js`: Next가 `pushState`를 감싸 자기 상태(`__NA`, 트리)를 새 기록에 베껴 넣는다. 주소를 주지 않으면 라우터를 부르지 않고, 같은 주소라도 주면 `restore`를 부른다. `popstate` 때는 `traverse`를 부른다. 상태에 `__NA`가 없으면 쪽을 통째로 다시 받는다(`location.reload()`). **문서** `docs/app/guides/single-page-applications.md`도 `window.history.pushState`를 쓰라고 한다.
+- **확인** 층에서 뒤로·앞으로를 해도 같은 문서였고(`window`에 둔 표시가 남음), 새 요청은 0번, 콘솔 오류도 0번이었다. 고른 답, 보던 문항, 시계가 이어졌다. `localStorage`를 막아도 답이 남았다(컴포넌트가 다시 만들어지지 않는다).
+- **확인** 링크로 회차 쪽에 갔다가 뒤로 오면 `cbtLayer`가 남아 있어 층이 겹으로 쌓이지 않았다.
+
+**㉯ 크롬이 건너뛰는 기록.**
+- **문서** `https://chromium.googlesource.com/chromium/src/+/HEAD/docs/history_manipulation_intervention.md`: 사용자 동작 없이 기록을 더하면 그 문서의 기록이 모두 "건너뛸 것"이 되고, 그 뒤에라도 동작이 있으면 풀린다. 브라우저의 단추에만 걸리고 `history.back()`에는 걸리지 않는다. 뒤로·앞으로를 한 뒤에는 새 동작이 있어야 다시 쌓을 수 있다.
+- **확인** 동작 없이 쌓은 때와 `popstate` 처리 안에서 다시 쌓은 때는 CDP `Audits.issueAdded`에 `NavigationEntryMarkedSkippable`이 왔고, 단추를 눌러 쌓은 때는 15초 안에 오지 않았다.
+- **확인** 층 위에서 새로 고치면 층이 남는다. 그 뒤 첫 뒤로는 묻는 화면, 둘째 뒤로는 쪽을 떠났다. 쪽을 떠났다가 돌아오면 층이 없는 기록에 닿으므로, 그 뒤 처음 누를 때 층을 쌓는다. 그 전에 뒤로 가면 묻지 않고 떠난다(답은 저장돼 있다).
+
+**㉰ 열린 `<dialog>`.**
+- **문서** `https://developer.chrome.com/blog/new-in-chrome-120`: 크롬 120부터 `<dialog>`가 `respond to the Android back button`이라고 적었다. MDN 호환 자료(`mdn/browser-compat-data`의 `api/CloseWatcher.json`)는 `CloseWatcher`를 크롬 126, 파이어폭스 149, 사파리 27.3부터로 적는다.
+- **소스** `BackPressHandler.java`의 차례가 `CLOSE_WATCHER`(18) → `TAB_HISTORY`(21) → `MINIMIZE_APP_AND_CLOSE_TAB`(25)이고, `CloseListenerManager.java`는 처리하면 `SUCCESS`를 낸다. 그래서 창이 닫히는 뒤로 가기에는 기록이 움직이지 않고 `popstate`도 오지 않는다고 읽힌다(**해석**. 휴대폰으로 보지 않았다). HTML 표준 6.10도 닫을 것이 없을 때만 기록을 움직인다고 적는다.
+- **확인** 같은 장치를 쓰는 Esc로 창을 닫으면 `cancel`, `close`가 오고 `popstate`는 0번이었다.
+- 이 장치가 없는 브라우저에서는 창이 열린 채 `popstate`가 온다. 이때는 창을 닫고 층이 없는 화면(묻는 화면이나 결과)을 보인다. "창만 닫기"를 하려고 `popstate` 안에서 층을 다시 쌓으면 ㉯에 걸린다.
+
+**㉱ iOS 사파리의 밀기(문서로만).** 웹킷 버그 248303(`https://bugs.webkit.org/show_bug.cgi?id=248303`)에서 웹킷 개발자가, 자바스크립트가 사용자 동작 없이 더한 기록은 밀기와 뒤로 단추에서 건너뛰고 `popstate`도 오지 않으며 단추를 누를 때 `pushState`를 부르면 된다고 답했다. 그래서 같은 방법이 된다고 읽힌다. 같은 글에 `touchend`에서 쌓으면 들쭉날쭉하다는 보고가 있다(iOS 16.3.1). `click`에서 쌓는다. 미는 동안 앞 화면의 그림이 어떻게 보이는지는 **확인 못 함**.
+
+**㉲ TWA.** TWA의 뒤로 가기를 따로 적은 공식 문서는 찾지 못했다. **소스** 크롬의 공통 화면 코드(`ChromeActivity.java`)가 `CLOSE_WATCHER`를, `ToolbarManager.java`가 `TAB_HISTORY`를 등록하고, 커스텀 탭의 `CustomTabActivityNavigationController.java`는 맨 끝 차례에서 화면을 닫는다. 크로뮴 커밋 `01a8034b`의 글도 `the tab history will be navigated back before the CCT is closed`다. 그래서 TWA도 창 → 웹의 기록 → 앱 닫기 차례라고 읽힌다(**해석**). A-1에서 실제 기기로 본다.
+
+**㉳ 이 기기에서 볼 수 있는 것(모두 확인).**
+
+| 볼 것 | 방법 |
+|---|---|
+| 뒤로·앞으로 | `cdp.mjs`의 `go(-1)`, `go(1)`. 건너뛰기 규칙은 거치지 않는다 |
+| 마우스의 뒤로 단추 | `Input.dispatchMouseEvent`의 `button: "back"`, `buttons: 8`. 이것도 건너뛰기 규칙을 거치지 않았다 |
+| 건너뛸 기록이 됐는가 | `Audits.enable` 뒤 `Audits.issueAdded`의 `NavigationEntryMarkedSkippable` |
+| 창의 닫기 요청 | Esc |
+| 볼 수 없는 것 | 안드로이드의 뒤로 가기와 제스처, iOS의 밀기, TWA, 뒤로 가기 캐시, 크롬이 닫은 탭을 되살린 때. Alt+왼쪽은 듣지 않는다 |
+
+### 개발이 지킬 것
+
+1. 층은 `click` 안에서만 쌓는다(시작, 계속, 계속 풀기, 다시 보기, 또는 층 없이 풀고 있을 때의 첫 누르기). 쪽이 열릴 때나 `popstate` 안에서 쌓지 않는다. 주소는 주지 않는다. 이미 층 위면 쌓지 않는다.
+2. 층이 필요 없는 화면(제출한 뒤의 결과, 멈춤, 시작)이 되면 `history.state?.cbtLayer`가 참일 때만 `history.back()`으로 내려온다. 내려오지 않으면 그 화면에서 뒤로 가기 한 번이 헛돈다. "결과로 돌아가기" 단추, 다시 보기에서 새로 고친 때, 다른 탭에서 제출한 때도 같다.
+3. `popstate`에서는 `history.state`로 층 위인지 보고 화면을 정한다. 뒤로인지 앞으로인지 짐작하지 않는다.
+4. "나가기"는 `history.back()`이 아니라 회차 쪽으로 가는 링크로 한다. **확인** 앞 쪽이 없는 탭에서는 `history.back()`이 아무 일도 하지 않았다.
+5. **스크롤.** **확인** 다시 보기에서 뒤로 가면 결과 화면이 맨 위가 아니라 325px 아래에서 열렸다(브라우저가 스크롤을 되돌린다). 층을 쌓기 전에 `history.scrollRestoration = "manual"`로 두면 0이었다. 푸는 화면을 떠날 때 되돌려 놓는다.
+6. 묻는 화면에서도 시계는 간다. 시계 부품이 숨으므로 그 사이 시간이 끝난 때의 알림은 "계속 풀기" 뒤에 나온다. 화면에 남은 시간을 보일지는 기획이 정한다.
+
+### 확인하지 못한 것
+
+- 실제 안드로이드·iOS·TWA의 동작, 삼성 인터넷과 앱 안의 브라우저(카카오톡 등).
+- 크롬이 메모리 때문에 닫은 탭을 되살렸을 때 층이 남는지. 새로 고침과 같을 것이라는 것은 **추정**이다.
+- 다른 탭에서 제출했을 때 층에서 내려오는 것은 시제품에서 따로 돌려 보지 않았다.
+
+### 돌린 명령
+
+`/tmp`의 스크래치 `w2c-an/`에서 돌렸고 저장소에는 넣지 않았다: `NEXT_TELEMETRY_DISABLED=1 nice -n 10 npx next build`, `npx next start -p 4961`, `node t/a.mjs`(화면 다섯 길), `t/b.mjs`(마우스 단추, Audits, 스크롤, 앞 쪽이 없는 탭), `t/c.mjs`(건너뛸 기록), `t/d.mjs`(결과 화면의 스크롤).

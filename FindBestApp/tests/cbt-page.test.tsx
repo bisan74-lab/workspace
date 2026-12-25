@@ -251,6 +251,8 @@ describe("라디오의 이름", () => {
     expect(bar.closest("[data-bottom-bar]")?.classList.contains("sticky")).toBe(true);
     const css = readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
     expect(css).toMatch(/html:has\(\[data-bottom-bar\]\) \{\s*scroll-padding-bottom: 8rem;/);
+    // 글자를 크게 키워 단추 셋이 한 줄에 들어가지 않으면 잘리지 않고 다음 줄로 간다. 실제 폭은 브라우저로 본다.
+    expect(bar.classList.contains("flex-wrap")).toBe(true);
   });
 });
 

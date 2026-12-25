@@ -11,6 +11,7 @@ import {
   minutesLabel,
   numberRangeLabel,
   questionCountLabel,
+  questionPath,
   roundPath,
   roundTitle,
   sessionTitle,
@@ -97,7 +98,16 @@ export default async function SessionPage(props: PageProps<"/[exam]/[year]/[sess
           {questions
             .filter(({ number }) => number >= subject.from && number <= subject.to)
             .map((question) => (
-              <QuestionView key={question.number} round={round} session={session} question={question} />
+              <div key={question.number} className="flex flex-col gap-1">
+                <QuestionView round={round} session={session} question={question} />
+                <Link
+                  href={questionPath(round, session, question.number)}
+                  prefetch={false}
+                  className="inline-flex min-h-12 items-center self-start text-base text-neutral-700 underline underline-offset-4 dark:text-neutral-300"
+                >
+                  {`${question.number}번 풀고 정답 보기`}
+                </Link>
+              </div>
             ))}
         </section>
       ))}

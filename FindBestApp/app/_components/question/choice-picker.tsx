@@ -16,7 +16,7 @@ function Radio({ place, index, texts }: { place: QuestionPlace; index: number; t
   );
 }
 
-/** 고르는 보기 다섯(푸는 화면). 읽는 화면의 `ChoicesView`와 글이 같고, 줄 전체를 눌러 고른다. */
+/** 고르는 보기 다섯(푸는 화면, 문항 쪽). 읽는 화면의 `ChoicesView`와 글이 같고, 줄 전체를 눌러 고른다. */
 export function ChoicePicker({ question, place }: { question: Question; place: QuestionPlace }) {
   return (
     // fieldset의 기본 폭은 내용의 폭이라 넓은 표가 화면을 넘친다. `min-w-0`이 있어야 표만 밀린다.

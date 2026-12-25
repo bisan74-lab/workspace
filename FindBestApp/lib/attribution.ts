@@ -1,4 +1,4 @@
-import { sessionTitle } from "./exams/labels.ts";
+import { questionTitle } from "./exams/labels.ts";
 
 // 출처 표시와 꼬리말의 글. 이 글은 여기 한 곳에만 둔다(화면 조각은 받아서 그리기만 한다).
 //
@@ -107,8 +107,18 @@ export function questionSource(
   session: { stage: number; period: number; periodNames?: false },
   number: number,
 ): string {
-  const work = `${round.year}년 제${round.round}회 ${round.examName}`;
-  return `출처: ${work} ${sessionTitle(session)} ${number}번, ${round.publisher}`;
+  return `출처: ${questionTitle(round, session, number)}, ${round.publisher}`;
+}
+
+/** 문항 쪽의 정답 옆에 붙는 글: 공단이 공개한 최종정답을 옮겨 적은 것이라는 말. */
+export function answerSource(round: SourceNoticeRound): string {
+  const publisher = `${round.publisher}${subjectParticle(round.publisher)}`;
+  return `${publisher} 공개한 「${round.year}년 제${round.round}회 ${round.examName} 최종정답」을 옮겨 적은 것입니다.`;
+}
+
+/** 문항 쪽의 채점에 붙는 글: 공단의 채점이 아니라는 말. */
+export function gradingNotice(round: SourceNoticeRound): string {
+  return `채점은 이 사이트가 한 것입니다. ${round.publisher}의 공식 채점이 아닙니다.`;
 }
 
 /** 결과 화면의 글: 공단의 채점이 아니라는 말, 정답의 출처와 큐넷 링크, 그 차수에만 붙는 말(있을 때). */

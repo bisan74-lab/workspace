@@ -1,6 +1,7 @@
 // 콘텐츠 읽기 계층의 한 입구. 화면(app/)과 테스트는 `@/lib/exams`에서 가져온다.
 export type {
   ExamCatalog,
+  FreeQuestion,
   FreeSession,
   PublicExam,
   PublicRound,
@@ -13,8 +14,10 @@ export {
   ExamsFolderError,
   findExam,
   findFreeAnswers,
+  findFreeQuestion,
   findFreeSession,
   findRound,
+  freeQuestionParams,
   freeSessionParams,
   listExams,
   loadCatalog,
@@ -28,6 +31,9 @@ export {
   numberRangeLabel,
   passingLabel,
   questionCountLabel,
+  questionDescription,
+  questionPath,
+  questionTitle,
   roundCountLabel,
   roundPath,
   roundTitle,

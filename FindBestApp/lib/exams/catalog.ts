@@ -17,7 +17,7 @@ import { folderSignature, listJsonFiles, readExamsFolder } from "./read-folder.t
 // 콘텐츠 읽기 계층(W-1). 회차 폴더를 읽어 화면이 쓸 값만 낸다: 종목, 공개 회차, 교시(시험 시간·문항 수·과목), 무료 여부,
 // 무료 회차의 문항(W-2a)과 정답(W-3a). 화면(app/)은 회차 폴더를 직접 읽지 않고 이 모듈만 부른다.
 //
-// 문항의 글(지문·보기)을 내는 함수는 `findFreeSession` 하나이고, 무료 회차의 것만 낸다. 잠긴 회차의 문항은 어떤 함수도
+// 문항의 글(지문·보기)을 내는 함수는 `findFreeSession`과 그것을 부르는 `findFreeQuestion`이고, 무료 회차의 것만 낸다. 잠긴 회차의 문항은 어떤 함수도
 // 내지 않는다(미리 만든 쪽은 HTML과 RSC 자료 두 벌로 나가므로 화면에서 가려서는 막지 못한다).
 // 정답을 내는 함수도 `findFreeAnswers` 하나이고 같은 판정(`findFreePlace`)을 거친다.
 //
@@ -77,6 +77,14 @@ export interface FreeSession {
   session: RoundSession;
   /** 번호 순. 교시 파일의 `questions` 그대로다. */
   questions: readonly Question[];
+}
+
+/** 무료 회차의 문항 하나와 그것이 든 과목의 이름. 정답은 들어 있지 않다. */
+export interface FreeQuestion {
+  round: PublicRound;
+  session: RoundSession;
+  subjectName: string;
+  question: Question;
 }
 
 /** 한 교시의 정답. 문항 번호 순이고, 문항마다 맞는 것으로 치는 보기 번호들이다(하나, 복수 정답, 전항 정답). */
@@ -385,6 +393,26 @@ export function findFreeSession(examId: string, year: string, segment: string): 
   if (place === null) return null;
   const file = load().files.get(fileKey(place.round.examId, place.round.year, place.session));
   return file === undefined ? null : { ...place, questions: file.questions };
+}
+
+/** 주소의 네 마디(`/<종목>/<연도>/<차수>-<교시>/<번호>`)로 무료 회차의 문항 하나를 찾는다. 없거나 잠긴 회차면 null이다. `01`은 1번이 아니다. */
+export function findFreeQuestion(examId: string, year: string, segment: string, number: string): FreeQuestion | null {
+  const found = findFreeSession(examId, year, segment);
+  const question = found?.questions.find((candidate) => String(candidate.number) === number);
+  if (found === null || question === undefined) return null;
+  const { round, session } = found;
+  const subject = session.subjects.find(({ from, to }) => question.number >= from && question.number <= to);
+  return subject === undefined ? null : { round, session, subjectName: subject.name, question };
+}
+
+/** 무료 회차의 문항마다 주소의 네 마디. 문항 쪽이 빌드 때 미리 만들 목록이다. */
+export function freeQuestionParams(): { exam: string; year: string; session: string; number: string }[] {
+  return freeSessionParams().flatMap((params) =>
+    (findFreeSession(params.exam, params.year, params.session)?.questions ?? []).map(({ number }) => ({
+      ...params,
+      number: String(number),
+    })),
+  );
 }
 
 /** 무료 회차의 한 교시의 정답. 없는 교시이거나 잠긴 회차면 null이다. */

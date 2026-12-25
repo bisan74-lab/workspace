@@ -18,7 +18,7 @@ import {
 // 문항을 내는 함수(W-2a 수용 기준 8·9)와 정답을 내는 함수(W-3a 수용 기준 1·2): 무료 회차의 것만 낸다. 문항에 정답을 섞지 않는다.
 // 잠긴 회차는 글마다 표식을 붙인 지어낸 2025년(`L`)이다. 두 회차의 글이 달라야 새는 것을 가릴 수 있다.
 
-const { findFreeAnswers, findFreeSession } = exams;
+const { findFreeAnswers, findFreeQuestion, findFreeSession } = exams;
 
 let root = "";
 let locked = "";
@@ -80,6 +80,24 @@ describe("무료 회차", () => {
   });
 });
 
+test("문항 하나: 번호로 찾고 과목의 이름을 함께 준다. 0을 붙인 번호와 없는 번호는 null이다", () => {
+  setExamsDir(locked);
+  const session = findFreeSession(EXAM_ID, "2026", "1-1");
+  const [first, second] = session?.session.subjects ?? [];
+  for (const [number, subject] of [[1, first], [40, first], [41, second], [80, second]] as const) {
+    const found = findFreeQuestion(EXAM_ID, "2026", "1-1", String(number));
+    expect(found).toEqual({
+      round: session?.round,
+      session: session?.session,
+      subjectName: subject.name,
+      question: session?.questions[number - 1],
+    });
+  }
+  for (const number of ["0", "01", "81", "abc", "", "1.0"]) {
+    expect(findFreeQuestion(EXAM_ID, "2026", "1-1", number)).toBeNull();
+  }
+});
+
 describe("정답", () => {
   test.each([
     ["1-1", 0, 80],
@@ -107,6 +125,8 @@ describe("잠긴 회차", () => {
     expect(round?.free).toBe(false);
     expect(round?.sessions.map(exams.sessionSegment)).toContain(segment);
     expect(findFreeSession(EXAM_ID, "2025", segment)).toBeNull();
+    expect(findFreeQuestion(EXAM_ID, "2025", segment, "1")).toBeNull();
+    expect(exams.freeQuestionParams().filter(({ year }) => year !== "2026")).toEqual([]);
   });
 
   test("이 폴더의 잠긴 회차에는 표식이 붙은 각주가 있다(C-2g)", () => {

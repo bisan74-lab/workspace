@@ -66,9 +66,10 @@ test("출처의 글은 한 곳(lib/attribution.ts)에만 있다", () => {
   expect(Array.from(files)).toEqual(["lib/attribution.ts"]);
 });
 
-test("미리 만들지 않은 주소를 요청 때 그리지 않는다는 설정이 쪽 파일 넷과 정답 파일에 한 줄씩 있다", () => {
+test("미리 만들지 않은 주소를 요청 때 그리지 않는다는 설정이 쪽 파일 다섯과 정답 파일에 한 줄씩 있다", () => {
   const hits = grep(["app"], /dynamicParams/);
   expect(hits.map((hit) => `${hit.file}: ${hit.text}`)).toEqual([
+    "app/[exam]/[year]/[session]/[number]/page.tsx: export const dynamicParams = false;",
     "app/[exam]/[year]/[session]/answers.json/route.ts: export const dynamicParams = false;",
     "app/[exam]/[year]/[session]/cbt/page.tsx: export const dynamicParams = false;",
     "app/[exam]/[year]/[session]/page.tsx: export const dynamicParams = false;",
@@ -81,9 +82,12 @@ test("공공누리 마크 그림과 공단·큐넷의 로고 그림을 쓰지 �
   expect(shown(grep(["app"], /<img|next\/image|<svg|<picture|kogl|opentype|opencode/i))).toEqual([]);
 });
 
-test("글을 HTML로 넣는 곳이 없고, 브라우저 조각은 푸는 화면의 하나뿐이다", () => {
+test("글을 HTML로 넣는 곳이 없고, 브라우저 조각은 푸는 화면과 문항 쪽의 하나씩뿐이다", () => {
   expect(shown(grep(["app", "lib"], /dangerouslySetInnerHTML/))).toEqual([]);
-  expect(grep(["app", "lib"], /["']use client["']/).map((hit) => hit.file)).toEqual(["app/_components/cbt/player.tsx"]);
+  expect(grep(["app", "lib"], /["']use client["']/).map((hit) => hit.file)).toEqual([
+    "app/_components/cbt/player.tsx",
+    "app/_components/cbt/question-check.tsx",
+  ]);
 });
 
 test("브라우저로 가는 모듈에 문항을 그리는 코드와 읽기 계층이 끌려 들어가지 않는다", () => {
@@ -101,13 +105,16 @@ test("브라우저로 가는 모듈에 문항을 그리는 코드와 읽기 계�
     }
   };
   follow("app/_components/cbt/player.tsx");
+  follow("app/_components/cbt/question-check.tsx");
   expect(Array.from(reached).sort()).toEqual([
     "app/_components/cbt/answer-sheet.tsx",
     "app/_components/cbt/button.ts",
     "app/_components/cbt/clock.tsx",
     "app/_components/cbt/dialog.tsx",
     "app/_components/cbt/number-buttons.tsx",
+    "app/_components/cbt/pick-row.ts",
     "app/_components/cbt/player.tsx",
+    "app/_components/cbt/question-check.tsx",
     "app/_components/cbt/result.tsx",
     "app/_components/cbt/review.tsx",
     "app/_components/cbt/submit.tsx",
@@ -119,25 +126,37 @@ test("브라우저로 가는 모듈에 문항을 그리는 코드와 읽기 계�
   ]);
 });
 
-test("문항을 내는 함수는 교시 쪽과 푸는 화면만 부른다", () => {
-  const files = new Set(grep(["app"], /findFreeSession/).map((hit) => hit.file));
-  expect(Array.from(files)).toEqual(["app/[exam]/[year]/[session]/cbt/page.tsx", "app/[exam]/[year]/[session]/page.tsx"]);
+test("문항을 내는 함수는 교시 쪽과 푸는 화면과 문항 쪽만 부른다", () => {
+  const files = new Set(grep(["app"], /findFree(Session|Question)/).map((hit) => hit.file));
+  expect(Array.from(files)).toEqual([
+    "app/[exam]/[year]/[session]/[number]/page.tsx",
+    "app/[exam]/[year]/[session]/cbt/page.tsx",
+    "app/[exam]/[year]/[session]/page.tsx",
+  ]);
 });
 
-test("정답을 내는 함수는 정답 파일만 부른다", () => {
+test("정답을 내는 함수는 정답 파일과 문항 쪽만 부른다", () => {
   const files = new Set(grep(["app"], /findFreeAnswers/).map((hit) => hit.file));
-  expect(Array.from(files)).toEqual(["app/[exam]/[year]/[session]/answers.json/route.ts"]);
+  expect(Array.from(files)).toEqual([
+    "app/[exam]/[year]/[session]/[number]/page.tsx",
+    "app/[exam]/[year]/[session]/answers.json/route.ts",
+  ]);
 });
 
-test("교시 쪽과 푸는 화면으로 가는 링크는 쪽을 미리 받지 않는다(문항의 글이 모두 든 큰 쪽이다)", () => {
+test("교시 쪽·푸는 화면·문항 쪽으로 가는 링크는 쪽을 미리 받지 않는다(글이 다 든 큰 쪽이거나, 한 쪽에 여든 개다)", () => {
   const links = grep(["app"], /<Link$/).map((hit) => {
     const lines = readFileSync(path.join(ROOT, hit.file), "utf8").split("\n").slice(hit.line, hit.line + 2);
     return { file: hit.file, href: lines[0].trim(), next: lines[1].trim() };
   });
-  const big = links.filter(({ href }) => /sessionPath|cbtPath|readPath/.test(href));
+  const big = links.filter(({ href }) => /sessionPath|cbtPath|readPath|questionPath/.test(href));
   expect(big.map(({ file, href }) => `${file}: ${href}`)).toEqual([
+    "app/[exam]/[year]/[session]/[number]/page.tsx: href={`${sessionPath(round, session)}#q-${number}`}",
+    "app/[exam]/[year]/[session]/[number]/page.tsx: href={questionPath(round, session, number - 1)}",
+    "app/[exam]/[year]/[session]/[number]/page.tsx: href={questionPath(round, session, number + 1)}",
+    "app/[exam]/[year]/[session]/[number]/page.tsx: href={cbtPath(round, session)}",
     "app/[exam]/[year]/[session]/cbt/page.tsx: href={readPath}",
     "app/[exam]/[year]/[session]/page.tsx: href={cbtPath(round, session)}",
+    "app/[exam]/[year]/[session]/page.tsx: href={questionPath(round, session, question.number)}",
     "app/[exam]/[year]/page.tsx: href={cbtPath(round, session)}",
     "app/[exam]/[year]/page.tsx: href={sessionPath(round, session)}",
   ]);

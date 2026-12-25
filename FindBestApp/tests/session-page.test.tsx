@@ -136,7 +136,17 @@ describe.each(SEGMENTS)("/gongin/2026/%s", (segment) => {
     const outside = Array.from(container.querySelectorAll("a[href]"), (link) => link.getAttribute("href") ?? "").filter(
       (href) => !href.startsWith("#"),
     );
-    expect(outside).toEqual(["/gongin/2026", `/gongin/2026/${segment}/cbt`, SOURCE_URL]);
+    const numbers = Array.from({ length: COUNTS[segment] }, (_, i) => i + 1);
+    expect(outside).toEqual([
+      "/gongin/2026",
+      `/gongin/2026/${segment}/cbt`,
+      ...numbers.map((number) => `/gongin/2026/${segment}/${number}`),
+      SOURCE_URL,
+    ]);
+    // 문항 쪽으로 가는 링크는 그 문항 바로 뒤에 있다.
+    expect(articles(container).map((article) => article.nextElementSibling?.textContent)).toEqual(
+      numbers.map((number) => `${number}번 풀고 정답 보기`),
+    );
     const solve = screen.getByRole("link", { name: `${NAMES[segment]} 풀기` });
     expect(solve.getAttribute("href")).toBe(`/gongin/2026/${segment}/cbt`);
     solve.remove();

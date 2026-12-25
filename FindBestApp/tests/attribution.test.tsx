@@ -4,7 +4,15 @@ import { describe, expect, test } from "vitest";
 import { SiteFooter } from "@/app/_components/site-footer";
 import RootLayout from "@/app/layout";
 import NotFound from "@/app/not-found";
-import { FOOTER_NOTICES, type NoticeSentence, resultNotices, SOURCE_SITE_URL, sourceNotice } from "@/lib/attribution";
+import {
+  answerSource,
+  FOOTER_NOTICES,
+  gradingNotice,
+  type NoticeSentence,
+  resultNotices,
+  SOURCE_SITE_URL,
+  sourceNotice,
+} from "@/lib/attribution";
 import { FORBIDDEN_EXPRESSIONS } from "./exams/helpers";
 
 // 출처 표시와 꼬리말의 글(W-1 수용 기준 10). 글은 lib/attribution.ts 한 곳에 있다.
@@ -110,11 +118,17 @@ describe("결과 화면의 글", () => {
   });
 });
 
+test("문항 쪽의 글: 정답을 어디서 옮겨 적었는지와 공단의 채점이 아니라는 말", () => {
+  expect(answerSource(ROUND)).toBe("한국산업인력공단이 공개한 「2026년 제37회 공인중개사 최종정답」을 옮겨 적은 것입니다.");
+  expect(gradingNotice(ROUND)).toBe("채점은 이 사이트가 한 것입니다. 한국산업인력공단의 공식 채점이 아닙니다.");
+});
+
 describe("쓰면 안 되는 표현", () => {
-  test("꼬리말과 출처 표시와 결과 화면의 글에 없다", () => {
+  test("꼬리말과 출처 표시와 결과 화면과 문항 쪽의 글에 없다", () => {
     for (const sentence of [...FOOTER_NOTICES, ...sourceNotice(ROUND), ...resultNotices(ROUND, 2)]) {
       expect(sentenceText(sentence)).not.toMatch(FORBIDDEN_EXPRESSIONS);
     }
+    expect(answerSource(ROUND) + gradingNotice(ROUND)).not.toMatch(FORBIDDEN_EXPRESSIONS);
   });
 
   test("정규식이 나쁜 예를 잡는다(검사가 헛돌지 않는다)", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ChangeEvent, type FocusEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ChangeEvent, type FocusEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { type AnswerKey, numbersWith } from "@/lib/cbt/grade";
 import { clockLabel } from "@/lib/cbt/run";
@@ -12,6 +12,7 @@ import { Clock } from "./clock";
 import { ResetButton } from "./dialog";
 import { ResultView, type Stage } from "./result";
 import { gradeText, useGradeMarks } from "./review";
+import { pickRow } from "./pick-row";
 import { SubmitButton } from "./submit";
 
 // 푸는 화면에서 브라우저가 맡는 일(W-2b-1, W-2b-2, W-3): 고른 답 듣기, 한 문항씩 보이기, 답안 표, 저장, 시계, 제출, 채점, 다시 보기.
@@ -146,14 +147,6 @@ export function Player({
     (target.closest("th") ?? target.closest("label"))?.scrollIntoView({ block: "nearest" });
   }
 
-  /** 표로 된 보기는 첫 칸에만 라벨이 있다. 줄의 다른 곳을 누르면 그 줄의 라디오를 대신 누른다. */
-  function onClick(event: MouseEvent<HTMLFormElement>): void {
-    if (!(event.target instanceof Element) || event.target.closest("label") !== null) return;
-    const radio = event.target.closest("[data-choice-row]")?.querySelector("input");
-    radio?.focus({ preventScroll: true });
-    radio?.click();
-  }
-
   return (
     <div ref={root} className="flex grow flex-col gap-4">
       <p role="status" className="text-sm font-semibold empty:hidden">
@@ -218,7 +211,7 @@ export function Player({
         autoComplete="off"
         onChange={onChange}
         onFocus={onFocus}
-        onClick={onClick}
+        onClick={pickRow}
         onSubmit={(event) => event.preventDefault()}
         className={solving || answerKey !== null ? "flex flex-col gap-4" : undefined}
       >
@@ -292,7 +285,7 @@ export function Player({
           {children}
           <div
             data-bottom-bar=""
-            className="sticky bottom-0 -mx-3 mt-auto flex flex-col gap-1 border-t border-neutral-300 bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-950"
+            className="sticky bottom-0 -mx-3 mt-auto flex flex-col gap-1 border-t border-neutral-300 bg-white px-[12px] py-2 dark:border-neutral-700 dark:bg-neutral-950"
           >
             {run === null || review !== null ? null : (
               <Clock
@@ -305,7 +298,8 @@ export function Player({
                 onContinue={store.continueUntimed}
               />
             )}
-            <nav aria-label="문항 이동" className="flex gap-2">
+            {/* 여백은 px로 둔다: 글자를 200%로 키워도 늘지 않아 가로 320에서 셋이 한 줄에 들어간다. 그래도 넘치면 잘리지 않고 다음 줄로 간다. */}
+            <nav aria-label="문항 이동" className="flex flex-wrap gap-[8px]">
               <button
                 type="button"
                 disabled={!ready || previous === undefined}

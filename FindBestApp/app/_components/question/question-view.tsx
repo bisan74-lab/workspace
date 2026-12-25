@@ -1,6 +1,6 @@
 import { questionSource, type SourceNoticeRound } from "@/lib/attribution";
 import type { Block, Question } from "@/lib/content";
-import { roundTitle, sessionTitle } from "@/lib/exams";
+import { questionTitle } from "@/lib/exams";
 import { BoxView } from "./box-view";
 import { ChoicePicker } from "./choice-picker";
 import { ChoicesView } from "./choices-view";
@@ -21,7 +21,7 @@ function BlockView({ block, place }: { block: Block; place: QuestionPlace }) {
 /**
  * 문항 하나: 번호, 지문, 글상자와 표와 각주, 보기 다섯, 출처 한 줄. 서버에서만 그린다(수식 변환과 문항 자료가
  * 브라우저 자바스크립트로 가지 않는다). 브라우저 조각에서 쓸 때는 그려진 것을 `children`으로 넘긴다.
- * `pick`이면 보기가 라디오이고(푸는 화면), 제목은 h1 바로 아래 단계이며 문항을 옮길 때 초점을 받을 수 있다.
+ * `pick`이면 보기가 라디오이고(푸는 화면, 문항 쪽), 제목은 h1 바로 아래 단계이며 초점을 받을 수 있다.
  */
 export function QuestionView({
   round,
@@ -37,7 +37,7 @@ export function QuestionView({
   const { number } = question;
   const place: QuestionPlace = {
     number,
-    label: `${roundTitle(round)} ${round.examName} ${sessionTitle(session)} ${number}번`,
+    label: questionTitle(round, session, number),
   };
   const headingId = `q-${number}-heading`;
   const Heading = pick ? "h2" : "h3";
