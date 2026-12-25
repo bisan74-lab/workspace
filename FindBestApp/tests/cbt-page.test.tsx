@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
@@ -49,7 +49,9 @@ beforeAll(() => {
     this.open = true;
   };
   HTMLDialogElement.prototype.close = function () {
+    if (!this.open) return;
     this.open = false;
+    this.dispatchEvent(new Event("close"));
   };
   Element.prototype.scrollIntoView = function () {};
 });
@@ -70,7 +72,15 @@ afterEach(() => {
 
 const props = (exam: string, year: string, session: string) => pageProps({ exam, year, session });
 const page = (segment = "1-1") => CbtPage(props(EXAM_ID, "2026", segment));
-const show = async (segment?: string) => render(await page(segment)).container;
+/** 저장된 그대로 연다. */
+const openPage = async (segment?: string) => render(await page(segment)).container;
+/** 열고, 시작 화면이면 시간 없이 시작한다. 시계는 `cbt-clock.test.tsx`가 본다. */
+async function show(segment?: string): Promise<HTMLElement> {
+  const container = await openPage(segment);
+  const start = screen.queryByRole("button", { name: "시간 없이 풀기" });
+  if (start !== null) fireEvent.click(start);
+  return container;
+}
 
 function sourceFile(segment: string): SessionFile {
   return JSON.parse(readFileSync(path.join(REAL_EXAMS_DIR, EXAM_ID, "2026", `${segment}.json`), "utf8"));
@@ -85,7 +95,7 @@ function radio(container: HTMLElement, number: number, choice: number): HTMLInpu
 const names = (container: HTMLElement, number: number) =>
   [1, 2, 3, 4, 5].map((choice) => radio(container, number, choice).getAttribute("aria-label") ?? "");
 const visible = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll("[data-item]:not([hidden]) article"), (article) => article.id);
+  Array.from(container.querySelectorAll("form:not([hidden]) [data-item]:not([hidden]) article"), (article) => article.id);
 const checked = (container: HTMLElement) =>
   Array.from(container.querySelectorAll<HTMLInputElement>("input:checked"), (input) => `${input.name}=${input.value}`);
 const stored = (key = KEY) => JSON.parse(window.localStorage.getItem(key) ?? "null");
@@ -190,7 +200,7 @@ describe("주소와 새지 않는 것", () => {
     const text = container.innerHTML.replaceAll(/<[^>]*>/g, " ");
     expect(text).toContain("답 지우기");
     expect(text).not.toMatch(FORBIDDEN_EXPRESSIONS);
-    expect(text).not.toMatch(/채점|정답|점수|준비 중|예정|제출/);
+    expect(text).not.toMatch(/채점|정답|점수|준비 중|예정/);
   });
 });
 
@@ -238,10 +248,9 @@ describe("라디오의 이름", () => {
   test("아래에 붙은 단추 줄에 표식이 있고, 스타일이 그 표식으로 화면 아래의 여백을 준다", async () => {
     await show();
     const bar = screen.getByRole("navigation", { name: "문항 이동" });
-    expect(bar.classList.contains("sticky")).toBe(true);
-    expect(bar.hasAttribute("data-bottom-bar")).toBe(true);
+    expect(bar.closest("[data-bottom-bar]")?.classList.contains("sticky")).toBe(true);
     const css = readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
-    expect(css).toMatch(/html:has\(\[data-bottom-bar\]\) \{\s*scroll-padding-bottom: 6rem;/);
+    expect(css).toMatch(/html:has\(\[data-bottom-bar\]\) \{\s*scroll-padding-bottom: 8rem;/);
   });
 });
 
@@ -269,6 +278,18 @@ describe("고르기", () => {
     fireEvent.click(radio(container, 6, 3).closest("tr")?.lastElementChild as Element);
     expect(checked(container)).toEqual(["q-1=2", "q-6=3"]);
     expect(stored().answers).toEqual({ 1: 2, 6: 3 });
+  });
+
+  // 브라우저는 라디오만 보이게 밀어 긴 보기의 아래쪽이 단추 줄에 가린다. 실제 자리는 브라우저로 본다.
+  test("글쇠로 간 보기는 줄 전체가 보이게 민다", async () => {
+    const container = await show();
+    const scrolled: Element[] = [];
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+      scrolled.push(this);
+    });
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    act(() => radio(container, 1, 3).focus());
+    expect(scrolled).toEqual([radio(container, 1, 3).closest("label")]);
   });
 
   test("폼이 보내지지 않는다: 모든 단추가 `type=\"button\"`이고 기본 단추는 꺼져 있다", async () => {
@@ -302,7 +323,7 @@ describe("이동", () => {
 
 describe("이어 풀기", () => {
   test("다시 열면 답과 보던 문항이 그대로다. 다른 교시에는 나오지 않는다", async () => {
-    const first = render(await page());
+    const first = { container: await show(), unmount: cleanup };
     for (const [number, choice] of [[1, 4], [2, 1], [3, 5]]) fireEvent.click(radio(first.container, number, choice));
     fireEvent.click(cell("20번, 답 없음"));
     first.unmount();
@@ -330,6 +351,9 @@ describe("이어 풀기", () => {
     expect(window.localStorage.getItem(KEY)).toBeNull();
     expect(window.localStorage.getItem("cbt:gongin-2026-2-1")).toBe("남는 값");
     expect(checked(container)).toEqual([]);
+    expect(visible(container)).toEqual([]);
+    expect(document.activeElement?.textContent).toBe("시작하기 전에");
+    press("시간 없이 풀기");
     expect(visible(container)).toEqual(["q-1"]);
   });
 
@@ -354,17 +378,23 @@ describe("이어 풀기", () => {
     onHydrated.splice(0).forEach((stop) => stop());
   });
 
-  test("자바스크립트가 붙기 전에 고른 답을 저장한다", async () => {
+  test("자바스크립트가 붙기 전에 고른 답을 저장한다. 그것만으로는 시작한 것이 아니고, 시작하면 남아 있다", async () => {
     const container = await hydrate((html) => {
+      expect(visible(html)).toEqual(["q-1"]);
       radio(html, 1, 4).checked = true;
     });
+    expect(visible(container)).toEqual([]);
+    expect(stored()).toMatchObject({ answers: { 1: 4 }, run: null });
+    expect(screen.getByText("이미 고른 답 1개가 있습니다. 시작하면 그대로 이어집니다.")).toBeDefined();
+    press("시간 없이 풀기");
+    expect(visible(container)).toEqual(["q-1"]);
     expect(checked(container)).toEqual(["q-1=4"]);
     expect(stored().answers).toEqual({ 1: 4 });
     expect(cell("1번, 4번 고름")).toBeDefined();
   });
 
   test("저장에 이미 답이 있으면 저장이 이기고 화면도 같아진다", async () => {
-    window.localStorage.setItem(KEY, '{"v":1,"answers":{"1":2},"current":3}');
+    window.localStorage.setItem(KEY, '{"v":2,"answers":{"1":2},"current":3,"run":{"state":"untimed"}}');
     const container = await hydrate((html) => {
       radio(html, 1, 4).checked = true;
     });
@@ -375,7 +405,7 @@ describe("이어 풀기", () => {
 
   test("다른 탭에서 바꾼 답이 화면에도 칠해진다", async () => {
     const container = await show();
-    window.localStorage.setItem(KEY, '{"v":1,"answers":{"2":5},"current":9}');
+    window.localStorage.setItem(KEY, '{"v":2,"answers":{"2":5},"current":9,"run":{"state":"untimed"}}');
     act(() => {
       window.dispatchEvent(new StorageEvent("storage", { key: KEY }));
     });

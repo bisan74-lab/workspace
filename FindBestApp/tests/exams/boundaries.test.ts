@@ -103,9 +103,13 @@ test("브라우저로 가는 모듈에 문항을 그리는 코드와 읽기 계�
   expect(Array.from(reached).sort()).toEqual([
     "app/_components/cbt/answer-sheet.tsx",
     "app/_components/cbt/button.ts",
+    "app/_components/cbt/clock.tsx",
+    "app/_components/cbt/dialog.tsx",
     "app/_components/cbt/player.tsx",
+    "app/_components/cbt/submit.tsx",
     "app/_components/question/marks.ts",
     "lib/cbt/progress.ts",
+    "lib/cbt/run.ts",
     "lib/cbt/store.ts",
   ]);
 });

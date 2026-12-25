@@ -1,8 +1,10 @@
 import { EMPTY_PROGRESS, parseProgress, type Progress, serializeProgress } from "./progress.ts";
+import { continueAfterEnd, pauseRun, resumeRun, type Run, startRun, submitRun } from "./run.ts";
 
-// 풀이 하나를 `localStorage`에 두고 화면에 알리는 저장소(W-2b-1). React의 `useSyncExternalStore`에 그대로 넣는다.
+// 풀이 하나를 `localStorage`에 두고 화면에 알리는 저장소(W-2b-1, W-2b-2). React의 `useSyncExternalStore`에 그대로 넣는다.
 //
-// - 답은 쓸 때마다 저장을 다시 읽어 바뀐 문항만 합친다. 메모리의 답을 통째로 쓰면 다른 탭에서 고른 답을 지운다.
+// - 쓸 때마다 저장을 다시 읽어 바뀐 것만 합친다. 메모리의 것을 통째로 쓰면 다른 탭에서 고른 답이나 제출을 지운다.
+// - 제출한 풀이는 바뀌지 않는다. 다른 탭에서 제출한 것도 같다. `reset`으로 지우는 것만 된다.
 // - 보고 있는 문항은 탭마다 따로다. 저장의 것은 처음 열 때만 읽는다(다른 탭이 넘길 때 이 탭까지 넘어가지 않게).
 // - 저장소가 막혀 있으면(읽기나 쓰기가 던지면) 그때부터 메모리에만 두고 `saved`를 false로 알린다.
 
@@ -25,20 +27,28 @@ export interface ProgressStore {
   adopt(picked: Readonly<Record<number, number>>): void;
   /** 보고 있는 문항을 바꾼다. */
   move(question: number): void;
+  /** 풀이를 시작한다. 고른 답과 보던 문항은 그대로 둔다. */
+  start(timed: boolean): void;
+  pause(): void;
+  resume(): void;
+  /** 시간이 끝난 뒤 시간 없이 계속 푼다. */
+  continueUntimed(): void;
+  submit(): void;
   /** 이 교시의 저장만 지우고 처음 상태로 돌아간다. */
   reset(): void;
 }
 
 const SERVER_STATE: ProgressState = { ...EMPTY_PROGRESS, ready: false, saved: true };
 
-export function createProgressStore(key: string, questionCount: number): ProgressStore {
+/** 풀이 하나의 저장소를 만든다. `limit`은 시험 시간(밀리초)이다. */
+export function createProgressStore(key: string, questionCount: number, limit: number): ProgressStore {
   const listeners = new Set<() => void>();
   let state: ProgressState | null = null;
 
   /** 저장소에 있는 풀이. 막혀 있으면 undefined. 이름을 읽는 것만으로 던지는 브라우저가 있어 그것까지 감싼다. */
   function read(): Progress | null | undefined {
     try {
-      return parseProgress(window.localStorage.getItem(key), questionCount);
+      return parseProgress(window.localStorage.getItem(key), questionCount, limit);
     } catch {
       return undefined;
     }
@@ -68,20 +78,26 @@ export function createProgressStore(key: string, questionCount: number): Progres
     }
   }
 
-  function update(change: (answers: Record<number, number>) => void, current = snapshot().current): void {
+  function update(change: (progress: Progress) => Progress): void {
     const before = snapshot();
     const stored = before.saved ? read() : undefined;
-    const answers = { ...(stored === undefined ? before.answers : stored?.answers) };
-    change(answers);
-    const saved = stored !== undefined && write(serializeProgress({ answers, current }));
-    set({ answers, current, ready: true, saved });
+    const base: Progress =
+      stored === undefined ? before : stored === null ? EMPTY_PROGRESS : { ...stored, current: before.current };
+    const { answers, current, run } = base.run?.state === "submitted" ? base : change(base);
+    const saved = stored !== undefined && write(serializeProgress({ answers, current, run }));
+    set({ answers, current, run, ready: true, saved });
   }
 
-  /** 다른 탭이 바꾼 답을 받아 온다. */
+  function updateRun(change: (run: Run | null, now: number, limit: number) => Run | null): void {
+    update((progress) => ({ ...progress, run: change(progress.run, Date.now(), limit) }));
+  }
+
+  /** 다른 탭이 바꾼 답과 상태를 받아 온다. */
   function refresh(): void {
     const before = snapshot();
     const stored = before.saved ? read() : undefined;
-    if (stored !== undefined) set({ ...before, answers: stored?.answers ?? {} });
+    if (stored === undefined) return;
+    set({ ...before, ...(stored === null ? EMPTY_PROGRESS : { ...stored, current: before.current }) });
   }
 
   // `key`가 null이면 저장소를 통째로 비운 것이다.
@@ -110,20 +126,23 @@ export function createProgressStore(key: string, questionCount: number): Progres
     getSnapshot: snapshot,
     getServerSnapshot: () => SERVER_STATE,
     choose: (question, choice) =>
-      update((answers) => {
-        answers[question] = choice;
-      }),
+      update((progress) => ({ ...progress, answers: { ...progress.answers, [question]: choice } })),
     clear: (question) =>
-      update((answers) => {
+      update((progress) => {
+        const answers = { ...progress.answers };
         delete answers[question];
+        return { ...progress, answers };
       }),
     adopt(picked) {
       if (Object.keys(picked).every((question) => Number(question) in snapshot().answers)) return;
-      update((answers) => {
-        for (const [question, choice] of Object.entries(picked)) answers[Number(question)] ??= choice;
-      });
+      update((progress) => ({ ...progress, answers: { ...picked, ...progress.answers } }));
     },
-    move: (question) => update(() => {}, question),
+    move: (question) => update((progress) => ({ ...progress, current: question })),
+    start: (timed) => updateRun((run, now, limit) => startRun(run, timed, now, limit)),
+    pause: () => updateRun(pauseRun),
+    resume: () => updateRun(resumeRun),
+    continueUntimed: () => updateRun(continueAfterEnd),
+    submit: () => updateRun(submitRun),
     reset() {
       set({ ...EMPTY_PROGRESS, ready: true, saved: write(null) });
     },

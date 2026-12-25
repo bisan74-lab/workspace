@@ -1,8 +1,13 @@
-// 풀이 하나(교시 하나를 푸는 중의 답과 자리)를 저장하는 글의 꼴(W-2b-1).
+import type { Run } from "./run.ts";
+
+// 풀이 하나(교시 하나의 답과 자리와 시계)를 저장하는 글의 꼴(W-2b-1, W-2b-2).
 // 브라우저에서 도는 순수 함수만 둔다. 저장소를 만지는 일은 `store.ts`가 한다.
 
-/** 저장 값의 판. 꼴을 바꾸면 올린다. 다른 판의 값은 읽지 않고 버린다. */
-const VERSION = 1;
+/** 저장 값의 판. 꼴을 바꾸면 올린다. 모르는 판의 값은 읽지 않고 버린다. */
+const VERSION = 2;
+
+/** 시계가 없던 판(W-2b-1). `run`이 없다. 답과 자리를 그대로 받고 시작하지 않은 풀이로 읽는다. */
+const VERSION_WITHOUT_RUN = 1;
 
 const CHOICE_COUNT = 5;
 
@@ -11,17 +16,19 @@ export interface Progress {
   answers: Readonly<Record<number, number>>;
   /** 보고 있는 문항의 번호. */
   current: number;
+  /** 시작한 풀이의 상태. 시작하지 않았으면 null이다(자바스크립트가 붙기 전에 고른 답만 있을 수 있다). */
+  run: Run | null;
 }
 
-export const EMPTY_PROGRESS: Progress = { answers: {}, current: 1 };
+export const EMPTY_PROGRESS: Progress = { answers: {}, current: 1, run: null };
 
 /** 저장소의 열쇠 `cbt:<종목>-<연도>-<차수>-<교시>`. 교시마다 풀이가 하나다. */
 export function progressKey(place: { examId: string; year: number; stage: number; period: number }): string {
   return `cbt:${place.examId}-${place.year}-${place.stage}-${place.period}`;
 }
 
-export function serializeProgress({ answers, current }: Progress): string {
-  return JSON.stringify({ v: VERSION, answers, current });
+export function serializeProgress({ answers, current, run }: Progress): string {
+  return JSON.stringify({ v: VERSION, answers, current, run });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -32,11 +39,38 @@ function isIntegerIn(value: unknown, max: number): value is number {
   return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= max;
 }
 
+/** 밀리초. 0 이상 `max` 이하의 정수다. */
+function isMs(value: unknown, max = Number.MAX_SAFE_INTEGER): value is number {
+  return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
+}
+
+/** 저장된 `run`을 읽는다. 어긋나면 undefined. */
+function parseRun(value: unknown, limit: number): Run | null | undefined {
+  if (value === null) return null;
+  if (!isRecord(value)) return undefined;
+  const { state, endsAt, left, at, elapsed, late } = value;
+  switch (state) {
+    case "running":
+      return isMs(endsAt) ? { state, endsAt } : undefined;
+    case "paused":
+      return isMs(left, limit) ? { state, left } : undefined;
+    case "over":
+    case "untimed":
+      return { state };
+    case "submitted":
+      if (!isMs(at) || !(elapsed === null || isMs(elapsed, limit)) || typeof late !== "boolean") return undefined;
+      return { state, at, elapsed, late };
+    default:
+      return undefined;
+  }
+}
+
 /**
- * 저장된 글을 읽는다. 하나라도 어긋나면(JSON이 아님, 다른 판, 없는 번호, 1~5가 아닌 답) 통째로 버리고 null을 낸다.
+ * 저장된 글을 읽는다. `limit`은 시험 시간(밀리초)이다.
+ * 하나라도 어긋나면(JSON이 아님, 모르는 판, 없는 번호, 1~5가 아닌 답, 모르는 상태) 통째로 버리고 null을 낸다.
  * 일부만 살리면 사람이 고르지 않은 상태를 고른 것처럼 보일 수 있다.
  */
-export function parseProgress(text: string | null, questionCount: number): Progress | null {
+export function parseProgress(text: string | null, questionCount: number, limit: number): Progress | null {
   if (text === null) return null;
   let data: unknown;
   try {
@@ -44,7 +78,10 @@ export function parseProgress(text: string | null, questionCount: number): Progr
   } catch {
     return null;
   }
-  if (!isRecord(data) || data.v !== VERSION || !isRecord(data.answers)) return null;
+  if (!isRecord(data) || !isRecord(data.answers)) return null;
+  if (data.v !== VERSION && data.v !== VERSION_WITHOUT_RUN) return null;
+  const run = data.v === VERSION_WITHOUT_RUN ? null : parseRun(data.run, limit);
+  if (run === undefined) return null;
   if (!isIntegerIn(data.current, questionCount)) return null;
   const answers: Record<number, number> = {};
   for (const [key, choice] of Object.entries(data.answers)) {
@@ -52,5 +89,5 @@ export function parseProgress(text: string | null, questionCount: number): Progr
     if (!isIntegerIn(choice, CHOICE_COUNT)) return null;
     answers[Number(key)] = choice;
   }
-  return { answers, current: data.current };
+  return { answers, current: data.current, run };
 }

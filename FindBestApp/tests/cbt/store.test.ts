@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createProgressStore } from "@/lib/cbt/store";
 
-// 풀이 저장소(W-2b-1 수용 기준 7·8). 화면 없이 본다. 탭 둘은 같은 `localStorage`를 쓰는 저장소 둘로 본다.
+// 풀이 저장소(W-2b-1 수용 기준 7·8, W-2b-2). 화면 없이 본다. 탭 둘은 같은 `localStorage`를 쓰는 저장소 둘로 본다.
 
 const KEY = "cbt:made-2026-1-1";
-const open = (key = KEY) => createProgressStore(key, 80);
+const MINUTE = 60_000;
+const LIMIT = 100 * MINUTE;
+const open = (key = KEY) => createProgressStore(key, 80, LIMIT);
+const run = (store: ReturnType<typeof open>) => store.getSnapshot().run;
 const view = (store: ReturnType<typeof open>) => {
   const { answers, current, saved } = store.getSnapshot();
   return { answers, current, saved };
@@ -18,6 +21,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -162,5 +166,97 @@ describe("저장소가 막힌 때", () => {
     // 저장에 남은 옛 답도 "처음부터"로 지워진다.
     store.reset();
     expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+});
+
+describe("시계와 제출", () => {
+  const START = Date.UTC(2026, 0, 2, 3);
+  const at = (minutes: number) => vi.setSystemTime(START + minutes * MINUTE);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    at(0);
+  });
+
+  test("시작하면 끝나는 때가 저장되고, 고른 답과 보던 문항은 그대로다", () => {
+    window.localStorage.setItem(KEY, '{"v":1,"answers":{"1":4},"current":20}');
+    const store = open();
+    expect(run(store)).toBeNull();
+    store.start(true);
+    expect(open().getSnapshot()).toMatchObject({
+      answers: { 1: 4 },
+      current: 20,
+      run: { state: "running", endsAt: START + LIMIT },
+    });
+  });
+
+  test("이미 시작한 풀이를 다시 시작해도 시계가 처음으로 돌아가지 않는다", () => {
+    const [a, b] = [open(), open()];
+    expect(run(b)).toBeNull();
+    a.start(true);
+    at(30);
+    b.start(false);
+    expect(run(b)).toEqual({ state: "running", endsAt: START + LIMIT });
+  });
+
+  test("멈춘 동안은 시간이 가지 않고, 걸린 시간에서도 빠진다", () => {
+    const store = open();
+    store.start(true);
+    at(30);
+    store.pause();
+    at(24 * 60);
+    expect(run(open())).toEqual({ state: "paused", left: 70 * MINUTE });
+    store.resume();
+    at(24 * 60 + 10);
+    store.submit();
+    expect(run(open())).toEqual({
+      state: "submitted",
+      at: START + (24 * 60 + 10) * MINUTE,
+      elapsed: 40 * MINUTE,
+      late: false,
+    });
+  });
+
+  test("제출한 뒤에는 어느 것도 바뀌지 않고, 처음부터만 된다", () => {
+    const store = open();
+    store.start(true);
+    store.choose(1, 4);
+    store.submit();
+    const before = window.localStorage.getItem(KEY);
+    at(5);
+    store.choose(1, 2);
+    store.choose(2, 2);
+    store.clear(1);
+    store.adopt({ 3: 1 });
+    store.move(9);
+    store.pause();
+    store.resume();
+    store.continueUntimed();
+    store.start(true);
+    store.submit();
+    expect(window.localStorage.getItem(KEY)).toBe(before);
+    expect(store.getSnapshot().answers).toEqual({ 1: 4 });
+    store.reset();
+    expect(run(open())).toBeNull();
+  });
+
+  test("다른 탭에서 제출했으면 알림이 오기 전에 고른 답도 받지 않는다", () => {
+    const [a, b] = [open(), open()];
+    a.start(false);
+    b.getSnapshot();
+    a.submit();
+    b.choose(1, 3);
+    expect(b.getSnapshot()).toMatchObject({ answers: {}, run: { state: "submitted", elapsed: null } });
+    expect(open().getSnapshot().answers).toEqual({});
+  });
+
+  test("저장소가 막혀도 시계와 제출이 된다", () => {
+    vi.spyOn(window, "localStorage", "get").mockImplementation(blocked);
+    const store = open();
+    store.start(true);
+    at(10);
+    store.submit();
+    store.choose(1, 1);
+    expect(store.getSnapshot()).toMatchObject({ answers: {}, saved: false, run: { elapsed: 10 * MINUTE } });
   });
 });

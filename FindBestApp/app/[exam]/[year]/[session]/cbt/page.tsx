@@ -9,6 +9,8 @@ import {
   findFreeSession,
   type FreeSession,
   freeSessionParams,
+  minutesLabel,
+  numberRangeLabel,
   questionCountLabel,
   roundTitle,
   sessionPath,
@@ -38,6 +40,28 @@ export async function generateMetadata(props: PageProps<"/[exam]/[year]/[session
     // 글이 교시 쪽과 같다. 검색에는 교시 쪽만 나오게 한다.
     robots: { index: false },
   };
+}
+
+/** 시작 화면에 놓는 시험 시간·문항 수·과목과 시계의 안내. */
+function Intro({ minutes, questionCount, subjects }: FreeSession["session"]) {
+  return (
+    <>
+      <p className="font-semibold">{`시험 시간 ${minutesLabel(minutes)}, ${questionCountLabel(questionCount)}`}</p>
+      <ul className="flex flex-col gap-2">
+        {subjects.map((subject) => (
+          <li key={subject.from} className="flex items-start justify-between gap-3 leading-snug">
+            <span>{subject.name}</span>
+            <span className="shrink-0 text-sm text-neutral-600 tabular-nums dark:text-neutral-400">
+              {numberRangeLabel(subject)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="leading-relaxed">
+        시간을 재면 화면을 닫아도 시간이 갑니다. 쉴 때는 멈추기를 누르세요. 시간이 끝나도 저절로 제출되지 않습니다.
+      </p>
+    </>
+  );
 }
 
 export default async function CbtPage(props: PageProps<"/[exam]/[year]/[session]/cbt">) {
@@ -71,7 +95,9 @@ export default async function CbtPage(props: PageProps<"/[exam]/[year]/[session]
       <Player
         key={storageKey}
         storageKey={storageKey}
+        minutes={session.minutes}
         subjects={session.subjects}
+        intro={<Intro {...session} />}
         items={questions.map((question) => (
           <div key={question.number} className="flex flex-col gap-1">
             <p className="text-sm leading-snug text-neutral-600 dark:text-neutral-400">

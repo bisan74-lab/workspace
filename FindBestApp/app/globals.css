@@ -16,7 +16,7 @@
  * 단추 줄보다 넉넉한 높이를 화면의 아래쪽에서 뺀다. 단추 줄이 없는 쪽에는 듣지 않는다.
  */
 html:has([data-bottom-bar]) {
-  scroll-padding-bottom: 6rem;
+  scroll-padding-bottom: 8rem;
 }
 
 /* 수식(MathML). 수식 글꼴이 없는 기기에서 분수의 줄이 위아래 숫자에 닿지 않게 띄운다. */
