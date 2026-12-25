@@ -1,0 +1,29 @@
+{
+  "kind": "structure",
+  "download": "2020년 제31회 시험문제지_2차 2교시.zip",
+  "sha256": "ec4714ebeb7cb11eb33ff97f28066206cd88b59e1962dbd03052da518431eae6",
+  "pdfs": [
+    {
+      "pdf": "2020년 제31회 시험문제지_2차 2교시 A형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 0, "underlines": 3, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 2, "boxes": 3, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 4, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 2, "underlines": 1, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 1, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 0, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0}
+      ]
+    },
+    {
+      "pdf": "2020년 제31회 시험문제지_2차 2교시 B형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 0, "underlines": 3, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 2, "boxes": 3, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 4, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 2, "underlines": 1, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 1, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 0, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0}
+      ]
+    }
+  ]
+}
