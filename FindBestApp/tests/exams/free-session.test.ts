@@ -20,8 +20,6 @@ import {
 
 const { findFreeSession } = exams;
 
-vi.setConfig({ testTimeout: 30_000 });
-
 let root = "";
 let locked = "";
 

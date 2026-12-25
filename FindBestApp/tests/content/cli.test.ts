@@ -89,11 +89,11 @@ describe("여러 파일과 읽지 못하는 파일", () => {
     );
     expect(parseErrorLines(result.stdout, SAMPLE_PATH)).toEqual([]);
     expect(result.stdout).toContain("검사한 파일 2개");
-  }, 30_000);
+  });
 
   test("npm run content:check -- <맞는 파일>: 종료 코드 0", () => {
     expect(runNpmCheck([SAMPLE_PATH]).status).toBe(0);
-  }, 30_000);
+  });
 
   test("내용이 { 한 글자뿐인 파일: 종료 코드 1, 파일 경로가 나오고 스택 추적은 없다", () => {
     const file = write("brace.json", "{");
@@ -133,7 +133,7 @@ describe("글 규칙(C-2b 수용 기준 3)", () => {
     const result = runNpmCheck([SAMPLE_PATH, ...STRUCTURE_PATHS]);
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("검사한 파일 4개, 오류 0건");
-  }, 30_000);
+  });
 
   test("글 규칙대로 고치기 전의 표본은 종료 코드 1이고, 오류 줄의 path는 17가지다", () => {
     const file = write("before-text-rules.json", sampleBeforeTextRules());

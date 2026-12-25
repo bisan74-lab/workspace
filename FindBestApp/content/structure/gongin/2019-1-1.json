@@ -1,0 +1,41 @@
+{
+  "kind": "structure",
+  "download": "2019년 제30회 시험문제지_1차 1교시.zip",
+  "sha256": "8254f1a4c1d9d8636b36e7c0ab0c3a03d86f0101b39f6a6630c65f7cb837249e",
+  "pdfs": [
+    {
+      "pdf": "2019년 제30회 시험문제지_1차 1교시 A형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 3, "underlines": 2, "tables": [{"rows": 3, "cols": 4, "merged": false}], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 2, "boxes": 4, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 1, "underlines": 4, "tables": [{"rows": 6, "cols": 5, "merged": true}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 1, "underlines": 5, "tables": [{"rows": 5, "cols": 4, "merged": true}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 3, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 2, "underlines": 3, "tables": [{"rows": 3, "cols": 5, "merged": false}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 7, "boxes": 0, "underlines": 4, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 8, "boxes": 2, "underlines": 6, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 9, "boxes": 0, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 10, "boxes": 2, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 11, "boxes": 2, "underlines": 6, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 12, "boxes": 0, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0}
+      ]
+    },
+    {
+      "pdf": "2019년 제30회 시험문제지_1차 1교시 B형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 3, "underlines": 2, "tables": [{"rows": 3, "cols": 4, "merged": false}], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 2, "boxes": 4, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 1, "underlines": 4, "tables": [{"rows": 6, "cols": 5, "merged": true}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 1, "underlines": 5, "tables": [{"rows": 5, "cols": 4, "merged": true}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 3, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 2, "underlines": 3, "tables": [{"rows": 3, "cols": 5, "merged": false}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 7, "boxes": 0, "underlines": 4, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 8, "boxes": 2, "underlines": 6, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 9, "boxes": 0, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 10, "boxes": 2, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 11, "boxes": 2, "underlines": 6, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 12, "boxes": 0, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0}
+      ]
+    }
+  ]
+}

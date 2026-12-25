@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { checkContentFileAt, checkSessionFileAt } from "@/scripts/content-files";
 import {
   ANSWERS_SAMPLE_PATH,
@@ -23,9 +23,6 @@ import {
 // 정답 파일과 종목 정의를 명령으로 다루는 길을 실제로 돌려 본다(C-2c 수용 기준 1·2·3·5·6):
 // content:check가 kind로 갈라 검사하는지, content:diff와 content:merge가 정답 파일을 받는지.
 // 입력은 지어낸 표본과 그 사본이고 운영체제의 임시 폴더에 둔다. content/raw/, .venv/, content/work/는 읽지 않는다.
-
-// 시험마다 명령(node 프로세스)을 한 번 넘게 띄운다. 기기가 바쁘면 한 번에 1초 넘게 걸리므로 넉넉히 둔다.
-vi.setConfig({ testTimeout: 60_000 });
 
 let root = "";
 let count = 0;

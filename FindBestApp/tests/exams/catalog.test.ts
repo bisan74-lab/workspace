@@ -28,8 +28,6 @@ import {
 // 읽기 계층(lib/exams): 공개 회차의 조건, 무료 회차, 깨진 자료(W-1 수용 기준 1~4·12).
 // 두 회차 폴더 `T`(실제 2026년 + 지어낸 2025년)를 임시 폴더에 만들고 하나씩 어긴다.
 
-vi.setConfig({ testTimeout: 30_000 });
-
 let root = "";
 let count = 0;
 let logged: string[] = [];

@@ -99,7 +99,7 @@ export function setAt(draft: Draft, path: string, value: unknown): void {
 }
 
 /**
- * 교시 파일의 글 자리(지문, 글상자 글 항목, 표 칸, 보기)의 path를 파일에 적힌 순서대로 돌려준다.
+ * 교시 파일의 글 자리(지문, 글상자 글 항목, 표 칸, 각주, 보기)의 path를 파일에 적힌 순서대로 돌려준다.
  * 순서는 문항마다 지문 → blocks → 보기이고, P를 읽는 순서(`pilotTexts`)와 같다.
  */
 export function textSlotPaths(draft: Draft): string[] {
@@ -116,6 +116,10 @@ export function textSlotPaths(draft: Draft): string[] {
       const blockPath = `${questionPath}.blocks[${b}]`;
       if (block.type === "table") {
         pushTable(block, blockPath);
+        return;
+      }
+      if (block.type === "footnote") {
+        paths.push(`${blockPath}.text`);
         return;
       }
       block.items.forEach((item: Draft, i: number) => {

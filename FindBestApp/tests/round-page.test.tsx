@@ -17,8 +17,6 @@ import {
 
 // 회차 `/<종목>/<연도>`(W-1 수용 기준 8·9·10). 잠긴 회차는 지어낸 두 회차 폴더 `T`의 2025년으로 본다.
 
-vi.setConfig({ testTimeout: 30_000 });
-
 let root = "";
 let one = "";
 let two = "";

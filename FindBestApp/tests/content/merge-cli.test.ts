@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { checkSessionFileAt } from "@/scripts/content-files";
 import {
   type Draft,
@@ -27,9 +27,6 @@ import {
 // 5·6쪽 문항(31~40번)만 남긴 part-p05-06.json, 그리고 각각 같은 내용의 recheck-….json.
 // 시험마다 운영체제의 임시 폴더에 새 `T`를 만든다. content/raw/, .venv/, content/work/는 읽지 않는다.
 // 견주는 구조 요약은 커밋된 것(content/structure/)이다.
-
-// 시험마다 명령(node 프로세스)을 한 번 넘게 띄운다. 기기가 바쁘면 한 번에 1초 넘게 걸리므로 넉넉히 둔다.
-vi.setConfig({ testTimeout: 60_000 });
 
 let root = "";
 let count = 0;

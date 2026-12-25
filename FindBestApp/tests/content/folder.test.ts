@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { checkExamsDir, EXAMS_DIR, listJsonFiles } from "@/scripts/content-files";
 import {
   type Draft,
@@ -32,8 +32,6 @@ import {
 //   E/gongin/2026/2-1.json       S의 session만 2차 1교시로 바꾼 것
 //   E/gongin/2026/answers.json   지어낸 정답 80·80·40개(형별 없음)
 // 2차 2교시의 교시 파일은 없다(옮기는 중인 회차).
-
-vi.setConfig({ testTimeout: 30_000 });
 
 let root = "";
 let count = 0;

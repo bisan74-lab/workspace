@@ -17,8 +17,6 @@ import {
 
 // 종목 홈 `/<종목>`(W-1 수용 기준 4·7·9). 잠긴 회차는 지어낸 두 회차 폴더 `T`로 본다.
 
-vi.setConfig({ testTimeout: 30_000 });
-
 let root = "";
 let two = "";
 

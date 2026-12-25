@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type Question, validateSessionFile } from "@/lib/content";
 import { diffSessionFiles, formatDiffEntry } from "@/lib/content/diff";
 import { countTranscribedPages } from "@/lib/content/structure";
@@ -12,8 +12,6 @@ import { type Draft, questionIndex, ROOT, runScript, sampleDraft } from "./helpe
 // 보기의 열 머리글 choiceHeaders(C-2e 수용 기준 2~6). 보기와 머리글은 모두 지어낸 것이다.
 // 표본 9번(지문에 <u>가 하나 있는 1쪽 문항)의 지문·보기를 지어낸 것으로 바꿔 쓴다.
 // 지문의 밑줄 하나를 머리글로 옮기므로 1쪽의 밑줄 수는 커밋된 구조 요약과 그대로 같다.
-
-vi.setConfig({ testTimeout: 60_000 });
 
 const Q = 9;
 const CELLS = [

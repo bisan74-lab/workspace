@@ -61,7 +61,7 @@ describe("지어낸 예(render-cases.json)", () => {
     expect(checkExamsDir(dir, dir).problems).toEqual([]);
   });
 
-  test.each(RENDER_CASES)("$number번: 글이 한 글자도 다르지 않다", (question) => {
+  test.each(RENDER_CASES)("$number 번: 글이 한 글자도 다르지 않다", (question) => {
     expect(expectSameText(show(question), question)).toBeGreaterThanOrEqual(6);
   });
 

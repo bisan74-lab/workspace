@@ -93,10 +93,13 @@ export interface TableBlock extends TableBody {
   type: "table";
 }
 
-/** 글상자 밖의 표 바로 아래에 붙은 각주 하나. `table`이나 다른 `footnote` 바로 뒤에만 온다. */
+/**
+ * 글상자 밖의 표 바로 뒤에 테두리 없이 이어지는 글 하나(각주, 번호를 달고 이어지는 자료 항목).
+ * `table`이나 다른 `footnote` 바로 뒤에만 온다.
+ */
 export interface FootnoteBlock {
   type: "footnote";
-  /** 각주 번호(`1)`, `*`, `※`)를 떼지 않고 그대로 둔다. */
+  /** 번호나 머리 기호(`1)`, `(2)`, `*`, `※`)를 떼지 않고 그대로 둔다. */
   text: RichText;
 }
 

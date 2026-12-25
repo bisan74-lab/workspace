@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import SessionPage, * as sessionPage from "@/app/[exam]/[year]/[session]/page";
 import type { SessionFile } from "@/lib/content";
 import { SITE_NAME } from "@/lib/site";
@@ -24,8 +24,6 @@ import { expectSameText } from "./question-helpers";
 
 // 교시 쪽 `/<종목>/<연도>/<차수>-<교시>`(W-2a). 실제 2026년 200문항을 모두 그려 본다.
 // 2026년 폴더를 콕 집어 쓰므로 다른 회차가 저장소에 들어와도 바뀌지 않는다.
-
-vi.setConfig({ testTimeout: 60_000 });
 
 const SEGMENTS = ["1-1", "2-1", "2-2"] as const;
 const COUNTS = { "1-1": 80, "2-1": 80, "2-2": 40 };

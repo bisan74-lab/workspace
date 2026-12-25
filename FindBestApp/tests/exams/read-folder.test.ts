@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, expect, test } from "vitest";
 import { listJsonFiles, readExamsFolder } from "@/lib/exams/read-folder";
 import { checkExamsDir, listJsonFiles as listJsonFilesOfCheck } from "@/scripts/content-files";
 import {
@@ -18,8 +18,6 @@ import {
 // 읽기 계층의 폴더 읽기(lib/exams/read-folder.ts)가 내는 오류 줄이 검사 명령
 // (`npm run content:check -- --dir <폴더>`, scripts/content-files.ts의 `checkExamsDir`)의 줄과 같은지 본다.
 // 같은 일을 두 곳에서 하므로(화면 쪽은 scripts/의 모듈을 빌드에 묶지 못한다) 둘이 어긋나면 여기서 걸린다.
-
-vi.setConfig({ testTimeout: 30_000 });
 
 let root = "";
 

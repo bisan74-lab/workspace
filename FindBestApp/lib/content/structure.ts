@@ -1,7 +1,9 @@
 import { parseRichText } from "./rich-text.ts";
 import type { ContentError, Question, RichText, SessionFile, TableBody } from "./types.ts";
 
-// 구조 요약(content/structure/<종목>/<연도>.json)의 형식과, 그것을 옮긴 교시 파일과 견주는 일(C-4a).
+// 구조 요약(content/structure/<종목>/ 아래)의 형식과, 그것을 옮긴 교시 파일과 견주는 일(C-4a).
+// zip 하나에 파일 하나다: zip이 하나인 회차는 <연도>.json, 교시마다 zip이 따로인 회차는 <연도>-<차수>-<교시>.json.
+// 찾는 것은 파일 이름이 아니라 sha256과 PDF 이름이다.
 // 구조 요약은 문제지 PDF의 쪽마다 굵은 선 묶음을 센 것이다(scripts/py/page_structure.py가 만든다).
 // 문항의 글이 아니라 개수뿐이라 원본과 가상환경이 없는 곳에서도 옮긴 파일의 구조를 기계로 견줄 수 있다.
 // 견주는 것은 쪽마다 셋이다: 글상자 수, 표의 행 × 열 묶음, 밑줄 수.

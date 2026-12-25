@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   type Draft,
   questionIndex,
@@ -16,9 +16,6 @@ import {
 // 구조 견주기(npm run content:structure)와 두 옮김 견주기(npm run content:diff)를 실제로 돌려 본다
 // (C-4a 수용 기준 8~10). 어긋난 사본은 저장소 밖의 임시 폴더에 둔다.
 // 견주는 상대는 커밋된 구조 요약(content/structure/)과 표본뿐이다. 원본 PDF와 Python 도구는 쓰지 않는다.
-
-// 시험마다 명령(node 프로세스)을 한 번 넘게 띄운다. 기기가 바쁘면 한 번에 1초 넘게 걸리므로 넉넉히 둔다.
-vi.setConfig({ testTimeout: 30_000 });
 
 let dir = "";
 
@@ -168,7 +165,7 @@ describe("content:structure", () => {
       expect(result.output).not.toMatch(STACK_LINE);
       expect(result.stdout).not.toBe("");
     }
-  }, 30_000); // 명령을 여덟 번 띄운다
+  }); // 명령을 여덟 번 띄운다
 
   test("파일을 여럿 주면 모두 견주고, 하나라도 어긋나면 종료 코드 1이다", () => {
     const bad = copyWith("structure-multi.json", STRUCTURE_MUTATIONS[0].apply);
@@ -186,7 +183,7 @@ describe("content:structure", () => {
     const bad = runNpmScript("content:structure", [relative, "--pages", "1-2"]);
     expect(bad.status).toBe(1);
     expect(bad.stdout).toContain(`${relative}: 2쪽 글상자: 원본 3, 옮긴 파일 0`);
-  }, 30_000);
+  });
 });
 
 describe("content:diff", () => {
@@ -346,7 +343,7 @@ describe("content:diff", () => {
       expect(result.stdout).not.toMatch(/^불일치 \d+건/m);
       expect(result.output).not.toMatch(STACK_LINE);
     }
-  }, 30_000); // 명령을 네 번 띄운다
+  }); // 명령을 네 번 띄운다
 
   test("견주지 못하는 경우: 종료 코드 2이고 스택 추적이 없다", () => {
     const broken = copyWith("diff-broken.json", (d) => {
@@ -370,7 +367,7 @@ describe("content:diff", () => {
       expect(result.stdout).toContain(includes);
       expect(result.output).not.toMatch(STACK_LINE);
     }
-  }, 30_000); // 명령을 일곱 번 띄운다
+  }); // 명령을 일곱 번 띄운다
 
   test("npm run content:diff -- <A> <B>: 인자가 그대로 넘어가고 종료 코드가 전해진다", () => {
     const relative = "tests/fixtures/content/gongin-2026-1-1.sample.json";
@@ -381,5 +378,5 @@ describe("content:diff", () => {
     const different = runNpmScript("content:diff", [relative, file]);
     expect(different.status).toBe(1);
     expect(lastLine(different.stdout)).toBe("불일치 1건(글자 1, 띄어쓰기 0, 구조 0), 문항 19개");
-  }, 30_000);
+  });
 });

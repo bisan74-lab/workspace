@@ -33,7 +33,10 @@ export const REPO_ROOT = path.resolve(import.meta.dirname, "..");
  */
 export const EXAMS_DIR = path.join(REPO_ROOT, "content", "exams");
 
-/** 구조 요약 자리. `content/structure/<종목>/<연도>.json`. */
+/**
+ * 구조 요약 자리. zip이 하나인 회차는 `content/structure/<종목>/<연도>.json`, 교시마다 zip이 따로인 회차는
+ * `<연도>-<차수>-<교시>.json`이다. 찾는 것은 파일 이름이 아니라 `sha256`과 PDF 이름이다.
+ */
 export const STRUCTURE_DIR = path.join(REPO_ROOT, "content", "structure");
 
 function errorCode(error: unknown): string | undefined {

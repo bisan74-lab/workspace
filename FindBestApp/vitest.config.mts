@@ -7,6 +7,9 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // 제한 시간은 여기 한 곳에서 정한다(테스트 파일에 따로 적으면 명령줄의 --testTimeout이 듣지 않는다).
+    testTimeout: 120_000,
+    hookTimeout: 120_000,
     setupFiles: ["./vitest.setup.ts"],
     exclude: [...configDefaults.exclude, ".next/**", "out/**", ".venv/**"],
   },

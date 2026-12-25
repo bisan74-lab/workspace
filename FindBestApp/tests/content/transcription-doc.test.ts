@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
+import { findStructure } from "@/scripts/content-files";
 import { readJson, ROOT, SAMPLE_PATH, STRUCTURE_PATH } from "./helpers";
 import { createHash } from "node:crypto";
 
@@ -513,7 +514,7 @@ describe("첫 물결 뒤에 더한 잣대(C-2d 수용 기준 6)", () => {
       "그 줄의 낱말 사이 너비만큼만 좁게 잘라 그 조각이 온통 흰지 본다",
       "닫는 괄호·낫표 뒤는 같은 쪽·같은 글꼴에서 그 부호에 조사가 붙은 자리와도 견준다",
       "좁은 틈을 한쪽은 띄고 한쪽은 붙여 생긴 불일치는 `가릴 수 없음`이 아니라 띈 쪽이 틀린 것이다",
-      "셋 가운데 어느 것인지 가릴 수 없을 때만 `가릴 수 없음`이다",
+      "셋으로 보는 자리에서 `가릴 수 없음`은 재지 못했을 때만이다",
     ]) {
       expect(text, piece).toContain(piece);
     }
@@ -595,12 +596,14 @@ describe("2025년 제36회 준비물(C-4f-1 수용 기준 7·8)", () => {
 
   test("표 아래의 각주는 footnote로 적고 보고하지 않는다. 모서리 칸의 구분 + 괄호 글은 구분이다(C-2g)", () => {
     const report = section("옮기지 말고 보고할 것");
-    expect(report).toContain("글상자 밖의 표 바로 아래의 각주는 보고할 것이 아니다. `footnote` 블록으로 적는다");
-    expect(report).toContain("글상자 밖의 표 뒤에 각주가 아닌 글이 이어지는 것");
+    expect(report).toContain(
+      "글상자 밖의 표 바로 뒤에 테두리 없이 이어지는 글은 각주가 아니어도 보고할 것이 아니다. `footnote` 블록으로 적는다",
+    );
+    expect(report).not.toContain("각주가 아닌 글이 이어지는 것");
     expect(doc).not.toContain("글상자·표와 보기 사이에 글이 더 이어지는 것");
-    const rules = subsection("표 아래의 각주");
+    const rules = subsection("글상자 밖의 표 앞뒤의 글");
     for (const piece of [
-      "각주 번호마다 블록 하나씩, 위에서부터 적는다",
+      "번호나 머리 기호마다 블록 하나씩, 위에서부터 적는다",
       "`값<sup>1)</sup>`",
       "글상자 안의 표 아래에 있는 각주는 글상자의 글 항목으로 적는다",
     ]) {
@@ -717,7 +720,8 @@ describe("틈 재는 명령(C-4f-2 수용 기준 4)", () => {
       '옮길 때는 한글과 한글 사이를 눈으로 가릴 수 없는 자리에만 쓴다("5. 400dpi로 다시 볼 자리"의 끝)',
       "쓰지 않는 때: 옮길 때의 그 밖의 자리, 두 옮김이 같은 자리, 줄 끝, 수식 안",
       "같은 줄의 낱말 사이, 글자 사이를 잰 값과 견주어 위의 셋 가운데 하나로 적는다",
-      "비율이나 px로 새 금을 긋지 않는다",
+      "px로 금을 긋지 않는다",
+      "셋 가운데 어느 것인지 가리기 어려우면 같은 줄 평균의 4분의 3으로 정한다: 그보다 좁으면 `좁은 틈`, 그 이상이면 `낱말 사이만큼`이다",
       "보고에 적는 px는 이 명령이 찍은 값뿐이다",
       "눈어림한 px는 적지 않는다",
     ]) {
@@ -798,6 +802,153 @@ describe("다음 회차를 열기 전에 메운 절차(C-2f 수용 기준 1·2·
     }
     for (const file of [...files.map((name) => `2026/${name}`), "exam.json"]) {
       expect(attribute(`content/exams/gongin/${file}`), file).toBe("unspecified");
+    }
+  });
+});
+
+describe("쌓인 글 규칙과 구조 요약의 자리(C-2i)", () => {
+  const LEVEL = "`level`(글상자 안 항목의 들여쓰기)";
+  const HEADER = "`headerRows`, `headerCols`(표의 머리줄·머리칸)";
+  const AROUND = "글상자 밖의 표 앞뒤의 글";
+
+  // row는 docs/backlog.md C-2i의 "넣을 자리와 문장" 표의 번호다. 나머지 번호는 format-doc.test.ts에 있다.
+  test.each([
+    {
+      row: 12,
+      title: LEVEL,
+      pieces: [
+        "왼쪽부터 따로 항목으로 둔다",
+        "**한 줄에 놓인 항목의 `level`은 모두 그 줄의 맨 왼쪽 항목과 같다.** 맨 왼쪽이 가장 바깥이면 0이다",
+        "지어낸 예: 한 단 들여쓴 `-` 항목 둘이 한 줄에 나란하면 `1, 1`이다",
+      ],
+    },
+    {
+      row: 16,
+      title: AROUND,
+      pieces: [
+        "지문과 글상자 밖의 표 사이에 떨어져 찍힌 줄(오른쪽 끝의 `(단위: …)`, 표에 붙은 번호 달린 소제목)은 위에서부터 지문 끝에 한 칸 띄어 잇는다",
+        "떨어진 너비는 옮기지 않는다",
+        "`… 얼마인가?` / `(단위: 원)`은 `… 얼마인가? (단위: 원)`(지어낸 예)",
+        "줄 끝을 가릴 수 없는 자리가 아니므로 글 규칙 3의 3·4를 쓰지 않는다",
+      ],
+    },
+    {
+      row: 17,
+      title: AROUND,
+      pieces: [
+        "`footnote`는 **글상자 밖의 표 바로 뒤에 테두리 없이 이어지는 글**이다",
+        "각주도, 번호를 달고 이어지는 자료 항목도 여기에 적는다",
+        "번호 없이 이어진 줄은 앞 블록에 잇는다",
+        "떼지 않고 그 뒤는 한 칸 띈다: `(2) 가나 다라`(지어낸 예)",
+        "글상자 뒤의 글은 `footnote`가 아니다. 여전히 보고한다",
+      ],
+    },
+    {
+      row: 19,
+      title: LEVEL,
+      pieces: [
+        "머리 기호 `○`는 글자보다 조금 안쪽에 찍혀 보인다",
+        "`○` 항목과 머리 기호 없는 글을 견줄 때 첫 줄의 시작이 반 글자도 차이 나지 않으면 같은 자리로 본다",
+        "그보다 조금 안쪽에 보이는 `○` 항목은 `0, 0`이다",
+      ],
+    },
+    {
+      row: 25,
+      title: HEADER,
+      pieces: [
+        "모서리 칸의 글이 첫 열이 아니라 머리줄에 늘어선 값의 이름이고, 첫 열의 칸이 그 오른쪽 값들의 이름이면 **1**이다",
+      ],
+    },
+    {
+      row: 26,
+      title: LEVEL,
+      pieces: [
+        "**머리 기호가 하나도 없는 글상자.** 같은 왼쪽 자리의 줄이 저마다 이름표와 쌍점으로 시작하면 줄마다 항목이고 `level`은 모두 0이다",
+        "`가나: …` / `다라: …`는 항목 둘, `0, 0`이다(지어낸 예)",
+        "머리 기호가 있는 항목 안에서 바뀐 줄은 글 규칙 3의 21대로 잇는다",
+      ],
+    },
+    {
+      row: 27,
+      title: HEADER,
+      pieces: ["여러 열에 걸치고 그 아래 열들이 모두 이름이면 **걸친 열의 수**다. 두 열이면 2다"],
+    },
+    {
+      row: 31,
+      title: LEVEL,
+      pieces: [
+        "**글상자에서 `○` 항목 뒤에 이어지는 `-` 항목은 언제나 그 `○`의 `level` + 1이다.** 시작 자리를 재지 않는다",
+        "머리 기호로 정하는 예외는 바로 아래 하나뿐이다",
+      ],
+    },
+    {
+      row: 39,
+      title: LEVEL,
+      pieces: [
+        "저마다 이름은 왼쪽에 값은 오른쪽 끝에 떨어져 찍힌 줄이 둘 이상 이어지면 줄마다 항목 하나이고, `level`은 모두 첫 줄의 항목과 같다",
+      ],
+    },
+  ])("표의 $row 번: 문장이 4절의 그 소절에 있다", ({ title, pieces }) => {
+    expect(section("옮길 때의 잣대")).toContain(`\n### ${title}\n`);
+    const text = subsection(title);
+    for (const piece of pieces) expect(text, piece).toContain(piece);
+  });
+
+  test("옛 문장이 남아 있지 않다", () => {
+    for (const old of ["새 금을 긋지 않는다", "지금 형식에 담지 못한다", "까닭은 셋이다", "`level` 0인 글 항목으로 푼다"]) {
+      expect(doc, old).not.toContain(old);
+    }
+  });
+
+  test("최종정답: A형·B형으로 나뉜 회차는 A형만 옮기고, 그림에 다른 형의 표가 들지 않게 자른다", () => {
+    for (const piece of [
+      '**문제지와 정답표가 A형·B형으로 나뉜 회차는 A형 문제지와 A형 정답표만 옮기고 `form`은 `"A"`로 적는다.**',
+      "두 형은 문항 순서가 달라 섞으면 정답이 틀린다",
+      "정답표 그림은 형별이 적힌 제목까지 들고 다른 형의 표가 들지 않게 자른다",
+    ]) {
+      expect(subsection("정답표 옮기기"), piece).toContain(piece);
+    }
+  });
+
+  test("구조 요약: 주의의 까닭은 둘이고, 가는 괘선을 함께 센 쪽은 알림과 종료 코드 0이다", () => {
+    const text = subsection("구조 요약");
+    for (const piece of [
+      "까닭은 둘이다: 단 구분선이 없다, 그 PDF에 과목 제목 상자가 하나도 없다",
+      "**`알림:`과 종료 코드 0: 요약을 쓰되, 메인 세션이 그 쪽의 표를 그림과 한 번 견준다.**",
+      "`알림: <PDF 이름> <쪽>쪽 …`",
+      "그보다 가는 긴 가로선·세로선을 맞닿은 것끼리 묶어",
+      "짧은 토막으로 그린 가는 표는 여전히 놓칠 수 있다",
+    ]) {
+      expect(text, piece).toContain(piece);
+    }
+  });
+
+  test("구조 요약의 자리: 문서·README·주석이 같은 말을 하고, 커밋된 파일이 그 이름이며 sha256과 PDF 이름으로 찾아진다", () => {
+    const read = (...parts: string[]) => readFileSync(path.join(ROOT, ...parts), "utf8");
+    const readmeLine = read("README.md").split("\n").find((line) => line.startsWith("- `content/structure/`:"));
+    expect(section("순서와 산출물")).toContain("`<연도>-<차수>-<교시>.json`");
+    const places = {
+      명령: subsection("구조 요약"),
+      README: readmeLine ?? "",
+      "structure.ts": read("lib", "content", "structure.ts"),
+      "content-files.ts": read("scripts", "content-files.ts"),
+    };
+    for (const [name, text] of Object.entries(places)) {
+      expect(text, name).toContain("<연도>-<차수>-<교시>.json");
+      expect(text.replaceAll("`", ""), name).toContain("찾는 것은 파일 이름이 아니라 sha256과 PDF 이름이다");
+    }
+
+    const folder = path.join(ROOT, "content", "structure", "gongin");
+    const names = readdirSync(folder);
+    expect(names).toContain("2019-1-1.json");
+    for (const name of names) {
+      expect(name).toMatch(/^\d{4}(-\d-\d)?\.json$/);
+      const file = path.join(folder, name);
+      const summary = readJson(file) as { sha256: string; pdfs: { pdf: string }[] };
+      for (const { pdf } of summary.pdfs) {
+        const found = findStructure(summary.sha256, pdf);
+        expect(found.ok && found.file, `${name} ${pdf}`).toBe(file);
+      }
     }
   });
 });

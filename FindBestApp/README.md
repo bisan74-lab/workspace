@@ -77,7 +77,7 @@ npm start -- -H 127.0.0.1 -p 4100
 - `tests/fixtures/content/`: 검증기 시험용 파일. `gongin-2026-1-1.sample.json`은 V-4 표본을 정식 형식으로 바꾸고 글 규칙대로 고친 교시 파일, `*.structures.json`은 구조만 본뜬 예, `answers.sample.json`은 지어낸 정답 파일이다(실제 시험의 정답이 아니다). `render-cases.json`은 화면 시험용으로 지어낸 문항들이다(실제 자료에 없거나 드문 꼴). 콘텐츠가 아니다.
 - `content/`: 문항 데이터. 파일은 세 가지다. 교시 파일(교시 하나가 파일 하나) `content/exams/<종목>/<연도>/<차수>-<교시>.json`, 정답 파일(최종정답 PDF 하나가 파일 하나) `content/exams/<종목>/<연도>/answers.json`, 종목 정의(교시 구성, 시험 시간, 합격 기준) `content/exams/<종목>/exam.json`. `npm test`도 이 자리의 모든 `.json`을 검사하고 폴더 교차 검사를 한다. 교시 파일과 정답 파일은 `npm run content:merge`로만 쓴다(손으로 고치지 않는다). 종목 정의는 사람이 적는다. `content/pilot/`은 측정 기록이라 고치지 않는다. `content/raw/`(원본)는 커밋하지 않는다.
 - `content/sources/`: 받을 원본의 목록. `gongin.json`에 파일마다 연도, 게시판, 게시글 번호(`artlSeq`), 첨부 번호(`fileSeq`), 이름, 바이트, SHA-256(아직 받지 않았으면 `null`)이 있고, 머리에 공공누리 제1유형 마크를 확인한 날이 있다. 커밋한다. 원본은 커밋하지 않으므로 이 목록이 어떤 파일로 작업했는지의 기록이다. 마크를 확인하지 않은 자료는 넣지 않는다. `sha256`은 `npm run content:fetch -- --download`가 채운다(손으로 고치지 않는다).
-- `content/structure/`: 원본 문제지의 구조 요약(쪽마다 글상자·표·밑줄 수). 자리는 `content/structure/<종목>/<연도>.json`이고 커밋한다. 문항의 글이 아니라 개수뿐이다.
+- `content/structure/`: 원본 문제지의 구조 요약(쪽마다 글상자·표·밑줄 수). zip 하나에 파일 하나다: 문제지 zip이 하나인 회차는 `content/structure/<종목>/<연도>.json`, 교시마다 zip이 따로인 회차는 `<연도>-<차수>-<교시>.json`이고 커밋한다. 찾는 것은 파일 이름이 아니라 `sha256`과 PDF 이름이다. 문항의 글이 아니라 개수뿐이다.
 - `content/work/`: 옮기는 동안의 작업물. 원본을 그린 그림과 쪽 묶음의 부분 파일(`part-p<AA>-<BB>.json`, `recheck-p<AA>-<BB>.json`), 정답표를 옮긴 파일(`answers/answers-part.json`, `answers/answers-recheck.json`)을 둔다. 커밋하지 않는다(`.gitignore`).
 - `docs/transcription.md`: 그림 문제지를 옮기는 순서와 작업 규칙(쪽 묶음, 독립 대조, 부분 파일 합치기, 정답표 옮기기).
 - `.venv/`: Python 도구의 가상환경 자리. ESLint·TypeScript·Vitest·Tailwind가 건드리지 않는다.
