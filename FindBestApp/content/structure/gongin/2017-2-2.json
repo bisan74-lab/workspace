@@ -1,0 +1,29 @@
+{
+  "kind": "structure",
+  "download": "2017년 제28회 시험문제지_2차 2교시.zip",
+  "sha256": "6ab1dc88c763b6dc49577991133038f1173f07e5635d562af9fda44f0592d1ba",
+  "pdfs": [
+    {
+      "pdf": "2017년 제28회 시험문제지_2차 2교시 A형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 3, "underlines": 6, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 2, "boxes": 1, "underlines": 6, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 2, "underlines": 6, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 0, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 0, "underlines": 4, "tables": [{"rows": 4, "cols": 4, "merged": true}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 2, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 1}
+      ]
+    },
+    {
+      "pdf": "2017년 제28회 시험문제지_2차 2교시 B형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 3, "underlines": 6, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 2, "boxes": 1, "underlines": 6, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 2, "underlines": 6, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 0, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 0, "underlines": 4, "tables": [{"rows": 4, "cols": 4, "merged": true}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 2, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 1}
+      ]
+    }
+  ]
+}
