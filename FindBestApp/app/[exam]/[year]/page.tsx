@@ -2,16 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessBadge } from "@/app/_components/access-badge";
+import { Breadcrumb } from "@/app/_components/breadcrumb";
 import { SourceSection } from "@/app/_components/source-section";
 import {
   cbtPath,
-  examPath,
   findRound,
   listExams,
   minutesLabel,
   numberRangeLabel,
+  pageMetadata,
   questionCountLabel,
+  roundPath,
   roundTitle,
+  roundTrail,
   sessionPath,
   sessionTitle,
 } from "@/lib/exams";
@@ -30,10 +33,10 @@ export async function generateMetadata(props: PageProps<"/[exam]/[year]">): Prom
   const round = findRound(examId, year);
   if (round === null) return {};
   const title = `${roundTitle(round)} ${round.examName} 기출문제`;
-  return {
+  return pageMetadata(roundPath(round), {
     title,
     description: `${title}의 교시별 시험 시간, 문항 수, 과목과 출처`,
-  };
+  });
 }
 
 export default async function RoundPage(props: PageProps<"/[exam]/[year]">) {
@@ -43,14 +46,7 @@ export default async function RoundPage(props: PageProps<"/[exam]/[year]">) {
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-6 break-keep">
-      <nav aria-label="위치">
-        <Link
-          href={examPath(round.examId)}
-          className="-ml-2 inline-flex min-h-12 items-center px-2 text-base text-neutral-700 underline underline-offset-4 dark:text-neutral-300"
-        >
-          {`← ${round.examName} 회차 목록`}
-        </Link>
-      </nav>
+      <Breadcrumb trail={roundTrail(round)} />
       <header className="flex flex-col gap-3">
         <h1 className="text-2xl font-bold tracking-tight">
           {`${roundTitle(round)} ${round.examName} 기출문제`}

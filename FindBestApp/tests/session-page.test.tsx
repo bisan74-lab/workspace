@@ -105,7 +105,7 @@ describe.each(SEGMENTS)("/gongin/2026/%s", (segment) => {
     expect(levels[0]).toBe(1);
     levels.slice(1).forEach((level, i) => expect(level).toBeLessThanOrEqual(levels[i] + 1));
 
-    expect(screen.getByRole("link", { name: /2026년 제37회 공인중개사/ }).getAttribute("href")).toBe("/gongin/2026");
+    expect(screen.getByRole("link", { name: "2026년 제37회" }).getAttribute("href")).toBe("/gongin/2026");
     const source = screen.getByRole("region", { name: "출처" });
     expect(source.textContent).toContain("「2026년 제37회 공인중개사 시험문제지」");
     expect(within(source).getByRole("link").getAttribute("href")).toBe(SOURCE_URL);
@@ -138,6 +138,8 @@ describe.each(SEGMENTS)("/gongin/2026/%s", (segment) => {
     );
     const numbers = Array.from({ length: COUNTS[segment] }, (_, i) => i + 1);
     expect(outside).toEqual([
+      "/",
+      "/gongin",
       "/gongin/2026",
       `/gongin/2026/${segment}/cbt`,
       ...numbers.map((number) => `/gongin/2026/${segment}/${number}`),

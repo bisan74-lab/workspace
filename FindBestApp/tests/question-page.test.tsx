@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import QuestionPage, * as questionPage from "@/app/[exam]/[year]/[session]/[number]/page";
 import type { Question, SessionFile } from "@/lib/content";
 import { questionDescription } from "@/lib/exams";
+import { SITE_NAME } from "@/lib/site";
 import {
   editJson,
   EXAM_ID,
@@ -141,15 +142,19 @@ describe("2026년의 문항 쪽 200개", () => {
     }
   });
 
-  test("교시 쪽의 그 자리, 푸는 화면, 앞 문항과 뒤 문항으로 간다. 교시를 넘어 잇지 않는다", () => {
+  test("위로 가는 자리마다, 교시 쪽의 그 자리, 푸는 화면, 앞 문항과 뒤 문항으로 간다. 교시를 넘어 잇지 않는다", () => {
     for (const { container, segment, count, question: { number } } of drawn) {
       const base = `/gongin/2026/${segment}`;
       const links = Array.from(container.querySelectorAll("a"), (link) => [link.textContent, link.getAttribute("href")]);
       expect(links).toEqual([
-        [`← ${NAMES[segment]} 문제 읽기`, `${base}#q-${number}`],
+        [SITE_NAME, "/"],
+        ["공인중개사", "/gongin"],
+        ["2026년 제37회", "/gongin/2026"],
+        [NAMES[segment], base],
         ...(number === 1 ? [] : [[`← 앞 문항 ${number - 1}번`, `${base}/${number - 1}`]]),
         ...(number === count ? [] : [[`뒤 문항 ${number + 1}번 →`, `${base}/${number + 1}`]]),
         [`${NAMES[segment]} 풀기`, `${base}/cbt`],
+        [`${NAMES[segment]} 문제 읽기`, `${base}#q-${number}`],
         ["큐넷(q-net.or.kr)", SOURCE_URL],
       ]);
     }

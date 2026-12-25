@@ -2,9 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessBadge } from "@/app/_components/access-badge";
+import { Breadcrumb } from "@/app/_components/breadcrumb";
 import {
+  examPath,
+  examTrail,
   findExam,
   listExams,
+  pageMetadata,
   passingLabel,
   questionCountLabel,
   roundPath,
@@ -22,10 +26,10 @@ export async function generateMetadata(props: PageProps<"/[exam]">): Promise<Met
   const { exam: examId } = await props.params;
   const exam = findExam(examId);
   if (exam === null) return {};
-  return {
+  return pageMetadata(examPath(exam.id), {
     title: `${exam.name} 기출문제`,
     description: `${exam.name} 기출문제의 회차 목록과 합격 기준`,
-  };
+  });
 }
 
 export default async function ExamPage(props: PageProps<"/[exam]">) {
@@ -35,14 +39,7 @@ export default async function ExamPage(props: PageProps<"/[exam]">) {
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-6 break-keep">
-      <nav aria-label="위치">
-        <Link
-          href="/"
-          className="-ml-2 inline-flex min-h-12 items-center px-2 text-base text-neutral-700 underline underline-offset-4 dark:text-neutral-300"
-        >
-          ← 홈
-        </Link>
-      </nav>
+      <Breadcrumb trail={examTrail(exam)} />
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold tracking-tight">{`${exam.name} 기출문제`}</h1>
         <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">

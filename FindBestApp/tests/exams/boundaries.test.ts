@@ -82,8 +82,8 @@ test("공공누리 마크 그림과 공단·큐넷의 로고 그림을 쓰지 �
   expect(shown(grep(["app"], /<img|next\/image|<svg|<picture|kogl|opentype|opencode/i))).toEqual([]);
 });
 
-test("글을 HTML로 넣는 곳이 없고, 브라우저 조각은 푸는 화면과 문항 쪽의 하나씩뿐이다", () => {
-  expect(shown(grep(["app", "lib"], /dangerouslySetInnerHTML/))).toEqual([]);
+test("글을 HTML로 넣는 곳은 구조화 데이터의 조각에 한 줄뿐이고, 브라우저 조각은 푸는 화면과 문항 쪽의 하나씩뿐이다", () => {
+  expect(grep(["app", "lib"], /dangerouslySetInnerHTML/).map((hit) => hit.file)).toEqual(["app/_components/breadcrumb.tsx"]);
   expect(grep(["app", "lib"], /["']use client["']/).map((hit) => hit.file)).toEqual([
     "app/_components/cbt/player.tsx",
     "app/_components/cbt/question-check.tsx",
@@ -148,17 +148,33 @@ test("교시 쪽·푸는 화면·문항 쪽으로 가는 링크는 쪽을 미리
     const lines = readFileSync(path.join(ROOT, hit.file), "utf8").split("\n").slice(hit.line, hit.line + 2);
     return { file: hit.file, href: lines[0].trim(), next: lines[1].trim() };
   });
-  const big = links.filter(({ href }) => /sessionPath|cbtPath|readPath|questionPath/.test(href));
+  const big = links.filter(({ href }) => /sessionPath|cbtPath|readPath|questionPath|\{path\}/.test(href));
   expect(big.map(({ file, href }) => `${file}: ${href}`)).toEqual([
-    "app/[exam]/[year]/[session]/[number]/page.tsx: href={`${sessionPath(round, session)}#q-${number}`}",
     "app/[exam]/[year]/[session]/[number]/page.tsx: href={questionPath(round, session, number - 1)}",
     "app/[exam]/[year]/[session]/[number]/page.tsx: href={questionPath(round, session, number + 1)}",
     "app/[exam]/[year]/[session]/[number]/page.tsx: href={cbtPath(round, session)}",
+    "app/[exam]/[year]/[session]/[number]/page.tsx: href={`${sessionPath(round, session)}#q-${number}`}",
     "app/[exam]/[year]/[session]/cbt/page.tsx: href={readPath}",
     "app/[exam]/[year]/[session]/page.tsx: href={cbtPath(round, session)}",
     "app/[exam]/[year]/[session]/page.tsx: href={questionPath(round, session, question.number)}",
     "app/[exam]/[year]/page.tsx: href={cbtPath(round, session)}",
     "app/[exam]/[year]/page.tsx: href={sessionPath(round, session)}",
+    "app/_components/breadcrumb.tsx: href={path}",
   ]);
   expect(big.map(({ next }) => next)).toEqual(big.map(() => "prefetch={false}"));
+});
+
+test("사이트의 주소를 읽는 곳은 lib/site.ts 하나이고, 코드에 적힌 주소는 큐넷과 schema.org와 예시뿐이다", () => {
+  const read = grep(["app", "lib"], /SITE_URL/).filter((hit) => hit.text.includes("process.env"));
+  expect(read.map((hit) => hit.file)).toEqual(["lib/site.ts"]);
+  const hosts = grep(["app", "lib"], /https?:\/\/[^\s"'`)]*[a-z]/).map((hit) => /https?:\/\/([\w.-]+)/.exec(hit.text)?.[1]);
+  expect(Array.from(new Set(hosts)).sort()).toEqual(["example.test", "schema.org", "www.q-net.or.kr"]);
+});
+
+test("모든 쪽이 메타데이터를 만드는 함수 하나를 쓰고, `robots`와 canonical을 스스로 적지 않는다", () => {
+  const pages = sourceFiles("app").filter((file) => path.basename(file) === "page.tsx");
+  expect(pages).toHaveLength(6);
+  const using = new Set(grep(["app"], /return pageMetadata\(/).map((hit) => hit.file));
+  expect(pages.filter((file) => !using.has(file))).toEqual([]);
+  expect(shown(grep(["app"], /robots:|alternates|canonical|metadataBase/))).toEqual([]);
 });

@@ -1,6 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { examPath, listExams, roundCountLabel } from "@/lib/exams";
-import { SITE_NAME } from "@/lib/site";
+import { examPath, listExams, pageMetadata, roundCountLabel } from "@/lib/exams";
+import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
+
+export function generateMetadata(): Metadata {
+  return pageMetadata("/", { title: { absolute: SITE_NAME }, description: SITE_DESCRIPTION });
+}
 
 export default function HomePage() {
   const exams = listExams();

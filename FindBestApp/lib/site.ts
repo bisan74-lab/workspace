@@ -1,5 +1,41 @@
-// 사이트 이름과 설명은 여기 한 곳에서만 정한다.
-// 지금 값은 임시다. 서비스 이름은 도메인과 함께 W-9에서 확정한다.
+// 사이트 이름과 설명, 사이트의 주소, 검색에 낼지를 정하는 스위치는 여기 한 곳에서만 정한다.
+// 이름은 임시다. 서비스 이름은 도메인과 함께 W-9에서 확정한다.
+// 이 모듈은 아무것도 가져오지 않는다.
 export const SITE_NAME = "국가전문자격 기출 CBT";
+/** 홈의 설명. 지금 있는 기능만 적는다. */
 export const SITE_DESCRIPTION =
-  "공인중개사 등 국가전문자격 기출문제를 실제 시험처럼 푸는 CBT";
+  "공인중개사 기출문제를 실제 시험처럼 시간을 재며 풀고, 과목별 점수와 틀린 문항을 확인하는 CBT";
+
+/**
+ * 문항 쪽(`/<종목>/<연도>/<차수>-<교시>/<번호>`)을 검색에 낼지. 기본값은 닫힘이다.
+ * 여는 조건은 둘이고 모두 갖춰야 한다:
+ *   1. 정답과 채점이 문항 쪽 안에 있다(W-4a에서 갖췄다).
+ *   2. 해설까지 기다릴지 사용자가 정했다(docs/backlog.md R-1의 ⓔ).
+ * 까닭: 남의 글을 옮긴 쪽 200개를 한꺼번에 내면 검색 엔진의 대량 생성 정책에 걸릴 수 있다(docs/facts.md W-4 분석 "질문 2").
+ * 열어도 `SITE_URL`이 없는 빌드는 색인되지 않는다.
+ */
+export const INDEX_QUESTION_PAGES: boolean = false;
+
+/**
+ * 사이트의 주소(`https://example.test` 꼴, 끝에 `/` 없음). 환경 변수 `SITE_URL`로 받고, 읽는 곳은 여기뿐이다.
+ * 없거나 빈 값이면 null이고, 그때는 색인되지 않는 빌드다. 쪽은 빌드 때 굳으므로 뜻이 있는 것은 빌드에 준 값이다.
+ * 어긋난 값이면 던진다(빌드가 실패한다). 받은 값에 비밀번호가 들었을 수 있어 오류 글에 되찍지 않는다.
+ */
+function siteUrl(): string | null {
+  const given = process.env.SITE_URL;
+  if (given === undefined || given === "") return null;
+  const origin = given.replace(/\/$/, "");
+  if (!origin.startsWith("https://") || !URL.canParse(origin) || new URL(origin).origin !== origin) {
+    throw new Error(
+      "환경 변수 SITE_URL이 잘못됐습니다. https://로 시작하고 도메인까지만 있는 주소여야 합니다(예: https://example.test). " +
+        "경로, 물음표, #, 계정은 받지 않습니다. 도메인은 소문자로 적고 한글 도메인은 xn-- 꼴로 적습니다.",
+    );
+  }
+  return origin;
+}
+
+/** `/`로 시작하는 주소를 절대 주소로 바꾼다. canonical·sitemap·구조화 데이터가 모두 이 글자를 그대로 쓴다. `SITE_URL`이 없으면 null. */
+export function absoluteUrl(path: string): string | null {
+  const url = siteUrl();
+  return url === null ? null : `${url}${path}`;
+}

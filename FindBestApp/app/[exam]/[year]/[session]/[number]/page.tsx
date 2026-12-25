@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Breadcrumb } from "@/app/_components/breadcrumb";
 import { QuestionCheck } from "@/app/_components/cbt/question-check";
 import { QuestionView } from "@/app/_components/question/question-view";
 import { SourceSection } from "@/app/_components/source-section";
@@ -10,9 +11,11 @@ import {
   findFreeAnswers,
   findFreeQuestion,
   freeQuestionParams,
+  pageMetadata,
   questionDescription,
   questionPath,
   questionTitle,
+  questionTrail,
   sessionPath,
   sessionTitle,
 } from "@/lib/exams";
@@ -30,13 +33,12 @@ export async function generateMetadata(props: PageProps<"/[exam]/[year]/[session
   const found = findFreeQuestion(exam, year, segment, number);
   if (found === null) return {};
   const { round, session, subjectName, question } = found;
-  return {
+  // 검색에 낼지는 lib/site.ts의 스위치가 정한다.
+  return pageMetadata(questionPath(round, session, question.number), {
     // 사이트 이름을 붙이지 않는다. 붙이면 40자를 넘는다.
     title: { absolute: `${questionTitle(round, session, question.number)} 기출문제` },
     description: questionDescription(session, subjectName, question),
-    // 검색에 낼지는 W-4b의 스위치가 정한다. 그 전에는 모두 닫아 둔다.
-    robots: { index: false },
-  };
+  });
 }
 
 const LINK =
@@ -53,15 +55,7 @@ export default async function QuestionPage(props: PageProps<"/[exam]/[year]/[ses
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-3 py-4 break-keep">
       <header className="flex flex-col gap-1">
-        <nav aria-label="위치">
-          <Link
-            href={`${sessionPath(round, session)}#q-${number}`}
-            prefetch={false}
-            className="inline-flex min-h-12 items-center text-base text-neutral-700 underline underline-offset-4 dark:text-neutral-300"
-          >
-            {`← ${sessionTitle(session)} 문제 읽기`}
-          </Link>
-        </nav>
+        <Breadcrumb trail={questionTrail(round, session, number)} />
         <h1 className="text-xl leading-snug font-bold tracking-tight">{questionTitle(round, session, number)}</h1>
         <p className="text-sm leading-snug text-neutral-600 dark:text-neutral-400">{subjectName}</p>
       </header>
@@ -96,9 +90,16 @@ export default async function QuestionPage(props: PageProps<"/[exam]/[year]/[ses
         <Link
           href={cbtPath(round, session)}
           prefetch={false}
-          className={`${LINK} col-span-2`}
+          className={`${LINK} col-start-1`}
         >
           {`${sessionTitle(session)} 풀기`}
+        </Link>
+        <Link
+          href={`${sessionPath(round, session)}#q-${number}`}
+          prefetch={false}
+          className={LINK}
+        >
+          {`${sessionTitle(session)} 문제 읽기`}
         </Link>
       </nav>
       <SourceSection round={round} />

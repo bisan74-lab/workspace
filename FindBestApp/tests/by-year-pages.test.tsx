@@ -45,7 +45,7 @@ const sessionProps = (year: string, session: string) => pageProps({ exam: EXAM_I
 
 /** 회차 쪽의 교시 칸마다: 이름, 시험 시간·문항 수, 과목과 번호 범위. 링크는 따로 본다(칸에 링크가 더 생길 수 있다). */
 function sessionCards(container: HTMLElement) {
-  return Array.from(container.querySelectorAll<HTMLElement>("ol > li"), (item) => ({
+  return Array.from(container.querySelectorAll<HTMLElement>("section > ol > li"), (item) => ({
     name: within(item).getByRole("heading", { level: 3 }).textContent,
     head: item.querySelector("p")?.textContent,
     subjects: within(item)

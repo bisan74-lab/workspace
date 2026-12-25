@@ -43,9 +43,9 @@ const SESSION_PATHS = ["/gongin/2026/1-1", "/gongin/2026/2-1", "/gongin/2026/2-2
 const SOLVE_PATHS = SESSION_PATHS.map((path) => `${path}/cbt`);
 const LOCKED_LINE = "이용권이 있어야 풀 수 있는 회차입니다.";
 
-/** 교시 목록의 항목들. 교시 목록은 쪽에서 하나뿐인 `<ol>`이다. */
+/** 교시 목록의 항목들. 교시 목록은 위치 표시를 빼면 쪽에서 하나뿐인 `<ol>`이다. */
 function sessionItems(container: HTMLElement): HTMLElement[] {
-  const lists = container.querySelectorAll("ol");
+  const lists = container.querySelectorAll("ol:not(nav ol)");
   expect(lists).toHaveLength(1);
   return Array.from(lists[0].children) as HTMLElement[];
 }
@@ -112,7 +112,7 @@ describe("무료 회차: 한 회차 폴더의 /gongin/2026", () => {
     expect(headings).toHaveLength(1);
     expect(headings[0].textContent).toBe("2026년 제37회 공인중개사 기출문제");
 
-    const back = screen.getByRole("link", { name: /공인중개사 회차 목록/ });
+    const back = screen.getByRole("link", { name: "공인중개사" });
     expect(back.getAttribute("href")).toBe("/gongin");
   });
 
@@ -177,11 +177,12 @@ describe("무료 회차: 한 회차 폴더의 /gongin/2026", () => {
     ]);
   });
 
-  test("링크는 종목 홈, 교시마다 푸는 화면과 교시 쪽, 큐넷뿐이고, 아직 없는 곳으로 가는 링크·버튼·그림과 쓰면 안 되는 표현이 없다", async () => {
+  test("링크는 홈, 종목 홈, 교시마다 푸는 화면과 교시 쪽, 큐넷뿐이고, 아직 없는 곳으로 가는 링크·버튼·그림과 쓰면 안 되는 표현이 없다", async () => {
     const { container } = render(await RoundPage(props("gongin", "2026")));
 
     const links = screen.getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/",
       "/gongin",
       ...SESSION_PATHS.flatMap((path, i) => [SOLVE_PATHS[i], path]),
       SOURCE_URL,
@@ -251,7 +252,7 @@ describe("잠긴 회차: 두 회차 폴더 T의 /gongin/2025", () => {
     expect(within(header as HTMLElement).getByText("이용권")).toBeDefined();
     expect(header?.textContent).not.toContain("무료");
     expect(screen.getAllByText(LOCKED_LINE)).toHaveLength(1);
-    expect(screen.getByRole("link", { name: /회차 목록/ }).getAttribute("href")).toBe("/gongin");
+    expect(screen.getByRole("link", { name: "공인중개사" }).getAttribute("href")).toBe("/gongin");
   });
 
   test("출처 표시의 값은 파일에서 온다(2025년 제36회로 나온다)", async () => {
@@ -271,7 +272,7 @@ describe("잠긴 회차: 두 회차 폴더 T의 /gongin/2025", () => {
     setExamsDir(two);
     const { container } = render(await RoundPage(props("gongin", "2025")));
 
-    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/gongin", SOURCE_URL]);
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/", "/gongin", SOURCE_URL]);
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(container.textContent).not.toMatch(FORBIDDEN_EXPRESSIONS);
     expect(container.textContent).not.toMatch(/준비 중|가격|결제|구매|판매|출시|예정|[0-9]원/);

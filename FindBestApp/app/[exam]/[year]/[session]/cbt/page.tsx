@@ -9,12 +9,14 @@ import { resultNotices } from "@/lib/attribution";
 import { progressKey } from "@/lib/cbt/progress";
 import {
   answersPath,
+  cbtPath,
   findExam,
   findFreeSession,
   type FreeSession,
   freeSessionParams,
   minutesLabel,
   numberRangeLabel,
+  pageMetadata,
   passingLabel,
   questionCountLabel,
   roundTitle,
@@ -40,12 +42,11 @@ export async function generateMetadata(props: PageProps<"/[exam]/[year]/[session
   const found = findFreeSession(exam, year, session);
   if (found === null) return {};
   const title = pageTitle(found);
-  return {
+  // 글이 교시 쪽과 같다. 검색에 내는 쪽의 목록에 없어 `noindex`가 붙고, 검색에는 교시 쪽만 나온다.
+  return pageMetadata(cbtPath(found.round, found.session), {
     title,
     description: `${title}. ${questionCountLabel(found.questions.length)}의 답을 고르고 이어서 풉니다.`,
-    // 글이 교시 쪽과 같다. 검색에는 교시 쪽만 나오게 한다.
-    robots: { index: false },
-  };
+  });
 }
 
 /** 시작 화면에 놓는 시험 시간·문항 수·과목과 시계의 안내. */

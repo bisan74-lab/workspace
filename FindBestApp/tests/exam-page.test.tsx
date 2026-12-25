@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import ExamPage, * as examPage from "@/app/[exam]/page";
+import { SITE_NAME } from "@/lib/site";
 import {
   ABSENT_FEATURES,
   FORBIDDEN_EXPRESSIONS,
@@ -36,8 +37,11 @@ afterEach(() => {
 
 const props = (exam: string) => pageProps({ exam });
 
+/** 회차 목록. 위치 표시의 목록과 가른다. */
+const roundList = () => within(screen.getByRole("region", { name: "회차" })).getByRole("list");
+
 describe("두 회차 폴더 T의 /gongin", () => {
-  test("h1이 하나이고 종목 이름이 들어 있다. 홈으로 가는 링크가 있다", async () => {
+  test("h1이 하나이고 종목 이름이 들어 있다. 위치 표시에 홈으로 가는 링크가 있다", async () => {
     setExamsDir(two);
     render(await ExamPage(props("gongin")));
 
@@ -45,7 +49,7 @@ describe("두 회차 폴더 T의 /gongin", () => {
     expect(headings).toHaveLength(1);
     expect(headings[0].textContent).toBe("공인중개사 기출문제");
 
-    const home = screen.getByRole("link", { name: /홈/ });
+    const home = within(screen.getByRole("navigation", { name: "위치" })).getByRole("link", { name: SITE_NAME });
     expect(home.getAttribute("href")).toBe("/");
   });
 
@@ -53,7 +57,7 @@ describe("두 회차 폴더 T의 /gongin", () => {
     setExamsDir(two);
     render(await ExamPage(props("gongin")));
 
-    const list = screen.getByRole("list");
+    const list = roundList();
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(2);
 
@@ -105,7 +109,7 @@ describe("두 회차 폴더 T의 /gongin", () => {
     expect(html.indexOf("2026년 제37회")).toBeLessThan(html.indexOf("2025년 제36회"));
 
     // 목록 항목(<li>)마다: 2026년에는 `무료`만, 2025년에는 `이용권`만 글자로 있다.
-    const items = html.match(/<li[\s>][\s\S]*?<\/li>/g) ?? [];
+    const items = html.slice(html.indexOf("<section")).match(/<li[\s>][\s\S]*?<\/li>/g) ?? [];
     expect(items).toHaveLength(2);
     expect(items[0]).toContain("2026년 제37회");
     expect(items[0]).toContain("무료");
@@ -140,7 +144,7 @@ describe("다른 폴더", () => {
     render(await ExamPage(props("gongin")));
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("공인중개사 기출문제");
-    const items = within(screen.getByRole("list")).getAllByRole("listitem");
+    const items = within(roundList()).getAllByRole("listitem");
     expect(items[0].textContent).toContain("무료");
     expect(items[0].textContent).not.toContain("이용권");
   });
@@ -149,7 +153,7 @@ describe("다른 폴더", () => {
     setExamsDir(makeOneRound(path.join(root, "one")));
     render(await ExamPage(props("gongin")));
 
-    const items = within(screen.getByRole("list")).getAllByRole("listitem");
+    const items = within(roundList()).getAllByRole("listitem");
     expect(items).toHaveLength(1);
     expect(items[0].textContent).toContain("2026년 제37회");
     expect(items[0].textContent).toContain("무료");
@@ -164,7 +168,7 @@ describe("다른 폴더", () => {
     setExamsDir(dir);
     const { container } = render(await ExamPage(props("gongin")));
 
-    const items = within(screen.getByRole("list")).getAllByRole("listitem");
+    const items = within(roundList()).getAllByRole("listitem");
     expect(items).toHaveLength(1);
     expect(items[0].textContent).toContain("2026년 제37회");
     expect(items[0].textContent).toContain("무료");

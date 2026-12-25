@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Breadcrumb } from "@/app/_components/breadcrumb";
 import { QuestionView } from "@/app/_components/question/question-view";
 import { SourceSection } from "@/app/_components/source-section";
 import {
@@ -10,11 +11,13 @@ import {
   freeSessionParams,
   minutesLabel,
   numberRangeLabel,
+  pageMetadata,
   questionCountLabel,
   questionPath,
-  roundPath,
   roundTitle,
+  sessionPath,
   sessionTitle,
+  sessionTrail,
 } from "@/lib/exams";
 
 // 교시 `/<종목>/<연도>/<차수>-<교시>`. 무료 회차의 교시만 빌드 때 미리 만들고, 목록에 없는 주소는 404다.
@@ -34,7 +37,10 @@ export async function generateMetadata(props: PageProps<"/[exam]/[year]/[session
   const found = findFreeSession(exam, year, session);
   if (found === null) return {};
   const title = pageTitle(found);
-  return { title, description: `${title} ${questionCountLabel(found.questions.length)}의 지문과 보기, 출처` };
+  return pageMetadata(sessionPath(found.round, found.session), {
+    title,
+    description: `${title} ${questionCountLabel(found.questions.length)}의 지문과 보기, 출처`,
+  });
 }
 
 export default async function SessionPage(props: PageProps<"/[exam]/[year]/[session]">) {
@@ -45,14 +51,7 @@ export default async function SessionPage(props: PageProps<"/[exam]/[year]/[sess
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-6 break-keep">
-      <nav aria-label="위치">
-        <Link
-          href={roundPath(round)}
-          className="-ml-2 inline-flex min-h-12 items-center px-2 text-base text-neutral-700 underline underline-offset-4 dark:text-neutral-300"
-        >
-          {`← ${roundTitle(round)} ${round.examName}`}
-        </Link>
-      </nav>
+      <Breadcrumb trail={sessionTrail(round, session)} />
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold tracking-tight">{pageTitle(found)}</h1>
         <p className="text-sm text-neutral-700 dark:text-neutral-300">

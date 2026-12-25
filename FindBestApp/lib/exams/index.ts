@@ -41,3 +41,13 @@ export {
   sessionSegment,
   sessionTitle,
 } from "./labels.ts";
+export {
+  type Crumb,
+  examTrail,
+  indexedPaths,
+  indexedUrl,
+  pageMetadata,
+  questionTrail,
+  roundTrail,
+  sessionTrail,
+} from "./search.ts";
