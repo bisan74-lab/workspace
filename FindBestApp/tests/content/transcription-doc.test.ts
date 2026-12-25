@@ -537,3 +537,84 @@ describe("첫 물결 뒤에 더한 잣대(C-2d 수용 기준 6)", () => {
     }
   });
 });
+
+/** 정답 파일의 `form`을 정하는 규칙. 두 문서와 `lib/content/types.ts`가 같은 말을 해야 한다(C-4f-1 수용 기준 8). */
+const FORM_RULE = [
+  "정답표가 맞는 문제지의 형이다",
+  "정답표에 형별이 적혀 있으면 그것을 적는다",
+  "문제지에도 정답표에도 없으면 null이다",
+  "문제지에만 있으면 표본 문항을 풀어 순서가 같음을 확인한 회차에서만 문제지의 형을 적고, 확인하지 못했으면 옮기지 말고 보고한다",
+  '2025년은 "A"다',
+];
+
+describe("2025년 제36회 준비물(C-4f-1 수용 기준 7·8)", () => {
+  test("렌더링과 순서: 2025년의 조각 크기, 머리 값과 구조 요약의 자리", () => {
+    const rendering = subsection("렌더링");
+    expect(rendering).toContain("1029 × 1070");
+    expect(rendering).toContain("1029 × 1186");
+    const order = section("순서와 산출물");
+    expect(order).toContain('2025년은 `docs/backlog.md` C-5c의 "머리 값"에서 베낀다');
+    expect(order).toContain("`content/structure/gongin/2025.json`");
+    expect(existsSync(path.join(ROOT, "content", "structure", "gongin", "2025.json"))).toBe(true);
+  });
+
+  test("구조 요약: 2025년으로도 확인함, 겹줄의 merged, 줄 넘김 밑줄의 규칙과 한계", () => {
+    const text = subsection("구조 요약");
+    for (const piece of [
+      "2026년 30쪽과 2025년 30쪽에서 눈으로 센 값과 한 쪽도 어긋나지 않았다",
+      "**`merged`가 `true`여도 병합 칸이 없을 수 있다.**",
+      "겹줄이 칸마다 끊겨",
+      "**줄 넘김 밑줄은 하나로 센다.**",
+      "같은 글상자 안에서 윗줄 밑줄이 그 글상자의 오른쪽 변 가까이에서 끝나고 바로 아랫줄 밑줄이 왼쪽 변 가까이에서 시작할 때만 잇는다",
+      "쪽이 아니라 그 글상자의 변에서 잰다",
+      "글상자 밖의 밑줄은 잇지 않는다",
+      "밑줄 수가 어긋나는 것으로 드러난다",
+      "옮긴 글을 고치지 말고 보고한다",
+      "`밑줄(윗줄에서 이어짐)`",
+    ]) {
+      expect(text, piece).toContain(piece);
+    }
+  });
+
+  test("보고할 것: 글상자 + 밖의 표는 적고, 나머지 형식 밖 구조와 보기의 열 머리글은 보고한다", () => {
+    const text = section("옮기지 말고 보고할 것");
+    expect(text).not.toContain("글상자·표가 2개 이상");
+    for (const piece of [
+      "글상자와 글상자 밖의 표가 위아래로 이어지면 원문 순서대로 `blocks`에 적는다(2025년 1차 1교시 16번: 글상자, 그 아래 표). 나란히 놓여 순서를 가릴 수 없으면 보고한다",
+      "글상자·표와 보기 사이에 글이 더 이어지는 것",
+      "그림·도형·그래프",
+      "묶음 문항",
+      "보기 안의 표·글상자",
+      "C-2e가 형식을 넓힐 때까지 보고한다",
+    ]) {
+      expect(text, piece).toContain(piece);
+    }
+  });
+
+  test("정답표: 2025년의 구역 셋이 그림 이름과 함께 표에 있다", () => {
+    const text = subsection("정답표 옮기기");
+    for (const [page, clip, size] of [
+      [1, "0.12 0.15 0.86 0.5", "1836 × 1228"],
+      [1, "0.12 0.515 0.86 0.87", "1836 × 1246"],
+      [2, "0.12 0.1 0.86 0.41", "1836 × 1088"],
+    ]) {
+      const name = `p0${page}-clip-${String(clip).replaceAll(" ", "-")}-300dpi.png`;
+      const row = text.split("\n").find((line) => line.includes(`| \`${name}\` | ${page} | \`${clip}\` |`));
+      expect(row, name).toContain(`| ${size} |`);
+    }
+  });
+
+  test("형별: 두 문서와 types.ts의 주석이 같은 말을 한다", () => {
+    const read = (...parts: string[]) => readFileSync(path.join(ROOT, ...parts), "utf8");
+    const plain = (text: string) => text.replace(/^\s*\* ?/gm, "").replaceAll("`", "").replace(/\s+/g, " ");
+    const types = read("lib", "content", "types.ts");
+    const sources = {
+      transcription: subsection("정답표 옮기기"),
+      format: read("docs", "content-format.md"),
+      types: types.slice(types.indexOf("export interface AnswersSession")),
+    };
+    for (const [name, text] of Object.entries(sources)) {
+      for (const piece of FORM_RULE) expect(plain(text), `${name}: ${piece}`).toContain(piece);
+    }
+  });
+});

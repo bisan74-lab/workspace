@@ -1,4 +1,5 @@
 // @vitest-environment node
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { validateSessionFile } from "@/lib/content";
 import type { SessionFile } from "@/lib/content";
@@ -15,6 +16,7 @@ import {
   type Draft,
   questionIndex,
   readJson,
+  ROOT,
   sampleDraft,
   STRUCTURE_MUTATIONS,
   STRUCTURE_PATH,
@@ -121,6 +123,74 @@ describe("커밋된 구조 요약(2026년 제37회)", () => {
     const otherPdf = findStructure(sample.source.sha256, "없는 문제지.pdf");
     expect(otherPdf.ok).toBe(false);
     if (!otherPdf.ok) expect(otherPdf.reason).toContain("없는 문제지.pdf");
+  });
+});
+
+describe("커밋된 구조 요약(2025년 제36회, C-4f-1 수용 기준 2·5)", () => {
+  const file = path.join(ROOT, "content", "structure", "gongin", "2025.json");
+  const sha256 = "540d822e940901ec55c49db3ac0ccd744ddd8ca1e833e10fff27b70d110a5551";
+  const names = [
+    "2025년 제36회 공인중개사 1차 1교시 문제지.pdf",
+    "2025년 제36회 공인중개사 2차 1교시 문제지.pdf",
+    "2025년 제36회 공인중개사 2차 2교시 문제지.pdf",
+  ];
+  const result = validateStructureFile(readJson(file));
+  if (!result.ok) throw new Error(`구조 요약이 형식에 어긋난다: ${JSON.stringify(result.errors)}`);
+  const older = result.value;
+
+  test("꼴이 맞고, 받은 파일의 이름과 SHA-256, PDF 이름 셋, 쪽수 12·12·6이 맞다", () => {
+    expect(older.kind).toBe("structure");
+    expect(older.download).toBe("2025년 제36회 공인중개사 시험문제지.zip");
+    expect(older.sha256).toBe(sha256);
+    expect(older.pdfs.map((pdf) => pdf.pdf)).toEqual(names);
+    expect(older.pdfs.map((pdf) => pdf.pages.length)).toEqual([12, 12, 6]);
+  });
+
+  test("쪽마다 글상자/밑줄이 눈으로 센 값과 같다(합계 31/37, 26/35, 13/19)", () => {
+    expect(older.pdfs.map((pdf) => pdf.pages.map((page) => `${page.boxes}/${page.underlines}`).join(", "))).toEqual([
+      "3/6, 1/1, 5/0, 3/2, 2/4, 3/2, 1/4, 3/5, 0/6, 3/3, 4/2, 3/2",
+      "3/3, 2/3, 5/3, 2/3, 2/3, 2/3, 1/3, 2/3, 1/2, 2/2, 2/2, 2/5",
+      "0/5, 4/0, 2/6, 2/4, 1/3, 4/1",
+    ]);
+    expect(older.pdfs.map((pdf) => sum(pdf, (page) => page.boxes))).toEqual([31, 26, 13]);
+    expect(older.pdfs.map((pdf) => sum(pdf, (page) => page.underlines))).toEqual([37, 35, 19]);
+  });
+
+  test("표는 1차 1교시 3쪽의 3 × 4 하나뿐이다(겹줄이 끊겨 있어 merged는 true)", () => {
+    const tables = older.pdfs.flatMap((pdf) =>
+      pdf.pages.flatMap((page) => sizes(pdf, page.page).map((size) => [pdf.pdf, page.page, size])),
+    );
+    expect(tables).toEqual([[names[0], 3, "3 × 4 true"]]);
+  });
+
+  test("과목 제목 상자는 과목이 시작하는 쪽에 1, 단 구분선은 쪽마다 1, other는 30쪽 모두 0이다", () => {
+    const titled = older.pdfs.map((pdf) => pdf.pages.filter((page) => page.subjectBoxes > 0));
+    expect(titled.map((pages) => pages.map((page) => [page.page, page.subjectBoxes]))).toEqual([
+      [
+        [1, 1],
+        [7, 1],
+      ],
+      [
+        [1, 1],
+        [7, 1],
+      ],
+      [[1, 1]],
+    ]);
+    const pages = older.pdfs.flatMap((pdf) => pdf.pages);
+    expect(pages).toHaveLength(30);
+    expect(pages.map((page) => page.columnRules)).toEqual(pages.map(() => 1));
+    expect(pages.map((page) => page.other)).toEqual(pages.map(() => 0));
+  });
+
+  test("source.sha256과 source.pdf로 찾으면 이 파일의 그 PDF가 나온다", () => {
+    names.forEach((name, index) => {
+      const found = findStructure(sha256, name);
+      expect(found.ok, name).toBe(true);
+      if (!found.ok) return;
+      expect(found.file).toBe(file);
+      expect(found.pdf).toEqual(older.pdfs[index]);
+    });
+    expect(findStructure(sha256, "2026년 제37회 공인중개사 1차 1교시 문제지.pdf").ok).toBe(false);
   });
 });
 

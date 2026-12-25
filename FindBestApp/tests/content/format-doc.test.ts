@@ -606,3 +606,55 @@ describe("수식 안 공백과 첫 물결 뒤에 더한 잣대(C-2d 수용 기�
     expect(last).toContain("낱말 사이의 아래쪽 값은 35px까지 내려간다(2차 1교시 23번 글상자 줄)");
   });
 });
+
+describe("2025년 문제지에 필요한 잣대(C-4f-1 수용 기준 9)", () => {
+  const manual = section.slice(section.indexOf("### 3."));
+  const item = (number: number): string => {
+    const found = manual.split("\n").filter((line) => line.startsWith(`${number}. **`));
+    if (found.length !== 1) throw new Error(`3의 ${number}번 줄이 ${found.length}개다`);
+    return found[0];
+  };
+
+  test.each([
+    {
+      number: 4,
+      pieces: ["글이 든 괄호의 말이다", "같은 문항의 줄 안에서 빈칸 괄호 앞을 띄었는지를 따르고, 없으면 같은 쪽의 줄 안, 거기에도 없으면 읽은 대로 적고 보고한다"],
+      examples: ["날부터 ( ㄴ )일", "일간신문에 ( ㄱ )회"],
+    },
+    {
+      number: 6,
+      pieces: ["기울인 수식 글꼴로 찍힌 낱글자 변수는 `$…$`에 적는다", "곧게 선 본문 글꼴의 영문자는 글로 적는다", "홀로 선 숫자는 수식 글꼴이어도 글로 적는다", "뒤의 틈은 3의 1대로다"],
+      examples: ["$X$축은", "$Y$축은", "X지역", "점포 A", "1이며"],
+    },
+    {
+      number: 14,
+      pieces: ["한 낱말의 글자 사이를 고르게 벌려 쓴 것은 붙인다", "`구 분`", "`headerCols`의 모서리 칸 잣대"],
+      examples: ["구분"],
+    },
+    {
+      number: 15,
+      pieces: ["열을 맞추려고 벌린 보기의 공백은 한 칸이다", "두 값의 경계가 사라지면 보고한다"],
+      examples: ["ㄱ: 3, ㄴ: 5"],
+    },
+    {
+      number: 16,
+      pieces: ["밑줄은 선이 덮은 글자까지 `<u>`에 넣는다", "따옴표를 덮었으면 따옴표도", "두 줄에 걸친 한 밑줄은 `<u>` 하나다"],
+      examples: ["<u>‘가나 다라’</u>", "‘<u>가나 다라</u>’"],
+    },
+  ])("3의 $number: 문구와 예가 있고 예는 검증기에 걸리지 않는다", ({ number, pieces, examples }) => {
+    const line = item(number);
+    for (const piece of pieces) expect(line, piece).toContain(piece);
+    for (const text of examples) {
+      expect(line, text).toContain(`\`${text}\``);
+      expect({ text, messages: stemMessages(text) }).toEqual({ text, messages: [] });
+    }
+  });
+
+  test("3의 4의 예는 2026년 2차 1교시 63번에 적힌 글이다", () => {
+    const session = readJson(path.join(ROOT, "content", "exams", "gongin", "2026", "2-1.json")) as Draft;
+    const question = session.questions.find((candidate: Draft) => candidate.number === 63);
+    const text = JSON.stringify(question.blocks);
+    expect(text).toContain("날부터 ( ㄴ )일");
+    expect(text).toContain("일간신문에 ( ㄱ )회");
+  });
+});

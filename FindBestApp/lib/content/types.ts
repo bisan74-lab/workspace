@@ -166,7 +166,11 @@ export type Answer = number[];
 export interface AnswersSession {
   stage: number;
   period: number;
-  /** 형별. 정답표에 형별 표시가 없으면 null. */
+  /**
+   * 형별. 이 정답표가 맞는 문제지의 형이다. 정답표에 형별이 적혀 있으면 그것을 적는다.
+   * 문제지에도 정답표에도 없으면 null이다. 문제지에만 있으면 표본 문항을 풀어 순서가 같음을 확인한 회차에서만
+   * 문제지의 형을 적고, 확인하지 못했으면 옮기지 말고 보고한다. 2025년은 "A"다(10문항 확인. docs/facts.md).
+   */
   form: "A" | "B" | null;
   /** `answers[i]`가 `i + 1`번의 정답이다. */
   answers: Answer[];
