@@ -240,6 +240,23 @@ describe("시계와 제출", () => {
     expect(run(open())).toBeNull();
   });
 
+  test("채점 결과는 제출한 풀이에만, 저장된 답으로 셈해 적는다", () => {
+    const grade = vi.fn(() => ({ correct: [1, 0], voidUnanswered: 0 }));
+    const store = open();
+    store.start(false);
+    store.choose(1, 4);
+    store.record(grade);
+    expect(grade).not.toHaveBeenCalled();
+    expect(run(store)).toEqual({ state: "untimed" });
+    store.submit();
+    store.record(grade);
+    expect(grade).toHaveBeenCalledWith({ 1: 4 });
+    expect(open().getSnapshot()).toMatchObject({
+      answers: { 1: 4 },
+      run: { state: "submitted", result: { correct: [1, 0], voidUnanswered: 0 } },
+    });
+  });
+
   test("다른 탭에서 제출했으면 알림이 오기 전에 고른 답도 받지 않는다", () => {
     const [a, b] = [open(), open()];
     a.start(false);

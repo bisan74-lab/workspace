@@ -5,12 +5,14 @@ export type {
   PublicExam,
   PublicRound,
   RoundSession,
+  SessionAnswers,
   UnpublishedRound,
 } from "./catalog.ts";
 export {
   EXAMS_DIR_ENV,
   ExamsFolderError,
   findExam,
+  findFreeAnswers,
   findFreeSession,
   findRound,
   freeSessionParams,
@@ -19,6 +21,7 @@ export {
 } from "./catalog.ts";
 export {
   accessLabel,
+  answersPath,
   cbtPath,
   examPath,
   minutesLabel,

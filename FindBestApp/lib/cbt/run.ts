@@ -1,3 +1,5 @@
+import type { Result } from "./grade.ts";
+
 // 시작한 풀이의 상태와 시계(W-2b-2). 지금 시각을 받는 순수 함수만 둔다. 시각과 길이는 모두 밀리초다.
 //
 // 시간은 벽시계로 잰다: 끝나는 때를 적어 두고 볼 때마다 지금 시각을 뺀다. 째깍 수를 세면 숨은 탭과 닫은 쪽에서 틀어진다.
@@ -11,8 +13,11 @@ export type Run =
   | { state: "over" }
   /** 처음부터 시간 없이 푸는 중. */
   | { state: "untimed" }
-  /** 제출함. `elapsed`는 시간을 잰 동안(멈춘 동안은 뺀다)이고, 시간 없이 풀었으면 null이다. `late`는 시간이 끝난 뒤 제출했는가. */
-  | { state: "submitted"; at: number; elapsed: number | null; late: boolean };
+  /**
+   * 제출함. `elapsed`는 시간을 잰 동안(멈춘 동안은 뺀다)이고, 시간 없이 풀었으면 null이다. `late`는 시간이 끝난 뒤 제출했는가.
+   * `result`는 채점한 것이다. 아직 채점하지 못했으면 없다.
+   */
+  | { state: "submitted"; at: number; elapsed: number | null; late: boolean; result?: Result };
 
 /** 남은 시간. 기기의 시계를 바꿔도 0보다 작거나 시험 시간보다 크지 않다. 시간을 재지 않는 상태면 null. */
 export function remaining(run: Run | null, now: number, limit: number): number | null {

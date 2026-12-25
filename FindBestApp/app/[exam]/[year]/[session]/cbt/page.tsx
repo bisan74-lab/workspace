@@ -3,14 +3,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Player } from "@/app/_components/cbt/player";
 import { QuestionView } from "@/app/_components/question/question-view";
+import { NoticeText } from "@/app/_components/notice-text";
 import { SourceSection } from "@/app/_components/source-section";
+import { resultNotices } from "@/lib/attribution";
 import { progressKey } from "@/lib/cbt/progress";
 import {
+  answersPath,
+  findExam,
   findFreeSession,
   type FreeSession,
   freeSessionParams,
   minutesLabel,
   numberRangeLabel,
+  passingLabel,
   questionCountLabel,
   roundTitle,
   sessionPath,
@@ -18,7 +23,8 @@ import {
 } from "@/lib/exams";
 
 // 푸는 화면 `/<종목>/<연도>/<차수>-<교시>/cbt`. 교시 쪽과 같이 무료 회차에만 있다.
-// 문항은 모두 서버에서 그려 HTML에 넣고, 브라우저 조각(`Player`)은 하나씩 보이며 고른 값만 듣는다. 정답은 보내지 않는다.
+// 문항은 모두 서버에서 그려 HTML에 넣고, 브라우저 조각(`Player`)은 하나씩 보이며 고른 값만 듣는다. 정답은 HTML에 넣지 않고,
+// 제출한 뒤에 `Player`가 정답 파일(`answers.json`)을 받아 채점한다.
 export const dynamicParams = false;
 
 export function generateStaticParams() {
@@ -67,7 +73,8 @@ function Intro({ minutes, questionCount, subjects }: FreeSession["session"]) {
 export default async function CbtPage(props: PageProps<"/[exam]/[year]/[session]/cbt">) {
   const { exam, year, session: segment } = await props.params;
   const found = findFreeSession(exam, year, segment);
-  if (found === null) notFound();
+  const passing = findExam(exam)?.passing;
+  if (found === null || passing === undefined) notFound();
   const { round, session, questions } = found;
   const storageKey = progressKey({ ...round, ...session });
   const readPath = sessionPath(round, session);
@@ -98,6 +105,29 @@ export default async function CbtPage(props: PageProps<"/[exam]/[year]/[session]
         minutes={session.minutes}
         subjects={session.subjects}
         intro={<Intro {...session} />}
+        answersPath={answersPath(round, session)}
+        stage={{
+          stage: session.stage,
+          passing,
+          passingText: passingLabel(passing),
+          sessions: round.sessions
+            .filter(({ stage }) => stage === session.stage)
+            .map(({ stage, period, minutes, subjects }) => ({
+              period,
+              storageKey: progressKey({ ...round, stage, period }),
+              minutes,
+              subjects,
+            })),
+        }}
+        notes={
+          <div className="flex flex-col gap-2 rounded-xl bg-neutral-100 p-4 text-sm leading-relaxed text-neutral-800 dark:bg-neutral-900 dark:text-neutral-200">
+            {resultNotices(round, session.stage).map((sentence, index) => (
+              <p key={index}>
+                <NoticeText sentence={sentence} />
+              </p>
+            ))}
+          </div>
+        }
         items={questions.map((question) => (
           <div key={question.number} className="flex flex-col gap-1">
             <p className="text-sm leading-snug text-neutral-600 dark:text-neutral-400">

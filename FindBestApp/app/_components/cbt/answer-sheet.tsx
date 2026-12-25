@@ -66,7 +66,7 @@ export function AnswerSheet({
           </section>
         ))}
         <div className="mt-4 flex gap-2">
-          <ResetButton label="처음부터" title="처음부터 풀까요?" onReset={onReset} />
+          <ResetButton label="처음부터" title="처음부터 풀까요?" erased="고른 답과 시간" onReset={onReset} />
           <button type="button" onClick={() => sheet.current?.close()} className={`${BUTTON} flex-1`}>
             닫기
           </button>

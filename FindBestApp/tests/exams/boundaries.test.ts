@@ -66,9 +66,10 @@ test("출처의 글은 한 곳(lib/attribution.ts)에만 있다", () => {
   expect(Array.from(files)).toEqual(["lib/attribution.ts"]);
 });
 
-test("미리 만들지 않은 주소를 요청 때 그리지 않는다는 설정이 네 쪽 파일에 한 줄씩 있다", () => {
+test("미리 만들지 않은 주소를 요청 때 그리지 않는다는 설정이 쪽 파일 넷과 정답 파일에 한 줄씩 있다", () => {
   const hits = grep(["app"], /dynamicParams/);
   expect(hits.map((hit) => `${hit.file}: ${hit.text}`)).toEqual([
+    "app/[exam]/[year]/[session]/answers.json/route.ts: export const dynamicParams = false;",
     "app/[exam]/[year]/[session]/cbt/page.tsx: export const dynamicParams = false;",
     "app/[exam]/[year]/[session]/page.tsx: export const dynamicParams = false;",
     "app/[exam]/[year]/page.tsx: export const dynamicParams = false;",
@@ -106,8 +107,10 @@ test("브라우저로 가는 모듈에 문항을 그리는 코드와 읽기 계�
     "app/_components/cbt/clock.tsx",
     "app/_components/cbt/dialog.tsx",
     "app/_components/cbt/player.tsx",
+    "app/_components/cbt/result.tsx",
     "app/_components/cbt/submit.tsx",
     "app/_components/question/marks.ts",
+    "lib/cbt/grade.ts",
     "lib/cbt/progress.ts",
     "lib/cbt/run.ts",
     "lib/cbt/store.ts",
@@ -117,6 +120,11 @@ test("브라우저로 가는 모듈에 문항을 그리는 코드와 읽기 계�
 test("문항을 내는 함수는 교시 쪽과 푸는 화면만 부른다", () => {
   const files = new Set(grep(["app"], /findFreeSession/).map((hit) => hit.file));
   expect(Array.from(files)).toEqual(["app/[exam]/[year]/[session]/cbt/page.tsx", "app/[exam]/[year]/[session]/page.tsx"]);
+});
+
+test("정답을 내는 함수는 정답 파일만 부른다", () => {
+  const files = new Set(grep(["app"], /findFreeAnswers/).map((hit) => hit.file));
+  expect(Array.from(files)).toEqual(["app/[exam]/[year]/[session]/answers.json/route.ts"]);
 });
 
 test("교시 쪽과 푸는 화면으로 가는 링크는 쪽을 미리 받지 않는다(문항의 글이 모두 든 큰 쪽이다)", () => {

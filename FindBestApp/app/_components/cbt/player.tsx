@@ -2,17 +2,18 @@
 
 import { type ChangeEvent, type FocusEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { clockLabel, elapsedLabel, type Run } from "@/lib/cbt/run";
+import { clockLabel } from "@/lib/cbt/run";
 import { createProgressStore } from "@/lib/cbt/store";
 import type { Subject } from "@/lib/content";
 import { AnswerSheet } from "./answer-sheet";
 import { BUTTON } from "./button";
 import { Clock } from "./clock";
 import { ResetButton } from "./dialog";
+import { ResultView, type Stage } from "./result";
 import { SubmitButton } from "./submit";
 
-// 푸는 화면에서 브라우저가 맡는 일(W-2b-1, W-2b-2): 고른 답 듣기, 한 문항씩 보이기, 답안 표, 저장, 시계, 제출.
-// 화면은 넷이다: 시작, 문항, 멈춤, 제출함. 문항은 늘 HTML에 있고 다른 화면에서는 숨긴다.
+// 푸는 화면에서 브라우저가 맡는 일(W-2b-1, W-2b-2, W-3a): 고른 답 듣기, 한 문항씩 보이기, 답안 표, 저장, 시계, 제출, 채점.
+// 화면은 넷이다: 시작, 문항, 멈춤, 결과. 문항은 늘 HTML에 있고 다른 화면에서는 숨긴다.
 // 문항은 서버에서 그려진 것을 받는다. 문항의 글과 수식 변환기는 여기로 가져오지 않는다.
 
 /** 라디오의 `name`(`q-<번호>`)에서 문항 번호를 꺼낸다. */
@@ -24,7 +25,7 @@ function radios(form: HTMLFormElement | null, selector = "input[type=radio]"): H
   return Array.from(form?.querySelectorAll<HTMLInputElement>(selector) ?? []);
 }
 
-/** 문항 대신 보이는 화면(시작, 멈춤, 제출함) 하나. 바뀔 때 초점이 제목으로 간다. */
+/** 문항 대신 보이는 화면(시작, 멈춤, 결과) 하나. 바뀔 때 초점이 제목으로 간다. */
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section data-panel="" aria-labelledby="panel-heading" className="flex flex-col gap-4">
@@ -36,19 +37,15 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** 걸린 시간의 글. */
-function elapsedText({ elapsed, late }: Extract<Run, { state: "submitted" }>): string {
-  if (elapsed === null) return "시간 없이 풀었습니다.";
-  const text = `걸린 시간 ${elapsedLabel(elapsed)}`;
-  return late ? `${text}. 시험 시간이 끝난 뒤에 제출해 시험 시간으로 적었습니다.` : text;
-}
-
 export function Player({
   storageKey,
   minutes,
   subjects,
   intro,
   items,
+  answersPath,
+  stage,
+  notes,
   children,
 }: {
   storageKey: string;
@@ -59,6 +56,12 @@ export function Player({
   intro: ReactNode;
   /** 서버에서 그린 문항. 번호 순이고 1번부터다. */
   items: readonly ReactNode[];
+  /** 정답 파일의 주소. 제출한 뒤에만 받는다. */
+  answersPath: string;
+  /** 합격 기준을 함께 보는 차수. */
+  stage: Stage;
+  /** 결과 화면에 놓는 글(공단의 채점이 아니라는 말, 정답의 출처). */
+  notes: ReactNode;
   /** 문항과 아래 단추 줄 사이에 놓는 것(출처 표시). */
   children: ReactNode;
 }) {
@@ -152,11 +155,27 @@ export function Player({
         </Panel>
       ) : null}
       {run?.state === "submitted" ? (
-        <Panel title="제출했습니다">
-          <p className="tabular-nums">{`답한 문항 ${answered}개, 답하지 않은 문항 ${items.length - answered}개`}</p>
-          <p className="leading-relaxed tabular-nums">{elapsedText(run)}</p>
-          <div className="flex">
-            <ResetButton label="다시 풀기" title="다시 풀까요?" onReset={() => show(store.reset)} />
+        <Panel title="채점 결과">
+          <ResultView
+            key={run.at}
+            run={run}
+            answers={answers}
+            total={items.length}
+            store={store}
+            answersPath={answersPath}
+            storageKey={storageKey}
+            subjects={subjects}
+            stage={stage}
+            notes={notes}
+            show={show}
+          />
+          <div className="flex pb-4">
+            <ResetButton
+              label="다시 풀기"
+              title="다시 풀까요?"
+              erased="채점 결과, 고른 답, 시간"
+              onReset={() => show(store.reset)}
+            />
           </div>
         </Panel>
       ) : null}

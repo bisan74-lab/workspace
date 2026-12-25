@@ -1,3 +1,4 @@
+import type { Result } from "./grade.ts";
 import type { Run } from "./run.ts";
 
 // 풀이 하나(교시 하나의 답과 자리와 시계)를 저장하는 글의 꼴(W-2b-1, W-2b-2).
@@ -44,8 +45,16 @@ function isMs(value: unknown, max = Number.MAX_SAFE_INTEGER): value is number {
   return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
 }
 
+/** 저장된 채점 결과를 읽는다. 답에서 다시 셈할 수 있는 값이라, 어긋나면 풀이를 버리지 않고 채점하지 않은 것으로 읽는다. */
+function parseResult(value: unknown, questionCount: number): Result | undefined {
+  if (!isRecord(value) || !Array.isArray(value.correct)) return undefined;
+  const counts: unknown[] = [...value.correct, value.voidUnanswered];
+  if (!counts.every((count): count is number => count === 0 || isIntegerIn(count, questionCount))) return undefined;
+  return { correct: counts.slice(0, -1), voidUnanswered: counts[counts.length - 1] };
+}
+
 /** 저장된 `run`을 읽는다. 어긋나면 undefined. */
-function parseRun(value: unknown, limit: number): Run | null | undefined {
+function parseRun(value: unknown, questionCount: number, limit: number): Run | null | undefined {
   if (value === null) return null;
   if (!isRecord(value)) return undefined;
   const { state, endsAt, left, at, elapsed, late } = value;
@@ -57,9 +66,11 @@ function parseRun(value: unknown, limit: number): Run | null | undefined {
     case "over":
     case "untimed":
       return { state };
-    case "submitted":
+    case "submitted": {
       if (!isMs(at) || !(elapsed === null || isMs(elapsed, limit)) || typeof late !== "boolean") return undefined;
-      return { state, at, elapsed, late };
+      const result = parseResult(value.result, questionCount);
+      return { state, at, elapsed, late, ...(result === undefined ? {} : { result }) };
+    }
     default:
       return undefined;
   }
@@ -80,7 +91,7 @@ export function parseProgress(text: string | null, questionCount: number, limit:
   }
   if (!isRecord(data) || !isRecord(data.answers)) return null;
   if (data.v !== VERSION && data.v !== VERSION_WITHOUT_RUN) return null;
-  const run = data.v === VERSION_WITHOUT_RUN ? null : parseRun(data.run, limit);
+  const run = data.v === VERSION_WITHOUT_RUN ? null : parseRun(data.run, questionCount, limit);
   if (run === undefined) return null;
   if (!isIntegerIn(data.current, questionCount)) return null;
   const answers: Record<number, number> = {};

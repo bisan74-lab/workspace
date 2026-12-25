@@ -30,7 +30,18 @@ export function Dialog({
 }
 
 /** 풀이를 지우는 단추와 그 확인 창. 지우면 시작 화면으로 바뀌어 이 단추와 창이 함께 사라진다. */
-export function ResetButton({ label, title, onReset }: { label: string; title: string; onReset: () => void }) {
+export function ResetButton({
+  label,
+  title,
+  erased,
+  onReset,
+}: {
+  label: string;
+  title: string;
+  /** 지워지는 것. `…을 모두 지우고`로 이어진다. */
+  erased: string;
+  onReset: () => void;
+}) {
   const confirm = useRef<HTMLDialogElement>(null);
   return (
     <>
@@ -39,7 +50,7 @@ export function ResetButton({ label, title, onReset }: { label: string; title: s
       </button>
       <Dialog ref={confirm} title={title}>
         <p className="mt-2 leading-relaxed break-keep">
-          이 교시에서 고른 답과 시간을 모두 지우고 시작 화면으로 갑니다. 지운 답은 되돌릴 수 없습니다.
+          {`이 교시의 ${erased}을 모두 지우고 시작 화면으로 갑니다. 지운 것은 되돌릴 수 없습니다.`}
         </p>
         <div className="mt-4 flex gap-2">
           <button type="button" onClick={() => confirm.current?.close()} className={`${BUTTON} flex-1`}>

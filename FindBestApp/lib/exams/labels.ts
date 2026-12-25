@@ -77,3 +77,11 @@ export function cbtPath(
 ): string {
   return `${sessionPath(round, session)}/cbt`;
 }
+
+/** 정답 파일의 주소 `/<종목>/<연도>/<차수>-<교시>/answers.json`. 푸는 화면이 제출한 뒤에만 받는다. */
+export function answersPath(
+  round: { examId: string; year: number },
+  session: { stage: number; period: number },
+): string {
+  return `${sessionPath(round, session)}/answers.json`;
+}

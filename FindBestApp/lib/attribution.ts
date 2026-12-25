@@ -29,13 +29,23 @@ interface ExamSourceDetails {
   author: string;
   /** 큐넷에서 원본을 받을 수 있는 곳의 이름. */
   archive: string;
+  /** 그 차수의 결과 화면에만 붙는 말(차수 → 문장). 우리 판정에 넣지 않은 규칙을 알린다. */
+  stageNotes: Readonly<Record<number, string | undefined>>;
 }
 
 // 종목에 딸린 값인데 종목 정의·교시 파일에 아직 칸이 없어 여기에 적는다.
 // 값은 큐넷의 공인중개사 공지 "공공누리 적용 알림(2013년부터)"의 첨부에서 확인했다(확인 2026-12-24).
 // 다른 종목의 공지는 보지 않았다. 둘째 종목을 더하기 전에 종목 정의로 옮긴다(docs/backlog.md W-1 "(사이클 10)").
 const EXAM_SOURCE_DETAILS: Record<string, ExamSourceDetails | undefined> = {
-  gongin: { author: "인문교육출제부", archive: "자격별 자료실" },
+  gongin: {
+    author: "인문교육출제부",
+    archive: "자격별 자료실",
+    // 공인중개사법 시행령 제5조 제3항과 2026년 시행계획 공고(docs/facts.md "질문 6. 채점의 사실").
+    // 1차를 면제받은 사람이 있어 판정에는 넣지 않는다.
+    stageNotes: {
+      2: "실제 시험에서 1차와 2차를 함께 본 경우, 1차에 합격하지 못하면 2차는 무효입니다. 여기의 판정에는 넣지 않았습니다.",
+    },
+  },
 };
 
 /** 출처 표시에 넣을 회차의 값. 모두 회차 폴더의 파일에서 온다. */
@@ -54,19 +64,24 @@ function subjectParticle(word: string): string {
   return code % 28 === 0 ? "가" : "이";
 }
 
+/** 종목에 딸린 값. 없는 종목이면 던진다(출처 표시의 한 칸을 비운 채 화면을 내지 않는다). */
+function sourceDetails(examId: string): ExamSourceDetails {
+  const details = EXAM_SOURCE_DETAILS[examId];
+  if (details === undefined) {
+    throw new Error(
+      `출처 표시에 적을 작성자와 자료실 이름이 없는 종목입니다(${examId}). lib/attribution.ts에 값을 확인해 넣습니다`,
+    );
+  }
+  return details;
+}
+
 /**
  * 회차 쪽의 출처 표시. 문장 둘이다.
  * 기관, 저작물 이름(시험문제지·최종정답), 작성 연도, 유형, 작성자, 옮겨 적은 자료라는 말 /
  * 원본이 있는 곳과 그리로 가는 링크, 무료로 받을 수 있다는 말.
- * 작성자 값이 없는 종목이면 던진다(출처 표시의 한 칸을 비운 채 화면을 내지 않는다).
  */
 export function sourceNotice(round: SourceNoticeRound): NoticeSentence[] {
-  const details = EXAM_SOURCE_DETAILS[round.examId];
-  if (details === undefined) {
-    throw new Error(
-      `출처 표시에 적을 작성자와 자료실 이름이 없는 종목입니다(${round.examId}). lib/attribution.ts에 값을 확인해 넣습니다`,
-    );
-  }
+  const details = sourceDetails(round.examId);
   const work = `${round.year}년 제${round.round}회 ${round.examName}`;
   const publisher = `${round.publisher}${subjectParticle(round.publisher)}`;
   return [
@@ -94,6 +109,19 @@ export function questionSource(
 ): string {
   const work = `${round.year}년 제${round.round}회 ${round.examName}`;
   return `출처: ${work} ${sessionTitle(session)} ${number}번, ${round.publisher}`;
+}
+
+/** 결과 화면의 글: 공단의 채점이 아니라는 말, 정답의 출처와 큐넷 링크, 그 차수에만 붙는 말(있을 때). */
+export function resultNotices(round: SourceNoticeRound, stage: number): NoticeSentence[] {
+  const stageNote = sourceDetails(round.examId).stageNotes[stage];
+  return [
+    ...(stageNote === undefined ? [] : [[{ text: stageNote }]]),
+    [{ text: `점수와 판정은 이 사이트가 셈한 것입니다. ${round.publisher}의 공식 채점 결과가 아닙니다.` }],
+    [
+      { text: `정답의 출처: ${round.year}년 제${round.round}회 ${round.examName} 최종정답, ${round.publisher} ` },
+      SOURCE_SITE_LINK,
+    ],
+  ];
 }
 
 /** 모든 쪽의 꼬리말. 문장 셋이다: 운영 주체가 공단이 아니다 / 옮겨 적은 자료라 원문과 다를 수 있다 / 공식 자료는 큐넷에서 확인한다. */

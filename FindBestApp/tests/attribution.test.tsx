@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import { SiteFooter } from "@/app/_components/site-footer";
 import RootLayout from "@/app/layout";
 import NotFound from "@/app/not-found";
-import { FOOTER_NOTICES, type NoticeSentence, SOURCE_SITE_URL, sourceNotice } from "@/lib/attribution";
+import { FOOTER_NOTICES, type NoticeSentence, resultNotices, SOURCE_SITE_URL, sourceNotice } from "@/lib/attribution";
 import { FORBIDDEN_EXPRESSIONS } from "./exams/helpers";
 
 // 출처 표시와 꼬리말의 글(W-1 수용 기준 10). 글은 lib/attribution.ts 한 곳에 있다.
@@ -92,9 +92,27 @@ describe("회차의 출처 표시", () => {
   });
 });
 
+describe("결과 화면의 글", () => {
+  test("공단의 공식 채점이 아니라는 말과 정답의 출처, 큐넷 링크가 있다", () => {
+    const notices = resultNotices(ROUND, 1);
+    expect(notices.map(sentenceText)).toEqual([
+      "점수와 판정은 이 사이트가 셈한 것입니다. 한국산업인력공단의 공식 채점 결과가 아닙니다.",
+      "정답의 출처: 2026년 제37회 공인중개사 최종정답, 한국산업인력공단 큐넷(q-net.or.kr)",
+    ]);
+    expect(notices.flat().flatMap(({ href }) => href ?? [])).toEqual([SOURCE_SITE_URL]);
+  });
+
+  test("1차에 떨어지면 2차가 무효라는 말은 2차에만 붙는다", () => {
+    expect(resultNotices(ROUND, 2).map(sentenceText)).toEqual([
+      "실제 시험에서 1차와 2차를 함께 본 경우, 1차에 합격하지 못하면 2차는 무효입니다. 여기의 판정에는 넣지 않았습니다.",
+      ...resultNotices(ROUND, 1).map(sentenceText),
+    ]);
+  });
+});
+
 describe("쓰면 안 되는 표현", () => {
-  test("꼬리말과 출처 표시의 글에 없다", () => {
-    for (const sentence of [...FOOTER_NOTICES, ...sourceNotice(ROUND)]) {
+  test("꼬리말과 출처 표시와 결과 화면의 글에 없다", () => {
+    for (const sentence of [...FOOTER_NOTICES, ...sourceNotice(ROUND), ...resultNotices(ROUND, 2)]) {
       expect(sentenceText(sentence)).not.toMatch(FORBIDDEN_EXPRESSIONS);
     }
   });

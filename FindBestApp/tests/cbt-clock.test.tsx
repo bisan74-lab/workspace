@@ -37,10 +37,13 @@ beforeEach(() => {
   window.localStorage.clear();
   vi.useFakeTimers();
   at(0);
+  // 채점은 `cbt-result.test.tsx`가 본다. 여기서는 정답이 오지 않은 채로 둔다.
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
 });
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   setExamsDir(null);
 });
@@ -272,7 +275,7 @@ describe("제출", () => {
     expect(stored().run.state).toBe("running");
   });
 
-  test("제출하면 답을 고칠 수 없고, 다시 열어도 제출된 화면이다. 다시 풀기는 확인을 받고 지운다", async () => {
+  test("제출하면 답을 고칠 수 없고, 다시 열어도 결과 화면이다. 다시 풀기는 확인을 받고 지운다", async () => {
     let container = await load();
     press("시간 재고 풀기");
     pick(container, 1, 4);
@@ -284,10 +287,13 @@ describe("제출", () => {
     container = await reopen();
     expect(visible(container)).toEqual([]);
     expect(panel(container)).toContain("답한 문항 1개, 답하지 않은 문항 79개걸린 시간 40분 5초");
-    expect(container.textContent).not.toMatch(/채점|정답|점수/);
-    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/gongin/2016/1-1"]);
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/gongin/2016/1-1",
+      "https://www.q-net.or.kr/",
+    ]);
     expect(screen.getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["다시 풀기"]);
     press("다시 풀기");
+    expect(dialog()?.textContent).toContain("이 교시의 채점 결과, 고른 답, 시간을 모두 지우고");
     press("돌아가기");
     expect(stored().answers).toEqual({ 1: 4 });
     press("다시 풀기");
@@ -302,7 +308,7 @@ describe("제출", () => {
     const run = { state: "submitted", at: START, elapsed: 1000, late: false };
     window.localStorage.setItem(KEY, JSON.stringify({ ...stored(), run }));
     act(() => void window.dispatchEvent(new StorageEvent("storage", { key: KEY })));
-    expect(panel(container)).toContain("제출했습니다");
+    expect(panel(container)).toContain("채점 결과");
     expect(visible(container)).toEqual([]);
   });
 });

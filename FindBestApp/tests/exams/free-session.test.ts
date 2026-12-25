@@ -15,10 +15,10 @@ import {
   UNPUBLISHED_SHAPES,
 } from "./helpers";
 
-// 문항을 내는 함수(W-2a 수용 기준 8·9): 무료 회차의 것만 내고, 정답은 내지 않는다.
+// 문항을 내는 함수(W-2a 수용 기준 8·9)와 정답을 내는 함수(W-3a 수용 기준 1·2): 무료 회차의 것만 낸다. 문항에 정답을 섞지 않는다.
 // 잠긴 회차는 글마다 표식을 붙인 지어낸 2025년(`L`)이다. 두 회차의 글이 달라야 새는 것을 가릴 수 있다.
 
-const { findFreeSession } = exams;
+const { findFreeAnswers, findFreeSession } = exams;
 
 let root = "";
 let locked = "";
@@ -80,6 +80,26 @@ describe("무료 회차", () => {
   });
 });
 
+describe("정답", () => {
+  test.each([
+    ["1-1", 0, 80],
+    ["2-1", 1, 80],
+    ["2-2", 2, 40],
+  ])("2026/%s의 정답이 정답 파일의 그 교시와 같다", (segment, index, count) => {
+    setExamsDir(locked);
+    const file = JSON.parse(readFileSync(path.join(locked, EXAM_ID, "2026", "answers.json"), "utf8"));
+    const answers = findFreeAnswers(EXAM_ID, "2026", segment);
+    expect(answers).toHaveLength(count);
+    expect(answers).toEqual(file.sessions[index].answers);
+  });
+
+  test.each(["1-1", "2-1", "2-2"])("잠긴 회차 2025/%s의 정답은 주지 않는다", (segment) => {
+    setExamsDir(locked);
+    expect(exams.findRound(EXAM_ID, "2025")?.free).toBe(false);
+    expect(findFreeAnswers(EXAM_ID, "2025", segment)).toBeNull();
+  });
+});
+
 describe("잠긴 회차", () => {
   test.each(["1-1", "2-1", "2-2"])("2025/%s는 회차 쪽이 있어도 문항을 주지 않는다", (segment) => {
     setExamsDir(locked);
@@ -119,7 +139,10 @@ describe("잠긴 회차", () => {
     const dir = makeLockedRound(path.join(root, `shape-${name}`));
     apply(dir);
     setExamsDir(dir);
-    for (const segment of ["1-1", "2-1", "2-2"]) expect(findFreeSession(EXAM_ID, "2025", segment)).toBeNull();
+    for (const segment of ["1-1", "2-1", "2-2"]) {
+      expect(findFreeSession(EXAM_ID, "2025", segment)).toBeNull();
+      expect(findFreeAnswers(EXAM_ID, "2025", segment)).toBeNull();
+    }
   });
 });
 
@@ -135,4 +158,5 @@ test.each([
 ])("없는 교시 /%s/%s/%s는 null이다", (exam, year, segment) => {
   setExamsDir(locked);
   expect(findFreeSession(exam, year, segment)).toBeNull();
+  expect(findFreeAnswers(exam, year, segment)).toBeNull();
 });

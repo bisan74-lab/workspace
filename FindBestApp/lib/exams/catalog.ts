@@ -15,11 +15,11 @@ import { sessionSegment } from "./labels.ts";
 import { folderSignature, listJsonFiles, readExamsFolder } from "./read-folder.ts";
 
 // 콘텐츠 읽기 계층(W-1). 회차 폴더를 읽어 화면이 쓸 값만 낸다: 종목, 공개 회차, 교시(시험 시간·문항 수·과목), 무료 여부,
-// 무료 회차의 문항(W-2a). 화면(app/)은 회차 폴더를 직접 읽지 않고 이 모듈만 부른다.
+// 무료 회차의 문항(W-2a)과 정답(W-3a). 화면(app/)은 회차 폴더를 직접 읽지 않고 이 모듈만 부른다.
 //
 // 문항의 글(지문·보기)을 내는 함수는 `findFreeSession` 하나이고, 무료 회차의 것만 낸다. 잠긴 회차의 문항은 어떤 함수도
 // 내지 않는다(미리 만든 쪽은 HTML과 RSC 자료 두 벌로 나가므로 화면에서 가려서는 막지 못한다).
-// 정답은 무료 회차의 것도 내지 않는다.
+// 정답을 내는 함수도 `findFreeAnswers` 하나이고 같은 판정(`findFreePlace`)을 거친다.
 //
 // 읽는 폴더: 환경 변수 `CONTENT_EXAMS_DIR`가 있으면 그 폴더, 없으면 저장소의 회차 폴더.
 // 쪽은 빌드 때 미리 만들어지므로 뜻이 있는 것은 빌드에 준 값이다.
@@ -78,6 +78,9 @@ export interface FreeSession {
   /** 번호 순. 교시 파일의 `questions` 그대로다. */
   questions: readonly Question[];
 }
+
+/** 한 교시의 정답. 문항 번호 순이고, 문항마다 맞는 것으로 치는 보기 번호들이다(하나, 복수 정답, 전항 정답). */
+export type SessionAnswers = AnswersFile["sessions"][number]["answers"];
 
 /** 화면에 내지 않는 연도 폴더와 그 까닭. */
 export interface UnpublishedRound {
@@ -228,6 +231,8 @@ interface Loaded {
   catalog: ExamCatalog;
   /** 공개 회차의 교시 파일. 이 모듈 밖으로 내지 않는다(잠긴 회차의 것도 들어 있다). 열쇠는 `fileKey`. */
   files: ReadonlyMap<string, SessionFile>;
+  /** 공개 회차의 교시마다 정답. `files`와 같이 잠긴 회차의 것도 들어 있어 이 모듈 밖으로 내지 않는다. */
+  answers: ReadonlyMap<string, SessionAnswers>;
 }
 
 function fileKey(examId: string, year: number, session: { stage: number; period: number }): string {
@@ -237,6 +242,7 @@ function fileKey(examId: string, year: number, session: { stage: number; period:
 /** 검사를 통과한 폴더의 파일들로 목록을 만든다. 이 함수는 파일을 읽지 않는다. */
 function buildCatalog(entries: readonly FolderEntry[]): Loaded {
   const sessionFiles = new Map<string, SessionFile>();
+  const answers = new Map<string, SessionAnswers>();
   const byExam = new Map<string, FolderEntry[]>();
   for (const entry of entries) {
     const id = entry.segments[0];
@@ -275,6 +281,9 @@ function buildCatalog(entries: readonly FolderEntry[]): Loaded {
       }
       published.push(publicRound(definition, folder));
       for (const { file } of folder.sessions) sessionFiles.set(fileKey(id, folder.year, file.session), file);
+      for (const session of folder.answers?.sessions ?? []) {
+        answers.set(fileKey(id, folder.year, session), session.answers);
+      }
     }
     if (published.length === 0) continue;
 
@@ -291,7 +300,7 @@ function buildCatalog(entries: readonly FolderEntry[]): Loaded {
     });
   }
   unpublished.sort((a, b) => a.examId.localeCompare(b.examId) || a.year - b.year);
-  return { catalog: { exams, unpublished }, files: sessionFiles };
+  return { catalog: { exams, unpublished }, files: sessionFiles, answers };
 }
 
 // 한 빌드에서 이 계층은 쪽마다 여러 번 불린다. 폴더가 그대로면 읽고 검사하는 일을 되풀이하지 않는다.
@@ -344,7 +353,7 @@ export function findRound(examId: string, year: string): PublicRound | null {
   return findExam(examId)?.rounds.find((round) => String(round.year) === year) ?? null;
 }
 
-/** 무료 회차의 교시마다 주소의 세 마디. 교시 쪽과 푸는 화면이 빌드 때 미리 만들 목록이다. */
+/** 무료 회차의 교시마다 주소의 세 마디. 교시 쪽, 푸는 화면, 정답 파일이 빌드 때 미리 만들 목록이다. */
 export function freeSessionParams(): { exam: string; year: string; session: string }[] {
   return listExams().flatMap((exam) =>
     exam.rounds
@@ -360,14 +369,27 @@ export function freeSessionParams(): { exam: string; year: string; session: stri
 }
 
 /**
- * 주소의 세 마디(`/<종목>/<연도>/<차수>-<교시>`)로 무료 회차의 한 교시와 그 문항을 찾는다.
- * 없는 교시이거나 잠긴 회차면 null이다. 무료인지는 여기서 스스로 보고, 부르는 쪽에게 묻지 않는다.
+ * 주소의 세 마디(`/<종목>/<연도>/<차수>-<교시>`)로 무료 회차의 한 교시를 찾는다. 없는 교시이거나 잠긴 회차면 null이다.
+ * 문항과 정답을 내는 두 함수가 모두 이 판정을 거친다. 무료인지는 여기서 보고, 부르는 쪽에게 묻지 않는다.
  */
-export function findFreeSession(examId: string, year: string, segment: string): FreeSession | null {
+function findFreePlace(examId: string, year: string, segment: string): Omit<FreeSession, "questions"> | null {
   const round = findRound(examId, year);
   if (round === null || !round.free) return null;
   const session = round.sessions.find((candidate) => sessionSegment(candidate) === segment);
-  if (session === undefined) return null;
-  const file = load().files.get(fileKey(round.examId, round.year, session));
-  return file === undefined ? null : { round, session, questions: file.questions };
+  return session === undefined ? null : { round, session };
+}
+
+/** 무료 회차의 한 교시와 그 문항. 없는 교시이거나 잠긴 회차면 null이다. */
+export function findFreeSession(examId: string, year: string, segment: string): FreeSession | null {
+  const place = findFreePlace(examId, year, segment);
+  if (place === null) return null;
+  const file = load().files.get(fileKey(place.round.examId, place.round.year, place.session));
+  return file === undefined ? null : { ...place, questions: file.questions };
+}
+
+/** 무료 회차의 한 교시의 정답. 없는 교시이거나 잠긴 회차면 null이다. */
+export function findFreeAnswers(examId: string, year: string, segment: string): SessionAnswers | null {
+  const place = findFreePlace(examId, year, segment);
+  if (place === null) return null;
+  return load().answers.get(fileKey(place.round.examId, place.round.year, place.session)) ?? null;
 }

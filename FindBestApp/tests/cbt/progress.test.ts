@@ -27,6 +27,10 @@ describe("읽기", () => {
     ["시간 없이", { state: "untimed" }],
     ["제출함", { state: "submitted", at: 1_800_000_000_000, elapsed: LIMIT, late: true }],
     ["시간 없이 풀고 제출함", { state: "submitted", at: 1_800_000_000_000, elapsed: null, late: false }],
+    [
+      "채점함",
+      { state: "submitted", at: 1, elapsed: 1, late: false, result: { correct: [40, 0], voidUnanswered: 1 } },
+    ],
   ])("쓴 것을 그대로 읽는다: %s", (_, run) => {
     const progress = { answers: { 1: 4, 80: 5 }, current: 20, run };
     expect(parse(serializeProgress(progress))).toEqual(progress);
@@ -76,5 +80,18 @@ describe("읽기", () => {
     ["늦었는지가 없음", { state: "submitted", at: 1, elapsed: 1 }],
   ])("상태가 어긋나면 버린다: %s", (_, run) => {
     expect(parse(JSON.stringify({ v: 2, answers: {}, current: 1, run }))).toBeNull();
+  });
+
+  test.each([
+    ["글자", "80점"],
+    ["맞은 수가 없음", { voidUnanswered: 0 }],
+    ["맞은 수가 음수", { correct: [-1, 3], voidUnanswered: 0 }],
+    ["맞은 수가 문항 수보다 큼", { correct: [81, 0], voidUnanswered: 0 }],
+    ["맞은 수가 소수", { correct: [1.5, 0], voidUnanswered: 0 }],
+    ["전항 정답의 수가 없음", { correct: [1, 0] }],
+  ])("채점 결과만 어긋나면 답을 살리고 채점하지 않은 것으로 읽는다: %s", (_, result) => {
+    const run = { state: "submitted", at: 1, elapsed: 1, late: false };
+    const text = JSON.stringify({ v: 2, answers: { 1: 4 }, current: 1, run: { ...run, result } });
+    expect(parse(text)).toEqual({ answers: { 1: 4 }, current: 1, run });
   });
 });

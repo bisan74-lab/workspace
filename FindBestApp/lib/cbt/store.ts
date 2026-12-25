@@ -1,10 +1,11 @@
+import type { Result } from "./grade.ts";
 import { EMPTY_PROGRESS, parseProgress, type Progress, serializeProgress } from "./progress.ts";
 import { continueAfterEnd, pauseRun, resumeRun, type Run, startRun, submitRun } from "./run.ts";
 
-// 풀이 하나를 `localStorage`에 두고 화면에 알리는 저장소(W-2b-1, W-2b-2). React의 `useSyncExternalStore`에 그대로 넣는다.
+// 풀이 하나를 `localStorage`에 두고 화면에 알리는 저장소(W-2b-1, W-2b-2, W-3a). React의 `useSyncExternalStore`에 그대로 넣는다.
 //
 // - 쓸 때마다 저장을 다시 읽어 바뀐 것만 합친다. 메모리의 것을 통째로 쓰면 다른 탭에서 고른 답이나 제출을 지운다.
-// - 제출한 풀이는 바뀌지 않는다. 다른 탭에서 제출한 것도 같다. `reset`으로 지우는 것만 된다.
+// - 제출한 풀이는 바뀌지 않는다. 다른 탭에서 제출한 것도 같다. 채점 결과를 적는 것(`record`)과 `reset`으로 지우는 것만 된다.
 // - 보고 있는 문항은 탭마다 따로다. 저장의 것은 처음 열 때만 읽는다(다른 탭이 넘길 때 이 탭까지 넘어가지 않게).
 // - 저장소가 막혀 있으면(읽기나 쓰기가 던지면) 그때부터 메모리에만 두고 `saved`를 false로 알린다.
 
@@ -34,6 +35,8 @@ export interface ProgressStore {
   /** 시간이 끝난 뒤 시간 없이 계속 푼다. */
   continueUntimed(): void;
   submit(): void;
+  /** 제출한 풀이를 채점해 결과를 적는다. 저장된 답으로 셈한다. 제출한 풀이가 아니면 아무것도 바꾸지 않는다. */
+  record(grade: (answers: Progress["answers"]) => Result): void;
   /** 이 교시의 저장만 지우고 처음 상태로 돌아간다. */
   reset(): void;
 }
@@ -78,14 +81,19 @@ export function createProgressStore(key: string, questionCount: number, limit: n
     }
   }
 
-  function update(change: (progress: Progress) => Progress): void {
+  /** 저장을 다시 읽어 `change`를 하고 쓴다. 제출한 풀이도 바꾼다. */
+  function rewrite(change: (progress: Progress) => Progress): void {
     const before = snapshot();
     const stored = before.saved ? read() : undefined;
     const base: Progress =
       stored === undefined ? before : stored === null ? EMPTY_PROGRESS : { ...stored, current: before.current };
-    const { answers, current, run } = base.run?.state === "submitted" ? base : change(base);
+    const { answers, current, run } = change(base);
     const saved = stored !== undefined && write(serializeProgress({ answers, current, run }));
     set({ answers, current, run, ready: true, saved });
+  }
+
+  function update(change: (progress: Progress) => Progress): void {
+    rewrite((progress) => (progress.run?.state === "submitted" ? progress : change(progress)));
   }
 
   function updateRun(change: (run: Run | null, now: number, limit: number) => Run | null): void {
@@ -143,6 +151,11 @@ export function createProgressStore(key: string, questionCount: number, limit: n
     resume: () => updateRun(resumeRun),
     continueUntimed: () => updateRun(continueAfterEnd),
     submit: () => updateRun(submitRun),
+    record: (grade) =>
+      rewrite(({ run, ...progress }) => ({
+        ...progress,
+        run: run?.state === "submitted" ? { ...run, result: grade(progress.answers) } : run,
+      })),
     reset() {
       set({ ...EMPTY_PROGRESS, ready: true, saved: write(null) });
     },
