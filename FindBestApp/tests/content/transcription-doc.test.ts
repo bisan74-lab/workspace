@@ -548,12 +548,11 @@ const FORM_RULE = [
 ];
 
 describe("2025년 제36회 준비물(C-4f-1 수용 기준 7·8)", () => {
-  test("렌더링과 순서: 2025년의 조각 크기, 머리 값과 구조 요약의 자리", () => {
+  test("렌더링과 순서: 2025년의 조각 크기와 구조 요약의 자리", () => {
     const rendering = subsection("렌더링");
     expect(rendering).toContain("1029 × 1070");
     expect(rendering).toContain("1029 × 1186");
     const order = section("순서와 산출물");
-    expect(order).toContain('2025년은 `docs/backlog.md` C-5c의 "머리 값"에서 베낀다');
     expect(order).toContain("`content/structure/gongin/2025.json`");
     expect(existsSync(path.join(ROOT, "content", "structure", "gongin", "2025.json"))).toBe(true);
   });
@@ -580,7 +579,7 @@ describe("2025년 제36회 준비물(C-4f-1 수용 기준 7·8)", () => {
     const text = section("옮기지 말고 보고할 것");
     expect(text).not.toContain("글상자·표가 2개 이상");
     for (const piece of [
-      "글상자와 글상자 밖의 표가 위아래로 이어지면 원문 순서대로 `blocks`에 적는다(2025년 1차 1교시 16번: 글상자, 그 아래 표). 나란히 놓여 순서를 가릴 수 없으면 보고한다",
+      "글상자와 글상자 밖의 표가 위아래로 이어지면 원문 순서대로 `blocks`에 적는다. 나란히 놓여 순서를 가릴 수 없으면 보고한다",
       "글상자·표와 보기 사이에 글이 더 이어지는 것",
       "그림·도형·그래프",
       "묶음 문항",
@@ -658,5 +657,63 @@ describe("틈 재는 명령(C-4f-2 수용 기준 4)", () => {
       expect(text, piece).toContain(piece);
     }
     expect(section("400dpi로 다시 볼 자리")).toContain("그때만 쓰고 옮길 때는 쓰지 않는다");
+  });
+});
+
+describe("다음 회차를 열기 전에 메운 절차(C-2f 수용 기준 1·2·5)", () => {
+  test("머리 값은 heads.json에서 베끼고, 견주기 전에 열지 않는 것과 문서의 예의 규칙이 있다", () => {
+    const order = section("순서와 산출물");
+    for (const piece of [
+      "메인 세션이 회차마다 한 번 `content/work/<종목>/<연도>/heads.json`에 적어 두고",
+      "두 담당에게 주는 파일 경로에 이 파일을 넣는다",
+      "`docs/facts.md`와 `docs/backlog.md`를 아예 열지 않고, `content:diff`로 견주기 전에 `content/pilot/`을 열지 않는다",
+      "무료 회차(2026년)의 것이거나 `지어낸 예`라고 적은 것뿐이다",
+      "아직 옮기지 않은 회차의 글·답·구조는 싣지 않는다",
+    ]) {
+      expect(order, piece).toContain(piece);
+    }
+    expect(section("독립 대조의 규칙")).toContain("머리는 `heads.json`에서 베끼고");
+    expect(section("최종정답")).toContain('`heads.json`의 `"answers"`에서 베낀다');
+  });
+
+  test("줄 끝의 판정과 묶음 기록이 글 규칙 3의 3의 대표값과 같은 말을 한다", () => {
+    const rules = section("독립 대조의 규칙");
+    for (const piece of [
+      "**줄이 바뀐 자리는 글 규칙이 먼저 정한다.**",
+      "한 낱말인지(뒷말이 접미사인지도 같다)를 두 담당이 다르게 봐서 갈린 곳",
+      "3의 4나 17이 `읽은 대로` 적으라고 한 자리에서 갈린 곳",
+    ]) {
+      expect(rules, piece).toContain(piece);
+    }
+    expect(doc).toContain("**옮기는 담당과 대조하는 담당은 `docs/facts.md`와 `docs/backlog.md`를 열지 않는다.**");
+    expect(section("묶음 기록")).toContain("대표값으로 적은 곳(글 규칙 3의 3의 ④)");
+  });
+
+  test("content:diff가 견주는 것에 choiceHeaders가 있고, 원본은 메인 세션이 content:fetch로 받는다", () => {
+    expect(subsection("두 옮김 견주기")).toContain("`choiceHeaders[i]`");
+    expect(readFileSync(path.join(ROOT, "scripts", "content-diff.ts"), "utf8")).toContain("choiceHeaders[i]");
+    expect(section("원본을 다루는 규칙")).toContain("원본을 새로 받는 일은 `npm run content:fetch`로 메인 세션만 한다");
+  });
+
+  // git 저장소가 아닌 곳(풀어 놓은 묶음)에서는 속성을 물을 수 없다.
+  const inGit = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: ROOT }).status === 0;
+  test.skipIf(!inGit)("무료 회차가 아닌 회차는 파일이 아직 없어도 공개 묶음에서 빠진다(.gitattributes)", () => {
+    const attribute = (file: string) => {
+      const result = spawnSync("git", ["check-attr", "export-ignore", file], { cwd: ROOT, encoding: "utf8" });
+      expect(result.status).toBe(0);
+      return result.stdout.trim().split(": ").at(-1);
+    };
+    const files = ["1-1.json", "answers.json"];
+    // 폴더 자체도 본다. git archive는 폴더에 걸린 속성으로 폴더를 통째로 뺀다(파일의 속성만 보면 폴더 줄이 빠져도 모른다).
+    expect(attribute("content/exams/gongin/2026")).toBe("unspecified");
+    for (let year = 2014; year <= 2025; year += 1) {
+      expect(attribute(`content/exams/gongin/${year}`), String(year)).toBe("set");
+      for (const file of files) {
+        expect(attribute(`content/exams/gongin/${year}/${file}`), `${year}/${file}`).toBe("set");
+      }
+    }
+    for (const file of [...files.map((name) => `2026/${name}`), "exam.json"]) {
+      expect(attribute(`content/exams/gongin/${file}`), file).toBe("unspecified");
+    }
   });
 });

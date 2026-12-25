@@ -26,7 +26,7 @@ import { type JsonRead, readJsonAt } from "./content-files.ts";
 
 // 같은 교시를 따로 옮긴 두 파일을 견주는 명령(독립 대조).
 //   npm run content:diff -- <A> <B> [--pages 1-4]
-// 문항을 번호로 맞춰 page, stem, choices[i], blocks를 견준다. verification, note, complete, source는 견주지 않는다.
+// 문항을 번호로 맞춰 page, stem, choiceHeaders[i], choices[i], blocks를 견준다. verification, note, complete, source는 견주지 않는다.
 // --pages를 주면 어느 한쪽에서라도 page가 그 쪽에 드는 문항만 견준다(쪽 묶음 하나만 따로 옮겼을 때).
 // 불일치마다 `<번호>번 <자리> <종류>: …`를 찍는다. 종류는 글자, 띄어쓰기(공백을 모두 빼면 같은 글), 구조다.
 // 마지막 줄은 `불일치 N건(글자 a, 띄어쓰기 b, 구조 c), 문항 M개`다(M은 번호를 맞춰 견준 문항 수).

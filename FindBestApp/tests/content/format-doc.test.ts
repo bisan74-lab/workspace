@@ -28,6 +28,16 @@ function ruleSection(): string {
 }
 const section = ruleSection();
 
+/** "### 3."의 번호 붙은 항목 하나(아래에 딸린 줄까지). */
+function manualItem(number: number): string {
+  const found = section
+    .slice(section.indexOf("### 3."))
+    .split(/\n(?=\d+\. \*\*|\n)/)
+    .filter((text) => text.startsWith(`${number}. **`));
+  if (found.length !== 1) throw new Error(`3의 ${number}번 항목이 ${found.length}개다`);
+  return found[0];
+}
+
 const STEM = "questions[0].stem";
 
 function stemMessages(stem: string): string[] {
@@ -374,14 +384,8 @@ describe("정답 파일, 종목 정의, 폴더 교차 검사(C-2c 수용 기준 
 describe("수식 안 공백과 첫 물결 뒤에 더한 잣대(C-2d 수용 기준 5)", () => {
   const MATH_SPACE = "수식 안 공백";
   const narrow = section.slice(section.indexOf("### 2."), section.indexOf("### 3."));
-  const manual = section.slice(section.indexOf("### 3."));
   const codeSpans = (text: string) => Array.from(text.matchAll(/`([^`]+)`/g), (match) => match[1]);
-  /** "### 3."의 번호 붙은 항목 한 줄. */
-  const item = (number: number): string => {
-    const found = manual.split("\n").filter((line) => line.startsWith(`${number}. **`));
-    if (found.length !== 1) throw new Error(`3의 ${number}번 줄이 ${found.length}개다`);
-    return found[0];
-  };
+  const item = manualItem;
   const mathSpaceLines = (text: string) => stemMessages(text).filter((message) => message.includes(MATH_SPACE));
 
   describe("2의 표: 수식 안 공백 행", () => {
@@ -540,9 +544,23 @@ describe("수식 안 공백과 첫 물결 뒤에 더한 잣대(C-2d 수용 기�
   test("3의 3: 줄 끝을 그림으로 가릴 수 없을 때의 순서", () => {
     const line = item(3);
     const order = [
-      "같은 문항의 줄 안에 같은 말이 적힌 꼴을 따른다",
-      "같은 쪽의 줄 안에서 찾는다",
-      "읽은 대로 적고 번호·자리·적은 값을 보고에 적는다",
+      "위에서부터 보고 처음 맞는 줄 하나만 쓴다",
+      "(가) 글 규칙 2가 정하는 자리(숫자와 단위 기호, `%` 앞, 물결표 양옆)이면 글 규칙 2대로 적는다",
+      "여는 괄호·여는 낫표 바로 뒤와 가운뎃점의 앞뒤에서 줄이 바뀐 자리도 여기에 든다. 모두 붙인다",
+      "(나) 다음 줄이 여는 낫표로 시작하면 3의 18이다.",
+      "(다) 다음 줄이 글이 든 괄호나 빈칸 괄호로 시작하면 3의 4다",
+      "(라) 앞줄이 빈칸 괄호로 끝났으면 3의 17이다",
+      "(마) 그 밖에는",
+      "`같은 쪽`은 **그 쪽의 다른 문항**이다",
+      "**한 단계의 용례에 붙인 꼴과 띈 꼴이 같이 있으면, 그 단계는 정하지 못한 것으로 보고 다음 단계로 간다.** 많은 쪽을 세어 따르지 않는다",
+      "뒷말에 붙은 조사·어미만 다른 것은 같은 말로 본다",
+      "더 긴 합성어 안에만 있는 말과 다른 쪽에만 있는 말은 용례로 보지 않는다",
+      "① `같은 문항`에서 앞말과 뒷말이 다 같은 말이 적힌 꼴을 따른다",
+      "② `같은 쪽`에서 앞말과 뒷말이 다 같은 말이 적힌 꼴을 따른다",
+      "③ 뒷말이 의존명사나 보조용언이면, **앞말만 다르고 뒷말이 같은 자리**를 `같은 문항`, 그다음 `같은 쪽`에서 찾아 따른다",
+      "④ **대표값**으로 적는다. 뒷말이 조사·어미·접미사이거나 한 낱말의 가운데에서 끊겼으면 붙이고, 그 밖에는 띈다. 숫자와 바로 뒤의 한글 단위는 한 낱말로 본다",
+      "④로 정한 자리는 번호·자리·적은 값을 보고에 적는다",
+      "④의 대표값은 다음 회차부터 쓴다. 2025·2026년에서 줄 끝을 가릴 수 없어 읽은 대로 적은 값은 그대로 둔다",
     ].map((piece) => line.indexOf(piece));
     expect(order.every((index) => index > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -608,23 +626,22 @@ describe("수식 안 공백과 첫 물결 뒤에 더한 잣대(C-2d 수용 기�
 });
 
 describe("2025년 문제지에 필요한 잣대(C-4f-1 수용 기준 9)", () => {
-  const manual = section.slice(section.indexOf("### 3."));
-  const item = (number: number): string => {
-    const found = manual.split("\n").filter((line) => line.startsWith(`${number}. **`));
-    if (found.length !== 1) throw new Error(`3의 ${number}번 줄이 ${found.length}개다`);
-    return found[0];
-  };
+  const item = manualItem;
 
   test.each([
     {
       number: 4,
-      pieces: ["글이 든 괄호의 말이다", "같은 문항의 줄 안에서 빈칸 괄호 앞을 띄었는지를 따르고, 없으면 같은 쪽의 줄 안, 거기에도 없으면 읽은 대로 적고 보고한다"],
-      examples: ["날부터 ( ㄴ )일", "일간신문에 ( ㄱ )회"],
+      pieces: [
+        "글이 든 괄호의 말이다.** 앞줄이 빈칸 괄호로 끝났어도 붙인다",
+        "빈칸 괄호 앞을 띄었는지 붙였는지가 용례다(앞말은 달라도 된다). 정하지 못하면 읽은 대로 적고",
+        "빈칸 괄호 뒤에 빈칸 괄호가 온 꼴이 용례다. 정하지 못하면 띈다",
+      ],
+      examples: ["날부터 ( ㄴ )일", "일간신문에 ( ㄱ )회", "( ㄱ ) ( ㄴ )"],
     },
     {
       number: 6,
       pieces: ["기울인 수식 글꼴로 찍힌 낱글자 변수는 `$…$`에 적는다", "곧게 선 본문 글꼴의 영문자는 글로 적는다", "홀로 선 숫자는 수식 글꼴이어도 글로 적는다", "뒤의 틈은 3의 1대로다", "식 밖에 홀로 나오는 두 글자 이상의 기울인 변수도 낱글자 변수와 같이 `$…$`로 감싼다", "같은 문항의 식에 적은 꼴과 같게 적는다"],
-      examples: ["$X$축은", "$Y$축은", "$GH=100-K$", "$GH$는", "X지역", "점포 A", "1이며"],
+      examples: ["$R$은", "$T$까지", "$GH=100-K$", "$GH$는", "T구역", "창고 D", "7이면"],
     },
     {
       number: 14,
@@ -639,7 +656,7 @@ describe("2025년 문제지에 필요한 잣대(C-4f-1 수용 기준 9)", () => 
     {
       number: 15,
       pieces: ["열을 맞추려고 벌린 보기의 공백은 한 칸이다", "두 값의 경계가 사라지면 보고한다"],
-      examples: ["ㄱ: 3, ㄴ: 5"],
+      examples: ["ㄱ: 11, ㄴ: 17"],
     },
     {
       number: 16,
@@ -661,5 +678,52 @@ describe("2025년 문제지에 필요한 잣대(C-4f-1 수용 기준 9)", () => 
     const text = JSON.stringify(question.blocks);
     expect(text).toContain("날부터 ( ㄴ )일");
     expect(text).toContain("일간신문에 ( ㄱ )회");
+  });
+});
+
+describe("빈칸 괄호로 끝나는 줄, 여는 낫표 앞, 표의 칸 안(C-2f 수용 기준 1)", () => {
+  test.each([
+    {
+      number: 17,
+      pieces: [
+        "빈칸 괄호 뒤에 다음 줄의 첫말과 같은 말이 온 꼴을 용례로 따른다",
+        "다음 줄이 여는 낫표, 글이 든 괄호, 빈칸 괄호로 시작하면 이 규칙이 아니라 3의 18·4다",
+        "`같은 문항`, 그다음 `같은 쪽`. 용례가 갈리면 다음 단계",
+        "단위와 조사는 붙인다",
+        "`이내`·`이전`·`이후`는 띈다",
+        "그 밖의 말은 읽은 대로 적고 번호·자리·적은 값을 보고에 적는다",
+      ],
+      examples: ["( ㄴ )일", "( ㄱ )제곱미터", "( )에", "( ㄱ ) 이내에", "( ㄷ ) 이전이어야"],
+    },
+    {
+      number: 18,
+      pieces: ["앞도 틈대로 적는다", "여는 괄호 바로 뒤는 붙는다", "200dpi에서 좁아 보이는 것만으로 붙이지 않는다", "800dpi로 다시 본다", "줄이 바뀐 뒤 여는 낫표로 시작하면 띈다(앞줄이 빈칸 괄호로 끝났어도 띈다. 여는 괄호로 끝났을 때만 붙인다)"],
+      examples: ["개수(「건축법」", "甲은 「전기통신사업법」"],
+    },
+    {
+      number: 19,
+      pieces: ["같은 표의 낱말 사이와 견준다", "그 절반쯤이면 좁은 틈이라 붙이고", "지어낸 예", "칸 안이라고 다른 잣대를 쓰지 않는다"],
+      examples: ["건물D", "건물 D"],
+    },
+  ])("3의 $number: 문구와 예가 있고 예는 검증기에 걸리지 않는다", ({ number, pieces, examples }) => {
+    const written = manualItem(number);
+    for (const piece of pieces) expect(written, piece).toContain(piece);
+    for (const text of examples) {
+      expect(written, text).toContain(`\`${text}\``);
+      expect({ text, messages: stemMessages(text) }).toEqual({ text, messages: [] });
+    }
+  });
+
+  test.each([
+    { session: "2-1", number: 63, texts: ["( ㄴ )일", "( )에"] },
+    { session: "2-1", number: 70, texts: ["( ㄱ )제곱미터"] },
+    { session: "2-1", number: 27, texts: ["( ㄱ ) 이내에"] },
+    { session: "2-1", number: 80, texts: ["( ㄷ ) 이전이어야"] },
+    { session: "2-2", number: 27, texts: ["개수(「건축법」"] },
+    { session: "2-1", number: 3, texts: ["甲은 「전기통신사업법」"] },
+  ])("문항 번호를 댄 예는 2026년 $session 의 $number번에 적힌 글이다", ({ session, number, texts }) => {
+    const file = readJson(path.join(ROOT, "content", "exams", "gongin", "2026", `${session}.json`)) as Draft;
+    const question = JSON.stringify(file.questions.find((candidate: Draft) => candidate.number === number));
+    for (const text of texts) expect(question, text).toContain(text);
   });
 });
