@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { type AnswerKey, numbersWith, outcomeOf } from "@/lib/cbt/grade";
 import type { Subject } from "@/lib/content";
 import { CHOICE_MARKS } from "../question/marks";
-import { BUTTON } from "./button";
+import { BUTTON, DIALOG_BUTTONS } from "./button";
 import { Dialog, ResetButton } from "./dialog";
 import { OUTCOME_LABELS } from "./review";
 
@@ -89,11 +89,11 @@ export function AnswerSheet({
             </div>
           </section>
         ))}
-        <div className="mt-4 flex gap-2">
+        <div className={DIALOG_BUTTONS}>
           {answerKey === null ? (
             <ResetButton label="처음부터" title="처음부터 풀까요?" erased="고른 답과 시간" onReset={onReset} />
           ) : null}
-          <button type="button" onClick={() => sheet.current?.close()} className={`${BUTTON} flex-1`}>
+          <button type="button" onClick={() => sheet.current?.close()} className={BUTTON}>
             닫기
           </button>
         </div>

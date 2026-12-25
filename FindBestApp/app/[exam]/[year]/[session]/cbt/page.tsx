@@ -19,6 +19,7 @@ import {
   pageMetadata,
   passingLabel,
   questionCountLabel,
+  recordPath,
   roundTitle,
   sessionPath,
   sessionTitle,
@@ -123,13 +124,22 @@ export default async function CbtPage(props: PageProps<"/[exam]/[year]/[session]
             })),
         }}
         notes={
-          <div className="flex flex-col gap-2 rounded-xl bg-neutral-100 p-4 text-sm leading-relaxed text-neutral-800 dark:bg-neutral-900 dark:text-neutral-200">
-            {resultNotices(round, session.stage).map((sentence, index) => (
-              <p key={index}>
-                <NoticeText sentence={sentence} />
-              </p>
-            ))}
-          </div>
+          <>
+            <Link
+              href={recordPath(round.examId)}
+              prefetch={false}
+              className="flex min-h-12 items-center justify-center rounded-lg border border-neutral-500 px-4 text-base font-semibold active:bg-neutral-100 dark:border-neutral-400 dark:active:bg-neutral-800"
+            >
+              학습 기록과 오답노트
+            </Link>
+            <div className="flex flex-col gap-2 rounded-xl bg-neutral-100 p-4 text-sm leading-relaxed text-neutral-800 dark:bg-neutral-900 dark:text-neutral-200">
+              {resultNotices(round, session.stage).map((sentence, index) => (
+                <p key={index}>
+                  <NoticeText sentence={sentence} />
+                </p>
+              ))}
+            </div>
+          </>
         }
         items={questions.map((question) => (
           <div key={question.number} className="flex flex-col gap-1">

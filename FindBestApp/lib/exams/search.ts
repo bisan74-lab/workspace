@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { absoluteUrl, INDEX_QUESTION_PAGES, SITE_NAME } from "../site.ts";
 import { listExams, type PublicRound, type RoundSession } from "./catalog.ts";
-import { examPath, questionPath, roundPath, roundTitle, sessionPath, sessionTitle } from "./labels.ts";
+import { examPath, questionPath, recordPath, roundPath, roundTitle, sessionPath, sessionTitle } from "./labels.ts";
 
 // 검색 노출(W-4b). 검색에 내는 쪽은 `indexedPaths`의 목록 하나가 정한다.
 // `noindex`, canonical, sitemap, 구조화 데이터가 모두 이 목록을 보므로 서로 어긋나지 않는다.
-// 목록에 없는 쪽(잠긴 회차, 푸는 화면, 새로 만든 쪽)은 저절로 `noindex`다.
+// 목록에 없는 쪽(잠긴 회차, 푸는 화면, 기록 쪽, 새로 만든 쪽)은 저절로 `noindex`다.
 
 /** 검색에 내는 쪽의 주소: 홈, 종목 홈, 무료 회차, 그 교시들. 문항 쪽은 스위치가 열렸을 때만 든다. */
 export function indexedPaths(): string[] {
@@ -56,6 +56,11 @@ export function examTrail(exam: { id: string; name: string }): Crumb[] {
     { name: SITE_NAME, path: "/" },
     { name: exam.name, path: examPath(exam.id) },
   ];
+}
+
+/** 기록 쪽의 위치. */
+export function recordTrail(exam: { id: string; name: string }): Crumb[] {
+  return [...examTrail(exam), { name: "학습 기록", path: recordPath(exam.id) }];
 }
 
 /** 회차의 위치. */

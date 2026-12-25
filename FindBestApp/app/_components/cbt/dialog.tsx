@@ -1,5 +1,5 @@
 import { type ReactNode, type RefObject, useId, useRef } from "react";
-import { BUTTON } from "./button";
+import { BUTTON, DIALOG_BUTTONS } from "./button";
 
 /** 창 하나. Esc로 닫히고 초점이 연 단추로 돌아가는 것은 `showModal()`이 한다. */
 export function Dialog({
@@ -29,7 +29,42 @@ export function Dialog({
   );
 }
 
-/** 풀이를 지우는 단추와 그 확인 창. 지우면 시작 화면으로 바뀌어 이 단추와 창이 함께 사라진다. */
+/** 누르면 확인 창이 뜨는 단추. 받아들이면 화면이 바뀌어 이 단추와 창이 함께 사라진다. */
+export function ConfirmButton({
+  label,
+  title,
+  text,
+  confirmLabel,
+  onConfirm,
+}: {
+  label: string;
+  title: string;
+  text: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+}) {
+  const confirm = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button type="button" onClick={() => confirm.current?.showModal()} className={`${BUTTON} flex-1`}>
+        {label}
+      </button>
+      <Dialog ref={confirm} title={title}>
+        <p className="mt-2 leading-relaxed break-keep">{text}</p>
+        <div className={DIALOG_BUTTONS}>
+          <button type="button" onClick={() => confirm.current?.close()} className={BUTTON}>
+            돌아가기
+          </button>
+          <button type="button" onClick={onConfirm} className={BUTTON}>
+            {confirmLabel}
+          </button>
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
+/** 풀이를 지우는 단추와 그 확인 창. 지우면 시작 화면으로 바뀐다. */
 export function ResetButton({
   label,
   title,
@@ -45,27 +80,17 @@ export function ResetButton({
   kept?: boolean;
   onReset: () => void;
 }) {
-  const confirm = useRef<HTMLDialogElement>(null);
   return (
-    <>
-      <button type="button" onClick={() => confirm.current?.showModal()} className={`${BUTTON} flex-1`}>
-        {label}
-      </button>
-      <Dialog ref={confirm} title={title}>
-        <p className="mt-2 leading-relaxed break-keep">
-          {kept
-            ? "이번 결과는 지난 풀이에 남습니다. 답을 비우고 시작 화면으로 갑니다."
-            : `이 교시의 ${erased}을 모두 지우고 시작 화면으로 갑니다. 지운 것은 되돌릴 수 없습니다.`}
-        </p>
-        <div className="mt-4 flex gap-2">
-          <button type="button" onClick={() => confirm.current?.close()} className={`${BUTTON} flex-1`}>
-            돌아가기
-          </button>
-          <button type="button" onClick={onReset} className={`${BUTTON} flex-1`}>
-            {kept ? "시작 화면으로" : "모두 지우기"}
-          </button>
-        </div>
-      </Dialog>
-    </>
+    <ConfirmButton
+      label={label}
+      title={title}
+      text={
+        kept
+          ? "이번 결과는 지난 풀이에 남습니다. 답을 비우고 시작 화면으로 갑니다."
+          : `이 교시의 ${erased}을 모두 지우고 시작 화면으로 갑니다. 지운 것은 되돌릴 수 없습니다.`
+      }
+      confirmLabel={kept ? "시작 화면으로" : "모두 지우기"}
+      onConfirm={onReset}
+    />
   );
 }

@@ -11,6 +11,7 @@ import {
   pageMetadata,
   passingLabel,
   questionCountLabel,
+  recordPath,
   roundPath,
   roundTitle,
 } from "@/lib/exams";
@@ -45,6 +46,13 @@ export default async function ExamPage(props: PageProps<"/[exam]">) {
         <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">
           {`합격 기준: ${passingLabel(exam.passing)}`}
         </p>
+        <Link
+          href={recordPath(exam.id)}
+          prefetch={false}
+          className="mt-1 flex min-h-12 items-center justify-center rounded-lg border border-neutral-500 px-4 text-base font-semibold active:bg-neutral-100 dark:border-neutral-400 dark:active:bg-neutral-900"
+        >
+          학습 기록과 오답노트
+        </Link>
       </header>
       <section aria-labelledby="rounds-heading" className="flex flex-col gap-3">
         <h2

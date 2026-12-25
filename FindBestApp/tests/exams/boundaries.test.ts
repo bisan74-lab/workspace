@@ -66,7 +66,7 @@ test("출처의 글은 한 곳(lib/attribution.ts)에만 있다", () => {
   expect(Array.from(files)).toEqual(["lib/attribution.ts"]);
 });
 
-test("미리 만들지 않은 주소를 요청 때 그리지 않는다는 설정이 쪽 파일 다섯과 정답 파일에 한 줄씩 있다", () => {
+test("미리 만들지 않은 주소를 요청 때 그리지 않는다는 설정이 쪽 파일 여섯과 정답 파일에 한 줄씩 있다", () => {
   const hits = grep(["app"], /dynamicParams/);
   expect(hits.map((hit) => `${hit.file}: ${hit.text}`)).toEqual([
     "app/[exam]/[year]/[session]/[number]/page.tsx: export const dynamicParams = false;",
@@ -75,6 +75,7 @@ test("미리 만들지 않은 주소를 요청 때 그리지 않는다는 설정
     "app/[exam]/[year]/[session]/page.tsx: export const dynamicParams = false;",
     "app/[exam]/[year]/page.tsx: export const dynamicParams = false;",
     "app/[exam]/page.tsx: export const dynamicParams = false;",
+    "app/[exam]/record/page.tsx: export const dynamicParams = false;",
   ]);
 });
 
@@ -82,11 +83,12 @@ test("공공누리 마크 그림과 공단·큐넷의 로고 그림을 쓰지 �
   expect(shown(grep(["app"], /<img|next\/image|<svg|<picture|kogl|opentype|opencode/i))).toEqual([]);
 });
 
-test("글을 HTML로 넣는 곳은 구조화 데이터의 조각에 한 줄뿐이고, 브라우저 조각은 푸는 화면과 문항 쪽의 하나씩뿐이다", () => {
+test("글을 HTML로 넣는 곳은 구조화 데이터의 조각에 한 줄뿐이고, 브라우저 조각은 푸는 화면과 문항 쪽과 기록 쪽의 하나씩뿐이다", () => {
   expect(grep(["app", "lib"], /dangerouslySetInnerHTML/).map((hit) => hit.file)).toEqual(["app/_components/breadcrumb.tsx"]);
   expect(grep(["app", "lib"], /["']use client["']/).map((hit) => hit.file)).toEqual([
     "app/_components/cbt/player.tsx",
     "app/_components/cbt/question-check.tsx",
+    "app/_components/cbt/record.tsx",
   ]);
 });
 
@@ -106,16 +108,19 @@ test("브라우저로 가는 모듈에 문항을 그리는 코드와 읽기 계�
   };
   follow("app/_components/cbt/player.tsx");
   follow("app/_components/cbt/question-check.tsx");
+  follow("app/_components/cbt/record.tsx");
   expect(Array.from(reached).sort()).toEqual([
     "app/_components/cbt/answer-sheet.tsx",
     "app/_components/cbt/button.ts",
     "app/_components/cbt/clock.tsx",
     "app/_components/cbt/dialog.tsx",
     "app/_components/cbt/history.tsx",
+    "app/_components/cbt/note.tsx",
     "app/_components/cbt/number-buttons.tsx",
     "app/_components/cbt/pick-row.ts",
     "app/_components/cbt/player.tsx",
     "app/_components/cbt/question-check.tsx",
+    "app/_components/cbt/record.tsx",
     "app/_components/cbt/result.tsx",
     "app/_components/cbt/review.tsx",
     "app/_components/cbt/submit.tsx",
@@ -123,6 +128,7 @@ test("브라우저로 가는 모듈에 문항을 그리는 코드와 읽기 계�
     "lib/cbt/grade.ts",
     "lib/cbt/log.ts",
     "lib/cbt/progress.ts",
+    "lib/cbt/record.ts",
     "lib/cbt/run.ts",
     "lib/cbt/store.ts",
   ]);
@@ -162,6 +168,8 @@ test("교시 쪽·푸는 화면·문항 쪽으로 가는 링크는 쪽을 미리
     "app/[exam]/[year]/page.tsx: href={cbtPath(round, session)}",
     "app/[exam]/[year]/page.tsx: href={sessionPath(round, session)}",
     "app/_components/breadcrumb.tsx: href={path}",
+    "app/_components/cbt/note.tsx: href={cbtPath}",
+    "app/_components/cbt/note.tsx: href={`${sessionPath}/${number}`}",
   ]);
   expect(big.map(({ next }) => next)).toEqual(big.map(() => "prefetch={false}"));
 });
@@ -175,7 +183,7 @@ test("사이트의 주소를 읽는 곳은 lib/site.ts 하나이고, 코드에 �
 
 test("모든 쪽이 메타데이터를 만드는 함수 하나를 쓰고, `robots`와 canonical을 스스로 적지 않는다", () => {
   const pages = sourceFiles("app").filter((file) => path.basename(file) === "page.tsx");
-  expect(pages).toHaveLength(6);
+  expect(pages).toHaveLength(7);
   const using = new Set(grep(["app"], /return pageMetadata\(/).map((hit) => hit.file));
   expect(pages.filter((file) => !using.has(file))).toEqual([]);
   expect(shown(grep(["app"], /robots:|alternates|canonical|metadataBase/))).toEqual([]);

@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { BUTTON } from "./button";
+import { BUTTON, DIALOG_BUTTONS } from "./button";
 import { Dialog } from "./dialog";
 import { NumberButtons } from "./number-buttons";
 
@@ -33,11 +33,11 @@ export function SubmitButton({
         <p className="mt-2 tabular-nums">{`답한 문항 ${total - missing.length}개, 답하지 않은 문항 ${missing.length}개`}</p>
         <p className="leading-relaxed break-keep">제출하면 답을 더 고칠 수 없습니다.</p>
         {/* 답하지 않은 번호가 많아도 바로 보이게 번호보다 앞에 둔다. */}
-        <div className="mt-4 flex gap-2">
-          <button type="button" onClick={() => confirm.current?.close()} className={`${BUTTON} flex-1`}>
+        <div className={DIALOG_BUTTONS}>
+          <button type="button" onClick={() => confirm.current?.close()} className={BUTTON}>
             돌아가기
           </button>
-          <button type="button" onClick={onSubmit} className={`${BUTTON} flex-1`}>
+          <button type="button" onClick={onSubmit} className={BUTTON}>
             제출하기
           </button>
         </div>

@@ -83,6 +83,25 @@ export function parseLog(text: string | null, subjects: readonly Subject[], limi
   return Array.from(found.values()).sort((a, b) => b.at - a.at);
 }
 
+/** 과목을 모르는 풀이에서 읽을 수 있는 것. */
+export interface AttemptTotal {
+  at: number;
+  /** 맞은 문항 수의 합. 채점하지 못했으면 null이다. */
+  correct: number | null;
+}
+
+/** 목록에서 사라져 과목과 문항 수를 모르는 교시의 풀이들. 제출한 때와 맞은 수의 합만 읽는다. 새것부터다. */
+export function parseTotals(text: string | null): AttemptTotal[] {
+  const found = new Map<number, AttemptTotal>();
+  for (const entry of entriesOf(text) ?? []) {
+    if (!isRecord(entry) || !isMs(entry.at, LAST_DATE) || found.has(entry.at)) continue;
+    const counts: unknown = isRecord(entry.result) ? entry.result.correct : null;
+    const graded = Array.isArray(counts) && counts.length > 0 && counts.every((count) => isMs(count));
+    found.set(entry.at, { at: entry.at, correct: graded ? counts.reduce((sum, count) => sum + count, 0) : null });
+  }
+  return Array.from(found.values()).sort((a, b) => b.at - a.at);
+}
+
 /**
  * 저장된 글에 풀이 `own`을 적은 글. 적을 수 없으면 null이고, 바뀌는 것이 없으면 받은 글 그대로다.
  * 정답(`key`)이 있으면 `own`과, 아직 채점하지 못한 앞의 풀이를 채점한다. 이미 채점한 앞의 풀이와 읽지 못하는 풀이는 그대로 둔다.

@@ -7,7 +7,7 @@ import type { Passing, Subject } from "@/lib/content";
 const SHOWN = 5;
 
 /** 제출한 날. 기기의 시간대로 적는다. */
-function dateLabel(at: number): string {
+export function dateLabel(at: number): string {
   const date = new Date(at);
   return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`;
 }
@@ -44,7 +44,8 @@ export function PastAttempts({
   );
 }
 
-function AttemptItem({ attempt, subjects, passing }: { attempt: Attempt; subjects: readonly Subject[]; passing: Passing }) {
+/** 지난 풀이 하나. 기록 쪽도 쓴다. */
+export function AttemptItem({ attempt, subjects, passing }: { attempt: Attempt; subjects: readonly Subject[]; passing: Passing }) {
   const scores = attempt.result === undefined ? null : scoreSubjects(subjects, attempt.result, passing);
   return (
     <li className="flex flex-col gap-1 rounded-xl border border-neutral-300 p-3 leading-snug dark:border-neutral-700">

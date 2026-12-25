@@ -23,7 +23,8 @@ export interface Progress {
 
 export const EMPTY_PROGRESS: Progress = { answers: {}, current: 1, run: null };
 
-interface Place {
+/** 한 교시의 자리. */
+export interface Place {
   examId: string;
   year: number;
   stage: number;
@@ -40,6 +41,20 @@ export function progressKey(place: Place): string {
 /** 지난 풀이(`log.ts`)의 열쇠 `cbt-log:<종목>-<연도>-<차수>-<교시>`. */
 export function logKey(place: Place): string {
   return `cbt-log:${placeName(place)}`;
+}
+
+/** 오답노트에서 뺀 표시(`record.ts`)의 열쇠 `cbt-note:<종목>-<연도>-<차수>-<교시>`. */
+export function noteKey(place: Place): string {
+  return `cbt-note:${placeName(place)}`;
+}
+
+const KEYS = { progress: progressKey, log: logKey, note: noteKey };
+
+/** 위의 함수들을 거꾸로 푼다. 그 종목의 그 열쇠가 아니면 null이다. */
+export function placeOf(kind: keyof typeof KEYS, examId: string, key: string): Omit<Place, "examId"> | null {
+  const [year, stage, period] = (/-(\d+)-(\d+)-(\d+)$/.exec(key) ?? []).slice(1).map(Number);
+  const place = { year, stage, period };
+  return KEYS[kind]({ examId, ...place }) === key ? place : null;
 }
 
 export function serializeProgress({ answers, current, run }: Progress): string {

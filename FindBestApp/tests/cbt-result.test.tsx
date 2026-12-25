@@ -220,7 +220,7 @@ describe("결과 화면", () => {
     expect(panel(container)).toContain("한국산업인력공단의 공식 채점 결과가 아닙니다.");
     expect(panel(container)).toContain("정답의 출처: 2020년 제31회 공인중개사 최종정답, 한국산업인력공단 큐넷(q-net.or.kr)");
     const section = within(container.querySelector("[data-panel]") as HTMLElement);
-    expect(section.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["https://www.q-net.or.kr/"]);
+    expect(section.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/gongin/record", "https://www.q-net.or.kr/"]);
     expect((container.querySelector("[data-panel]")?.innerHTML ?? "").replaceAll(/<[^>]*>/g, " ")).not.toMatch(
       FORBIDDEN_EXPRESSIONS,
     );

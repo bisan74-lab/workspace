@@ -84,12 +84,12 @@ describe("두 회차 폴더 T의 /gongin", () => {
     expect(lines[0].textContent).toBe("합격 기준: 과목마다 100점 만점에 40점 이상, 전 과목 평균 60점 이상");
   });
 
-  test("링크는 홈과 공개 회차뿐이고, 아직 없는 곳으로 가는 링크·버튼과 쓰면 안 되는 표현이 없다", async () => {
+  test("링크는 홈과 기록 쪽과 공개 회차뿐이고, 아직 없는 곳으로 가는 링크·버튼과 쓰면 안 되는 표현이 없다", async () => {
     setExamsDir(two);
     const { container } = render(await ExamPage(props("gongin")));
 
     const links = screen.getAllByRole("link");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/", "/gongin/2026", "/gongin/2025"]);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/", "/gongin/record", "/gongin/2026", "/gongin/2025"]);
     for (const link of links) {
       expect(link.textContent).not.toMatch(ABSENT_FEATURES);
       expect(link.getAttribute("href")).not.toMatch(ABSENT_FEATURES);
@@ -158,7 +158,7 @@ describe("다른 폴더", () => {
     expect(items[0].textContent).toContain("2026년 제37회");
     expect(items[0].textContent).toContain("무료");
     expect(items[0].textContent).not.toContain("이용권");
-    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/", "/gongin/2026"]);
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/", "/gongin/record", "/gongin/2026"]);
   });
 
   test("2025년의 정답 파일이 없는 폴더: 목록에 2025년이 없고 2026년이 그대로 무료다", async () => {

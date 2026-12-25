@@ -289,6 +289,7 @@ describe("제출", () => {
     expect(panel(container)).toContain("답한 문항 1개, 답하지 않은 문항 79개걸린 시간 40분 5초");
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
       "/gongin/2016/1-1",
+      "/gongin/record",
       "https://www.q-net.or.kr/",
     ]);
     expect(screen.getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["다시 풀기"]);

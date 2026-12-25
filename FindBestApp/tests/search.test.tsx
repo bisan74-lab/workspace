@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import ExamPage, * as examPage from "@/app/[exam]/page";
 import RoundPage, * as roundPage from "@/app/[exam]/[year]/page";
 import SessionPage, * as sessionPage from "@/app/[exam]/[year]/[session]/page";
+import RecordPage, * as recordPage from "@/app/[exam]/record/page";
 import * as cbtPage from "@/app/[exam]/[year]/[session]/cbt/page";
 import QuestionPage, * as questionPage from "@/app/[exam]/[year]/[session]/[number]/page";
 import { Breadcrumb } from "@/app/_components/breadcrumb";
@@ -80,6 +81,10 @@ function open(address: string): { metadata: Promise<Metadata>; body: () => Promi
   if (year === undefined) {
     const props = pageProps({ exam });
     return { metadata: examPage.generateMetadata(props), body: () => ExamPage(props) };
+  }
+  if (year === "record") {
+    const props = pageProps({ exam });
+    return { metadata: recordPage.generateMetadata(props), body: () => RecordPage(props) };
   }
   if (session === undefined) {
     const props = pageProps({ exam, year });
@@ -179,21 +184,21 @@ describe("색인 여부와 canonical", () => {
     expect(site.INDEX_QUESTION_PAGES).toBe(false);
   });
 
-  test("닫힘: 여섯 쪽은 자기 주소가 canonical이고, 문항 쪽·푸는 화면·잠긴 회차 쪽은 noindex이며 canonical이 없다", async () => {
+  test("닫힘: 여섯 쪽은 자기 주소가 canonical이고, 문항 쪽·푸는 화면·잠긴 회차 쪽·기록 쪽은 noindex이며 canonical이 없다", async () => {
     for (const address of SIX) expect([address, await seen(address)]).toEqual([address, INDEXED(address)]);
     const questions = questionPaths();
     expect(questions).toHaveLength(200);
-    for (const address of [...questions, ...SESSIONS.map((session) => `${session}/cbt`), "/gongin/2025"]) {
+    for (const address of [...questions, ...SESSIONS.map((session) => `${session}/cbt`), "/gongin/2025", "/gongin/record"]) {
       expect([address, await seen(address)]).toEqual([address, HIDDEN]);
     }
   });
 
-  test("열림: 문항 쪽도 색인된다. 푸는 화면과 잠긴 회차 쪽은 그대로다", async () => {
+  test("열림: 문항 쪽도 색인된다. 푸는 화면과 잠긴 회차 쪽과 기록 쪽은 그대로다", async () => {
     flags.open = true;
     for (const address of [...SIX, ...questionPaths()]) {
       expect([address, await seen(address)]).toEqual([address, INDEXED(address)]);
     }
-    for (const address of [...SESSIONS.map((session) => `${session}/cbt`), "/gongin/2025"]) {
+    for (const address of [...SESSIONS.map((session) => `${session}/cbt`), "/gongin/2025", "/gongin/record"]) {
       expect([address, await seen(address)]).toEqual([address, HIDDEN]);
     }
   });
@@ -201,7 +206,7 @@ describe("색인 여부와 canonical", () => {
   test.each([false, true])("SITE_URL이 없으면 스위치가 %s여도 모든 쪽이 noindex다", async (switched) => {
     vi.stubEnv("SITE_URL", undefined);
     flags.open = switched;
-    for (const address of [...SIX, ...questionPaths(), `${SESSIONS[0]}/cbt`, "/gongin/2025"]) {
+    for (const address of [...SIX, ...questionPaths(), `${SESSIONS[0]}/cbt`, "/gongin/2025", "/gongin/record"]) {
       expect([address, await seen(address)]).toEqual([address, HIDDEN]);
     }
   });
@@ -270,7 +275,7 @@ describe("위치 표시와 구조화 데이터", () => {
   });
 
   test("색인되지 않는 쪽에는 위치 표시만 있다", async () => {
-    for (const address of [`${SESSIONS[0]}/12`, "/gongin/2025"]) {
+    for (const address of [`${SESSIONS[0]}/12`, "/gongin/2025", "/gongin/record"]) {
       expect([address, await trail(address)]).toMatchObject([address, { navs: 1, data: [] }]);
     }
     vi.stubEnv("SITE_URL", undefined);

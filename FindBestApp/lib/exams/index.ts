@@ -34,6 +34,7 @@ export {
   questionDescription,
   questionPath,
   questionTitle,
+  recordPath,
   roundCountLabel,
   roundPath,
   roundTitle,
@@ -48,6 +49,8 @@ export {
   indexedUrl,
   pageMetadata,
   questionTrail,
+  recordTrail,
   roundTrail,
   sessionTrail,
 } from "./search.ts";
+export { groupSubjects, type SubjectGroup } from "./subjects.ts";

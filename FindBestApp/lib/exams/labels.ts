@@ -86,6 +86,11 @@ export function examPath(examId: string): string {
   return `/${examId}`;
 }
 
+/** 기록 쪽의 주소 `/<종목>/record`. 연도는 숫자라 회차의 주소와 부딪치지 않는다. */
+export function recordPath(examId: string): string {
+  return `${examPath(examId)}/record`;
+}
+
 /** 주소 `/<종목>/<연도>`. */
 export function roundPath(round: { examId: string; year: number }): string {
   return `/${round.examId}/${round.year}`;
