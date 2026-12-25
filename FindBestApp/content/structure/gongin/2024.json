@@ -1,0 +1,52 @@
+{
+  "kind": "structure",
+  "download": "2024년 제35회 공인중개사 시험문제지.zip",
+  "sha256": "21a9d580279a8ba9af5b420114301f3d798275bfa9b17eee5ffbf5998713c69d",
+  "pdfs": [
+    {
+      "pdf": "2024년 제35회 시험문제지 1차_1교시.pdf",
+      "pages": [
+        {"page": 1, "boxes": 4, "underlines": 2, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 2, "boxes": 3, "underlines": 1, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 3, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 3, "underlines": 3, "tables": [{"rows": 7, "cols": 6, "merged": true}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 4, "underlines": 1, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 3, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 7, "boxes": 3, "underlines": 1, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 8, "boxes": 2, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 9, "boxes": 2, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 10, "boxes": 3, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 11, "boxes": 1, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 12, "boxes": 0, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0}
+      ]
+    },
+    {
+      "pdf": "2024년 제35회 시험문제지 2차_1교시.pdf",
+      "pages": [
+        {"page": 1, "boxes": 1, "underlines": 4, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 2, "boxes": 3, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 2, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 1, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 1, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 3, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 7, "boxes": 1, "underlines": 1, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 8, "boxes": 0, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 9, "boxes": 2, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 10, "boxes": 2, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 11, "boxes": 1, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 12, "boxes": 2, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0}
+      ]
+    },
+    {
+      "pdf": "2024년 제35회 시험문제지 2차_2교시.pdf",
+      "pages": [
+        {"page": 1, "boxes": 2, "underlines": 6, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 2, "boxes": 2, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 3, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 0, "underlines": 1, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 2, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 2, "underlines": 3, "tables": [{"rows": 5, "cols": 4, "merged": true}], "subjectBoxes": 0, "columnRules": 1, "other": 0}
+      ]
+    }
+  ]
+}

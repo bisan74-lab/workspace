@@ -2290,3 +2290,413 @@ timeout 60 .venv/bin/python -I "$S/c5a2a-scripts/inspect.py" …
 - 구글의 다른 곳: 변경 기록 `https://developers.google.com/search/updates`(2026-12-11), 블로그 `https://developers.google.com/search/blog/2013/04/5-common-mistakes-with-relcanonical`(2013-04-08), 검색 콘솔 도움말 `https://support.google.com/webmasters/answer/7440203`(색인 보고서)과 `…/9044175`(직접 조치), 품질 평가 지침 `https://guidelines.raterhub.com/searchqualityevaluatorguidelines.pdf`(2026-12-10 판, 42~43쪽만 읽음).
 - 네이버: `https://searchadvisor.naver.com/guide/`의 `content-abusing`, `content-basic`, `markup-structure`, `markup-content`, `seo-basic-create`, `seo-basic-robots`, `seo-basic-firewall`, `seo-basic-migration`, `seo-advanced-url`, `seo-advanced-indexing`, `request-feed`, `structured-data-intro`, `structured-data-breadcrumb`, `report-seo`, `report-diagnosis`, `diagnose-site`, `faq-serpmissing`, `faq-serpremove`, `resource-and-link`(고친 날 없음).
 - 표준: `https://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd`. Next 16.5.3 설치본: `node_modules/next/dist/docs/app/`의 `sitemap.md`·`robots.md`·`json-ld.md`·`generate-metadata.md`와 `dist/lib/metadata/resolvers/`.
+
+## 풀이와 채점을 만들기 전에 확인한 것 (W-2b 분석)
+
+확인 2026-12-25. backlog W-2b "분석할 것" 일곱에 대한 답이다. 6·7은 W-3a가 쓴다. 줄마다 **확인**(직접 봄), **추정**, **확인 못 함**을 가른다. "예"는 저장소의 사본(`git archive HEAD`, 하드 링크 `node_modules`)에 만들어 빌드하고 크롬 헤드리스로 눌러 본 시험용 푸는 화면이다. 저장소에는 넣지 않았다.
+
+### 먼저 알릴 것(예상과 달랐던 것)
+
+1. **전항 정답인 문항에 답하지 않은 사람의 점수는 확인 못 했다.** 시행령, 2026년 시행계획 공고, 합격자 공고, 정답심사 결과 어디에도 전항 정답의 채점 방법이 없다. 배점(문항당 2.5점)도 공단의 2026년 공고에는 없고 판결문에 있다(질문 6).
+2. **1차 1교시 33번은 보기 다섯의 이름이 낭독기에 모두 같게 나온다**(`① 33번 수식` … `⑤ 33번 수식`). 수식을 감싼 밀리는 칸(`ScrollArea`)의 `aria-label`이 수식을 대신한다. 라디오를 붙이면 W-2b-1 기준 4 "라디오의 이름이 보기의 글이다"가 떨어진다.
+3. **자바스크립트가 붙기 전에 고른 답은 화면에 남지만 이벤트가 오지 않는다.** 뒤로 갔다 온 때도 크롬이 라디오를 되살리고 이벤트는 없다. 붙을 때 화면의 라디오를 읽지 않으면 "골라져 있는데 저장되지 않은 답"이 생긴다.
+4. **`form.reset()`으로 답을 지우면 바로 다음에 같은 보기를 눌러도 React의 `onChange`가 오지 않는다.** "답 지우기"는 라디오마다 `checked = false`로 한다.
+5. App Router가 쓰는 React는 `package.json`의 19.3.1이 아니라 Next에 든 `19.3.0-canary-89d7b2b4-20261123`이다(`node_modules/next/dist/compiled/react-dom`). vitest는 19.3.1을 쓴다. 테스트와 실제 화면의 React가 다르다.
+6. Next 문서의 "깜박임 막기"는 인라인 스크립트와 `dangerouslySetInnerHTML`이 답이다. 우리 기준과 맞지 않아 다른 길을 적었다(질문 1).
+
+### 질문 6. 채점의 사실
+
+| 물음 | 답 | 가름 |
+|---|---|---|
+| 합격 기준 | 1차·2차 모두 매 과목 100점 만점에 매 과목 40점 이상, 전 과목 평균 60점 이상 | 확인(시행령 제10조, 2026년 공고) |
+| 평균의 범위 | 차수마다. 제10조가 1차(제1항)와 2차(제2항)를 따로 정한다. 1차는 두 과목, 2차는 세 과목의 평균이다 | 확인(조문). 2차의 평균이 1·2교시를 합친 셋이라는 것은 조문과 공고의 과목표를 함께 읽은 것 |
+| 과락 | 40점 **미만**. 40점은 과락이 아니다. "과락"이라는 낱말은 조문에 없다 | 확인 |
+| 문항의 배점 | 문항마다 2.5점으로 같다 | 확인(판결문). **2026년 공고에는 배점이 적혀 있지 않다** |
+| 복수 정답 | 인정된 답 가운데 하나를 고르면 그 문항의 2.5점을 받는다 | 확인(판결문) |
+| 전항 정답에 답을 고른 사람 | 무엇을 골랐든 2.5점을 받는다 | 확인(판결문) |
+| 전항 정답에 답하지 않은 사람 | | **확인 못 함** |
+| 틀린 답의 감점 | 공고와 조문에 감점 이야기가 없다 | 감점이 없다는 것은 추정 |
+| 2차의 다른 합격 기준 | 법에는 길이 있다(선발예정인원, 최소선발인원·비율). **2026년에는 쓰지 않았다** | 확인 |
+| 1차에 떨어진 사람의 2차 | 같은 날 함께 본 경우 2차는 무효 | 확인(시행령 제5조 제3항, 공고) |
+
+**시행령 제10조의 원문** (공인중개사법 시행령, 시행 2026. 8. 28., 대통령령 제36590호, 2026. 8. 18. 일부개정. 국가법령정보센터 `https://www.law.go.kr/법령/공인중개사법시행령`, 본문은 `https://www.law.go.kr/LSW/lsInfoR.do?lsiSeq=288933&efYd=20260828&chrClsCd=010202&urlMode=lsInfoR&viewCls=lsInfoR&ancYnChk=0`). 제37회 시험일(2026-10-31)에 시행되던 판이다.
+
+> 제10조(시험의 합격자 결정) ①제1차시험에 있어서는 매과목 100점을 만점으로 하여 매과목 40점 이상, 전과목 평균 60점 이상 득점한 자를 합격자로 한다.
+> ②제2차시험에 있어서는 매과목 100점을 만점으로 하여 매과목 40점 이상, 전과목 평균 60점 이상 득점한 자를 합격자로 한다. 다만, 시험시행기관장이 공인중개사의 수급상 필요하다고 인정하여 심의위원회의 의결을 거쳐 선발예정인원을 미리 공고한 경우에는 매과목 40점 이상인 자 중에서 선발예정인원의 범위 안에서 전과목 총득점의 고득점자순으로 합격자를 결정한다.
+> ③제2항 단서 및 제5항의 규정에 따라 합격자를 결정함에 있어서 동점자로 인하여 선발예정인원을 초과하는 경우에는 그 동점자 모두를 합격자로 한다.
+> ④시험시행기관장은 응시생의 형평성 확보 등을 위하여 필요하다고 인정하는 경우에는 심의위원회의 의결을 거쳐 최소선발인원 또는 응시자 대비 최소선발비율을 미리 공고할 수 있다.
+> ⑤제4항의 규정에 따라 최소선발인원 또는 최소선발비율을 공고한 경우 제2차시험에서 매과목 40점 이상, 전과목 평균 60점 이상 득점한 자가 최소선발인원 또는 최소선발비율에 미달되는 경우에는 매과목 40점 이상인 자 중에서 최소선발인원 또는 최소선발비율의 범위 안에서 전과목 총득점의 고득점자순으로 합격자를 결정한다.
+
+(개정 날짜 꼬리표는 뺐다.) 제5조 제3항: `제2항의 규정에 따라 제1차시험과 제2차시험을 동시에 시행하는 경우에는 제1차시험에 불합격한 자의 제2차시험은 무효로 한다.` 제9조(시험의 출제 및 채점)는 출제위원의 임명과 의무만 정하고 채점 방법은 정하지 않는다.
+
+**공단의 2026년 자료** (받은 파일은 `content/raw/gongin/2026/`에 있다)
+
+- `2026년도 제37회 공인중개사 자격시험 시행계획 공고문(큐넷용).pdf`(공고 제2026-117호, 2026-07-24, 16쪽, sha256 `96d0248f…043e3c8b`). 4쪽 "6. 합격자 결정 방법": 1차와 2차에 같은 문장 `매 과목 100점 만점으로 하여 매 과목 40점 이상, 전 과목 평균 60점 이상 득점한 자`, 이어 `※ 1‧2차 시험 응시자 중 제1차 시험에 불합격한 자의 제2차 시험은 무효로 함`. 11쪽 "9. 시험시행 및 채점 방법": `모두 객관식 5지 선택형으로 출제`, `답안작성은 OCR 카드에 작성하며, 전산 자동 채점방식으로 채점`. 16쪽 17호: 판독불능·중복판독의 불이익은 수험자 책임이다. 글 전체에서 `배점`·`2.5점`·`선발`·`전항`·`모두 정답`은 0건이다.
+- `2026년도 제37회 공인중개사 자격시험 합격자 공고.pdf`(공고 제2026-198호, 2026-12-02, 6쪽, sha256 `7db57959…2844ce18`, 공지 artlSeq 5283335). 2쪽의 합격자 결정기준이 위와 같고 `선발`은 0건이다. 3쪽: `상대평가가 아닌 일정 합격기준에 도달했는지 여부만을 평가하는 절대평가제로 시행되고 있으며`.
+- `2026년 제37회 공인중개사 자격시험 정답심사위원회 심사결과.pdf`(2026-12-02, 1쪽, sha256 `cd18f845…11aa772e`, artlSeq 5283338). `심사대상 : 100문제`, `의견제시 불수용 : 100문제`. 2026년 정답 200개에 복수·전항 정답이 없는 것과 맞는다.
+
+**배점과 복수·전항 정답의 근거** (판결문. 한국지방세연구원이 올린 전문. 주소는 `https://www.olta.re.kr/explainInfo/authoInterpretationDetail.do?num=<번호>`)
+
+- 2003누3552(번호 60052024, 2001-09-16 시행 시험): `또 과목당 100점을 만점으로 40문제씩이 출제되어 문제당 배점은 2.5점이며`
+- 2006구합3309(60053420, 2005-05-22 시행 제15회 추가 시험): `과목당 100점을 만점으로 40문제씩 출제되어 문제당 배점은 2.5점이며`
+- 2007누1196(60052932): `이 사건 시험의 2차시험은 과목당 40문제, 1문제당 2.5점이며`
+- 대법원 2002두10872(60072443, 2003-08-22, 제11회): 원심이 `정답항이 없어 모든 답항을 정답항으로 인정하여야 하고`, 다른 한 문항은 `④항 뿐만 아니라 ⑤항도 정답항으로 인정하여야 하므로` 원고들이 그 문항을 `맞춘 것으로 되므로`, `배점된 점수 각 2.5점을` 더한다고 본 판단을 옳다고 했다. 답을 고르지 않은 사람은 다루지 않았다.
+- 모두 2000~2005년 시험의 판결이다. 과목당 40문항·100점이라는 틀은 2026년과 같다(facts "시험 시간", "최종정답 자료"). 2019년 제30회 소송을 다룬 기사(`https://kpinews.kr/newsView/179547543699580`)도 `문항당 2.5점으로 계산된다`고 적는다(2차 자료). **2026년에도 2.5점이라는 것은 이 셋을 이은 강한 추정이고, 공단이 2026년에 그렇게 적은 글은 찾지 못했다.** 우리 셈(`맞은 수 × 100 ÷ 40`)은 이것과 같다.
+
+**전항 정답에 답하지 않은 때를 찾은 곳:** 위 자료 전부, 웹 검색 일곱 번(공단·공인중개사·판례와 전항 정답·전원 정답·무응답을 섞은 말). 공단의 문장을 하나도 찾지 못했다. 답안카드 견본의 유의사항(공지 artlSeq 5271927)과 자주묻는질문의 글은 열지 않았다. 공단 고객센터에 묻는 것은 사람이 할 일이다.
+
+덤: 공고 15쪽 15호에 `배부된 문제지의 형별(A형 공통)을 확인하여야 합니다`가 있다. 2026년은 A형 하나로 치러졌다고 읽힌다. "아직 모르는 것"의 형별 줄은 이것으로 풀린다. 또 합격자 공고 2쪽에 2026년 응시자 수가 있다: 1차 대상 78,371명·응시 58,049명·합격 6,869명, 2차 대상 48,468명·응시 29,032명·합격 7,118명. "아직 모르는 것"의 접수·응시자 줄도 풀린다(이번에는 있던 줄을 고치지 않는 조건이라 지우지 않았다).
+
+### 질문 7. 정답을 파일 하나로 내는 법
+
+된다. 예에서 `app/[exam]/[year]/[session]/answers.json/route.ts`를 만들어 네 번 빌드했다(**확인**).
+
+- 파일은 `generateStaticParams`(교시 쪽과 같은 목록), `export const dynamicParams = false`, `export const dynamic = "force-static"`, `GET(_request, { params }: RouteContext<"/[exam]/[year]/[session]/answers.json">)`로 된다. `RouteContext`는 import 없이 쓴다.
+- 빌드 출력이 교시 셋 모두 `●`다. `.next/server/app/gongin/2026/1-1/answers.json.body`와 `.meta`로 굳는다. `force-static`을 빼도 이 판에서는 `●`였다. 문서(`guides/static-exports.md`)가 정적 내보내기에 그것을 요구하므로 적어 둔다.
+- 응답은 200, `content-type: application/json`, `Response.json(…, { headers: { "X-Robots-Tag": "noindex" } })`의 머리도 그대로 나온다(`next start`). `cache-control: s-maxage=31536000`이다.
+- `/gongin/2025/1-1/answers.json`과 `/gongin/2026/1-2/answers.json`은 404다. 본문은 한글 404 화면(HTML)이다. **받는 쪽은 `response.ok`를 먼저 보고 JSON을 읽는다.**
+- `output: "export"`로도 빌드되고 `out/gongin/2026/1-1/answers.json` 셋이 생긴다. 이때는 파일뿐이라 `X-Robots-Tag`가 없다. 배포처의 설정으로 붙여야 한다.
+- 잠긴 회차가 빠지는 것은 `generateStaticParams`와 `findFreeAnswers` 둘이 막는다. 사본에는 잠긴 회차가 들어 있지 않아(공개 묶음 꼴) 잠긴 회차가 있는 빌드로는 보지 않았다.
+
+### 질문 1. 서버에서 그린 문항과 라디오
+
+- **넘기는 꼴(확인).** 서버 쪽 `page.tsx`가 문항마다 만든 요소의 배열을 `<Player items={…}>`로 넘기고, `"use client"`인 `Player`가 하나씩 `<div hidden={i !== index}>`로 감싼다. 80문항에서 콘솔 오류 0건, 문항을 옮길 때 요청 0건, 라디오 400개다. 1번 지문의 앞 12자는 `.next/static`에 없다.
+- **크기(확인).** 예의 HTML gzip은 1-1 40,776·2-1 39,744·2-2 26,126 B(교시 쪽은 48,679·47,499·29,725 B). 자바스크립트 gzip 합계는 교시 쪽 179,345 B, 예 180,085 B(+740 B). 예는 고르기와 이전·다음뿐이다. 기준의 8 KB와 150 KB는 넉넉하다.
+- **`onChange` 하나로 듣기(확인).** 값을 React가 쥐지 않는 라디오(`checked`·`defaultChecked` 없음)를 바깥 `<form onChange>` 하나로 들었다. 1·2·1·3·1을 차례로 눌러 다섯 번 다 왔고, 경고도 없었다.
+- **`form.reset()` 뒤에는 샌다(확인).** 1이 골라진 채 `reset()`하고 다시 1을 누르면 브라우저의 `change`는 오는데 React의 `onChange`는 오지 않는다. React가 라디오마다 마지막 값을 따로 적어 두는데 `reset()`이 그것을 거치지 않는다. 라디오마다 `checked = false`로 지우면 온다. 되살릴 때도 `checked = true`로 한다.
+- **붙기 전에 누른 답(확인).** 자바스크립트를 붙잡아 두고 4를 누른 뒤 풀었더니, 골라진 4가 남았고 오류가 없었고 이벤트는 오지 않았다. 다시 4를 눌러도 `change`가 없다(바뀐 것이 없으므로). 붙을 때 `input:checked`를 한 번 읽어야 한다.
+- **브라우저가 되살린 라디오(확인).** 크롬 헤드리스에서 새로 고침(`Page.reload`, `location.reload()`)은 되살리지 않았고, 다른 쪽에 갔다가 뒤로 오면 되살렸다. 다른 브라우저는 보지 않았다. `<form autocomplete="off">`를 두면 되살리지 않는다고 알려져 있으나 뒤로 가기로 따로 보지는 않았다(**추정**).
+- **되살리는 차례(권고).** 붙는 순간 한 번: ① 저장을 읽는다 ② 저장에 없는 문항인데 화면에 골라진 것이 있으면 그것을 받아 저장한다 ③ 저장에 있는 답을 화면에 칠한다. 저장이 이긴다.
+- **하이드레이션 오류 없이 읽기.** `useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)`의 셋째 값으로 "빈 풀이"를 주면 첫 그리기가 서버와 같고, 바로 뒤에 저장 값으로 다시 그린다(예에서 오류 0건, `eslint` 통과). `getSnapshot`은 저장의 **문자열**을 돌려준다. 부를 때마다 새 객체를 만들면 끝없이 다시 그린다. `subscribe`에 `storage` 이벤트를 걸면 다른 탭의 변화도 함께 듣는다.
+- **감수할 것.** 인라인 스크립트를 쓰지 않으므로 자바스크립트가 붙기까지 1번 문항이 보였다가 20번으로 바뀐다. 붙기 전에는 답안 표와 문항 자리를 흐리게 두는 것으로 가릴 수 있다. 문서의 해법(인라인 스크립트)은 쓰지 않는다.
+- **Enter(확인).** 폼 안에 제출 단추(`type`을 적지 않은 `<button>`도 그렇다)가 있으면 라디오에서 Enter를 누를 때 폼이 보내져 주소가 `?q=1`로 바뀐다. 모든 단추에 `type="button"`을 적거나 `<form>` 대신 `<div>`를 쓴다(React의 `onChange`는 `<div>`까지도 올라오지만 이번에 `<div>`로는 눌러 보지 않았다).
+
+### 질문 2. `localStorage`가 사라지거나 막히는 때
+
+- **사파리의 7일(확인, `https://webkit.org/tracking-prevention/`).** `ITP deletes all cookies created in JavaScript and all other script-writeable storage after 7 days of no user interaction with the website.` 목록에 `IndexedDB`와 `LocalStorage`가 함께 있다. 세는 것은 사파리를 쓴 날이다(2020년 글: `after seven days of Safari use without user interaction on the site`). 홈 화면에 더한 웹 앱은 예외다(`exempt from ITP's 7-day cap`).
+- **IndexedDB가 낫지 않다(확인, MDN "Storage quotas and eviction criteria").** 7일 규칙이 같고, 자리가 모자라 지울 때도 `When an origin's data is evicted by the browser, all of its data, not parts of it, is deleted at the same time.` **`localStorage`로 정한 것을 뒤집을 까닭이 없다.** 답 80개는 1 KB 안팎이고 `localStorage`의 한도는 출처마다 5 MiB다(MDN).
+- **사생활 보호 창(MDN).** 쓸 수 있지만 창을 닫으면 지워진다(`stored data is usually deleted when the private browsing mode ends`).
+- **막히는 때.** 넘치면 `QuotaExceededError`를 던진다. 쿠키를 모두 막은 브라우저에서는 `localStorage`를 건드리는 것만으로 던질 수 있다(**추정**, 직접 보지 않음). 읽기·쓰기를 모두 `try`로 감싸고, `window.localStorage`라는 이름을 읽는 자리도 `try` 안에 둔다.
+- **크롬과 TWA.** 크롬 문서는 커스텀 탭이 `shared cookie jar`를 쓰고 브라우저의 상태를 나눠 쓴다고 적는다(`https://developer.chrome.com/docs/android/custom-tabs`). TWA 문서는 앱이 웹의 `cookies and localStorage`를 직접 읽지 못한다고만 적는다. TWA가 크롬과 같은 `localStorage`를 쓴다는 문장은 찾지 못했다(**추정**: 같다). 앱을 만들 때 기기에서 본다.
+
+### 질문 3. 백그라운드의 시계
+
+- **숨은 탭(확인, 크롬 문서 "timer throttling in Chrome 88").** 숨으면 타이머를 1초에 한 번, 5분 넘게 숨어 있으면 1분에 한 번만 본다. 예에서 다른 탭을 앞에 두고 3초 동안 100ms 타이머가 3번 돌았다. **째깍을 세면 틀어진다. 벽시계로 정한 것이 맞다.**
+- **얼린 탭(확인).** 얼리면(`Page.setWebLifecycleState`) 타이머가 0번 돈다. 버려진 탭은 이벤트 없이 사라진다(크롬 문서 "Page Lifecycle API": `No tasks, event callbacks, or JavaScript of any kind can run in this state`). 답은 고를 때마다 저장한다. 나갈 때 저장하는 방식은 안 된다.
+- **다시 맞출 자리 셋:** `visibilitychange`(보이게 될 때), `pageshow`(`event.persisted`가 참이면 뒤로 가기 캐시에서 나온 것이라 `load`가 없다), 1초 타이머. 셋 다 같은 함수를 부르고, 그 함수는 `Date.now()`와 저장된 끝나는 때로 다시 셈한다. 뒤로 가기 캐시에서 나온 때는 저장도 다시 읽는다(다른 탭에서 제출했을 수 있다).
+- **뒤로 가기 캐시는 이 기기에서 볼 수 없다(확인).** CDP를 붙인 크롬 헤드리스는 캐시를 쓰지 않는다(`BackForwardCacheDisabledForDelegate`). "뒤로 갔다 온 때" 기준은 보통의 다시 열기로만 검증된다. `persisted`가 참인 길은 `npm test`에서 지어낸 이벤트로 본다.
+- 기기의 시계를 사람이 바꾸면 남은 시간도 바뀐다. 막지 않는다. 남은 시간은 0 아래로 내려가지 않게, 시험 시간보다 커지지 않게만 자른다.
+
+### 질문 4. 접근성
+
+- **묶음의 이름.** `<fieldset><legend>`와 진짜 라디오가 된다(확인): 접근성 트리에 `group`, 이름 `1번 보기`로 나온다. 지문은 `fieldset`의 `aria-describedby`로 이으면 설명으로 나온다. 긴 지문을 이름(`legend`)에 넣으면 라디오에 들어갈 때마다 다 읽힐 수 있으므로 이름은 짧게 둔다(**추정**, 낭독기로 듣지 않음). `aria-labelledby`로 만든 `radiogroup`도 표준에 맞지만 얻는 것이 없다.
+- **화살표.** 라디오에서 화살표는 초점을 옮기며 곧바로 고른다(확인: 1에서 ArrowDown → 2가 골라짐). ARIA의 라디오 묶음 안내도 같은 꼴이다. 답을 훑기만 하려 해도 답이 바뀌므로 저장은 그대로 따라가게 두고 "답 지우기"를 둔다. Tab은 묶음에 한 번만 멈춘다. 화살표를 문항 이동에 쓰지 않는다.
+- **수식 보기의 이름(확인, 고쳐야 함).** `먼저 알릴 것` 2의 까닭은 `RichText`가 보기의 수식을 `ScrollArea inline`(`role="group"`, `tabIndex={0}`, `aria-label="…33번 수식"`)으로 감싸기 때문이다. **감싼 칸을 없애는 것만으로는 안 된다(확인, 지어낸 HTML).** 크롬은 수식의 글을 이름에 넣지 않아 라디오의 이름이 `①`만 남는다. 권고: 수식이 든 보기의 라디오에는 식을 한 줄로 푼 글을 이름으로 준다(예 `① (0.05/12) × 100,000,000`). 이미 있는 `math-parser.ts`의 결과를 글로 바꾸는 서버 쪽 함수면 되고 브라우저로 가는 자바스크립트는 늘지 않는다. 지문의 수식과 표의 칸도 같은 사정이지만 이 항목의 기준은 라디오의 이름이다. 밀리는 칸은 라벨 안에 초점이 가는 요소(`tabIndex={0}`)를 하나 더 만들어 Tab이 보기마다 멈추게 하므로, 보기에서는 줄 바깥에 두거나 `tabIndex`를 빼는 편이 낫다. 2026년의 33번 보기 다섯은 이 기기에서 바깥 여백이 없는 예의 줄(라디오 포함)에 넘치지 않고 들어갔다. 여백과 단추를 더한 실제 꼴은 다시 잰다.
+- **누르는 자리(확인).** 보통 보기는 `<label>`로 줄 전체를 감싸면 줄 끝의 빈 곳을 눌러도 골라진다. 수식의 밀리는 칸 위를 눌러도 골라졌다(크롬). HTML 표준은 라벨 안의 상호작용 요소를 눌렀을 때 라벨이 아무 일도 하지 않게 하므로, 라벨 안에 링크나 단추를 넣지 않는다.
+- **표로 된 보기(확인, 지어낸 HTML).** 첫 칸에 `<label><input type="radio" aria-labelledby="…"><span>①</span></label>`를 두고 `tr`에 `position: relative`, 라벨에 `::after { content: ""; position: absolute; inset: 0 }`을 준다. 줄의 어디를 눌러도 골라지고, 너비 560px 표가 390 안의 밀리는 칸에 있어도 된다. `aria-labelledby`에 머리글과 칸의 `id`를 차례로 적으면 이름이 `① 첫째 가1 둘째 나1`로 나온다. 사파리에서 `tr`의 `position: relative`가 되는지는 **확인 못 함**. 불안하면 바깥 조각이 `closest("[data-row]")`로 줄을 찾아 라디오를 누르게 한다. **2026년 200문항에는 `choiceHeaders` 문항이 없다**(예의 세 쪽에 표 라디오 0개). 이 꼴은 `B(C)`로만 볼 수 있다.
+- **시계.** `role="timer"`나 `aria-live`를 붙이지 않은 보통 글로 두면 읽히지 않는다. 초마다 바뀌는 글을 `role="status"` 안에 넣지 않는다(`status`는 `aria-live="polite"`다. ARIA 표준). 10분·5분·끝의 알림은 처음부터 있는 빈 `<p role="status">`에 글만 바꿔 넣는다.
+- **WCAG 2.2.1(시간 조절).** 다음 가운데 하나면 된다: 만나기 전에 끌 수 있다, 만나기 전에 늘릴 수 있다, 끝나기 전에 알리고 20초 이상 주어 간단히 늘리게 한다, 실시간 행사, 꼭 필요한 시간, 20시간 초과(`https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html`). 시험이 "꼭 필요한 시간"에 드는지는 원문에 없다. 우리 설계는 시간이 다 돼도 답을 잃지 않고 "시간 없이 계속 풀기"가 있어 뜻은 채운다고 읽었다(**해석**). 분명하게 채우려면 시작 화면에 "시간 없이 풀기"를 하나 더 둔다.
+- **확인 창.** `<dialog>`와 `showModal()`은 크롬 37, 사파리 15.4, 파이어폭스 98부터다(MDN 브라우저 호환 자료). 써도 된다. 확인: Esc로 닫히고, 초점이 연 단추로 돌아가고, 트리에 `dialog`와 `modal: true`가 나온다. 이름은 `aria-labelledby`로 준다. 열린 채 그리려고 `open` 속성을 쓰면 모달이 아니다. Esc로 닫힌 것은 `close` 이벤트로 듣는다(단추의 상태를 React가 쥐고 있으면 어긋난다).
+- 문항을 옮길 때 초점을 새 제목으로 보내려면 제목에 `tabIndex={-1}`이 있어야 한다. `hidden`을 푼 뒤에 `focus()`를 부른다(이펙트에서).
+
+### 질문 5. 화면을 조작하는 명령
+
+두 파일이다. `cdp.mjs`는 가져다 쓰는 도구, `demo.mjs`는 지어낸 쪽으로 모든 조작을 한 번씩 돌리는 예다. 아래 글을 그대로 돌려 견준 19줄이 모두 `맞음`이고 종료 코드 0이었다(6초, Node 22.23.2, 새 패키지 없음). 저장소에는 넣지 않는다.
+
+| 할 일 | 부르는 법 |
+|---|---|
+| 저장이 빈 새 사람 / 같은 사람의 두 탭 | `browser.context()` / 한 묶음에서 `newPage()` 두 번 |
+| 어두운 배색, 자바스크립트 끔 | `newPage({ dark: true })`, `newPage({ js: false })` |
+| 누르기(자리 지정), 글쇠 | `click(선택자, { x, y })`, `press("Shift+Tab")` |
+| 새로 고침, 뒤로 | `reload()`, `go(-1)` |
+| 시계 앞당기기 | `shiftClock(30 * 60e3)`: 지금 쪽과 뒤에 여는 쪽 모두. `Date`만 바뀌고 타이머는 그대로 간다 |
+| 숨은 탭 흉내 | `setHidden(true)`, `setHidden(false)` |
+| 저장이 던지게, 요청 막기 | `breakStorage()`를 `goto` 앞에, `block(["*answers.json*"])` |
+| 요청 세기, 콘솔 오류 | `requests.length = 0` 뒤 `requests`, `errors` |
+| 접근성 트리, 넘침, 그림 | `ax("radio")`, `widths()`, `shot(파일, true)` |
+
+```sh
+mkdir -p "$S" && cat > "$S/cdp.mjs" <<'EOF'
+// 새 패키지 없이 chrome-headless-shell을 CDP로 조작한다. import해서 쓴다(Node 22의 WebSocket·fetch만 쓴다).
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const CHROME = process.env.CHROME_BIN ??
+  path.join(os.homedir(), ".cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell");
+const KEYS = { Tab: 9, Enter: 13, Escape: 27, Space: 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Home: 36, End: 35 };
+export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** 브라우저 하나를 띄운다. 끝나면 반드시 close()를 부른다(띄운 것만 끝내고 임시 프로필을 지운다). */
+export async function launch() {
+  const profile = mkdtempSync(path.join(os.tmpdir(), "cdp-"));
+  const chrome = spawn(CHROME, ["--no-sandbox", "--hide-scrollbars", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"],
+    { stdio: ["ignore", "ignore", "pipe"] });
+  const exited = new Promise((resolve) => chrome.on("exit", resolve));
+  const wsUrl = await new Promise((resolve, reject) => {
+    let err = "";
+    chrome.stderr.on("data", (chunk) => {
+      err += chunk;
+      const found = /DevTools listening on (ws:\/\/\S+)/.exec(err);
+      if (found) resolve(found[1]);
+    });
+    chrome.on("exit", (code) => reject(new Error(`브라우저가 바로 끝났습니다(${code}): ${err}`)));
+  });
+  const ws = new WebSocket(wsUrl);
+  await new Promise((resolve) => ws.addEventListener("open", resolve, { once: true }));
+  let nextId = 0;
+  const waiting = new Map();
+  const listeners = new Set();
+  ws.addEventListener("message", (event) => {
+    const m = JSON.parse(event.data);
+    if (m.id !== undefined) {
+      const w = waiting.get(m.id);
+      waiting.delete(m.id);
+      if (m.error) w.reject(new Error(`${w.method}: ${JSON.stringify(m.error)}`));
+      else w.resolve(m.result);
+    } else for (const l of [...listeners]) l(m);
+  });
+  const send = (method, params = {}, sessionId) => {
+    const id = (nextId += 1);
+    ws.send(JSON.stringify({ id, method, params, sessionId }));
+    return new Promise((resolve, reject) => waiting.set(id, { resolve, reject, method }));
+  };
+
+  /** 저장소(localStorage)가 빈 새 묶음. 같은 묶음 안의 탭끼리는 저장소를 같이 쓴다. */
+  async function context() {
+    const { browserContextId } = await send("Target.createBrowserContext");
+    return { newPage: (options) => newPage(browserContextId, options) };
+  }
+
+  async function newPage(browserContextId, { width = 390, height = 844, dark = false, js = true } = {}) {
+    const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId });
+    const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+    const cdp = (method, params) => send(method, params, sessionId);
+    const requests = []; // 이 탭이 보낸 요청의 주소. 세기 전에 requests.length = 0 으로 비운다
+    const errors = []; // 콘솔의 error와 잡히지 않은 예외
+    let autoDialog = true; // beforeunload·confirm 창에 줄 답
+    const onMessage = (m) => {
+      if (m.sessionId !== sessionId) return;
+      if (m.method === "Network.requestWillBeSent") requests.push(m.params.request.url);
+      if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+      if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error")
+        errors.push(m.params.args.map((a) => a.value ?? a.description).join(" "));
+      if (m.method === "Page.javascriptDialogOpening") cdp("Page.handleJavaScriptDialog", { accept: autoDialog }).catch(() => {});
+    };
+    listeners.add(onMessage);
+    await cdp("Page.enable");
+    await cdp("Runtime.enable");
+    await cdp("Network.enable");
+    await cdp("Accessibility.enable");
+    await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+    if (dark) await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+    if (!js) await cdp("Emulation.setScriptExecutionDisabled", { value: true });
+    const once = (method) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { listeners.delete(l); reject(new Error(`${method}가 15초 안에 오지 않았습니다`)); }, 15000);
+      const l = (m) => {
+        if (m.method !== method || m.sessionId !== sessionId) return;
+        clearTimeout(timer); listeners.delete(l); resolve(m.params);
+      };
+      listeners.add(l);
+    });
+    const evaluate = async (expression) => {
+      const r = await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+      return r.result.value;
+    };
+    const settle = () => sleep(300); // 하이드레이션과 다음 그리기를 기다린다
+    let clockScript = null;
+
+    const page = {
+      cdp, evaluate, requests, errors, once,
+      setDialogAnswer: (accept) => { autoDialog = accept; },
+      async goto(url, { wait = true } = {}) {
+        const loaded = once("Page.loadEventFired");
+        loaded.catch(() => {});
+        const nav = await cdp("Page.navigate", { url });
+        if (nav.errorText) throw new Error(`${url}: ${nav.errorText}`);
+        if (wait) { await loaded; await settle(); }
+      },
+      async reload() {
+        const loaded = once("Page.loadEventFired");
+        await cdp("Page.reload");
+        await loaded; await settle();
+      },
+      /** 뒤로(-1)·앞으로(+1). 뒤로 가기 캐시에서 나오면 load 이벤트가 없으므로 시간으로 기다린다. */
+      async go(step) {
+        const h = await cdp("Page.getNavigationHistory");
+        await cdp("Page.navigateToHistoryEntry", { entryId: h.entries[h.currentIndex + step].id });
+        await sleep(800);
+      },
+      /** 진짜 마우스 누르기. 요소의 가운데(또는 왼쪽 위에서 준 만큼 떨어진 곳)를 누른다. 다른 것이 덮고 있으면 그것이 눌린다. */
+      async click(selector, { x, y } = {}) {
+        const box = await evaluate(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null;
+          e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()`);
+        if (box === null || box[2] === 0) throw new Error(`누를 것이 없거나 보이지 않습니다: ${selector}`);
+        const at = { x: box[0] + (x ?? box[2] / 2), y: box[1] + (y ?? box[3] / 2), button: "left", clickCount: 1 };
+        await cdp("Input.dispatchMouseEvent", { type: "mousePressed", ...at });
+        await cdp("Input.dispatchMouseEvent", { type: "mouseReleased", ...at });
+        await sleep(80);
+      },
+      /** 글쇠. "Tab", "Shift+Tab", "ArrowDown", "Space", "Enter", "Escape" 또는 글자 하나. */
+      async press(combo) {
+        const shift = combo.startsWith("Shift+");
+        const name = shift ? combo.slice(6) : combo;
+        const text = name === "Space" ? " " : name === "Enter" ? "\r" : name.length === 1 ? name : undefined;
+        const base = { key: name === "Space" ? " " : name, code: name.length === 1 ? `Key${name.toUpperCase()}` : name,
+          windowsVirtualKeyCode: KEYS[name] ?? name.toUpperCase().charCodeAt(0), modifiers: shift ? 8 : 0 };
+        await cdp("Input.dispatchKeyEvent", { type: text === undefined ? "rawKeyDown" : "keyDown", text, ...base });
+        await cdp("Input.dispatchKeyEvent", { type: "keyUp", ...base });
+        await sleep(60);
+      },
+      /** 접근성 트리에서 숨지 않은 것. role을 주면 그 역할만. [{ role, name, checked, focused, … }] */
+      async ax(role) {
+        const { nodes } = await cdp("Accessibility.getFullAXTree");
+        return nodes.filter((n) => !n.ignored && (role === undefined || n.role?.value === role)).map((n) => ({
+          role: n.role?.value, name: n.name?.value ?? "", description: n.description?.value,
+          ...Object.fromEntries((n.properties ?? []).map((p) => [p.name, p.value.value])) }));
+      },
+      /** 시계를 ms만큼 옮긴다. 지금 쪽과, 뒤에 여는 모든 쪽에 듣는다(Date만. performance.now와 타이머는 그대로다). */
+      async shiftClock(ms) {
+        const source = `(() => { const R = globalThis.__RealDate ??= Date; const ms = ${ms};
+          globalThis.Date = class Date extends R { constructor(...a) { if (a.length === 0) super(R.now() + ms); else super(...a); } static now() { return R.now() + ms; } }; })()`;
+        if (clockScript !== null) await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier: clockScript });
+        clockScript = (await cdp("Page.addScriptToEvaluateOnNewDocument", { source })).identifier;
+        await evaluate(source);
+      },
+      /** localStorage의 메서드가 던지게 한다. 뒤에 여는 쪽부터 듣는다. */
+      breakStorage: () => cdp("Page.addScriptToEvaluateOnNewDocument", { source:
+        `for (const k of ["getItem", "setItem", "removeItem"]) Storage.prototype[k] = () => { throw new DOMException("막음", "SecurityError"); };` }),
+      /** 숨은 탭 흉내. visibilityState를 바꾸고 이벤트를 보낸다(타이머가 늦춰지지는 않는다). */
+      setHidden: (hidden) => evaluate(`(() => { const s = ${JSON.stringify(hidden ? "hidden" : "visible")};
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => s });
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => s === "hidden" });
+        document.dispatchEvent(new Event("visibilitychange", { bubbles: true })); })()`),
+      /** 주소 꼴을 막는다. 빈 배열이면 푼다. 예: ["*answers.json*"] */
+      block: (urls) => cdp("Network.setBlockedURLs", { urls }),
+      widths: () => evaluate(`({ client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth })`),
+      async shot(file, full = false) {
+        const height = full ? await evaluate("document.documentElement.scrollHeight") : 0;
+        const extra = full ? { captureBeyondViewport: true, clip: { x: 0, y: 0, width, height, scale: 1 } } : {};
+        const { data } = await cdp("Page.captureScreenshot", { format: "png", ...extra });
+        writeFileSync(file, Buffer.from(data, "base64"));
+      },
+      async close() { listeners.delete(onMessage); await send("Target.closeTarget", { targetId }); },
+    };
+    return page;
+  }
+
+  return {
+    context,
+    async close() {
+      ws.close(); chrome.kill(); await exited;
+      rmSync(profile, { recursive: true, force: true });
+    },
+  };
+}
+EOF
+cat > "$S/demo.mjs" <<'EOF'
+// 지어낸 쪽으로 cdp.mjs의 모든 조작을 한 번씩 돌린다. 하나라도 어긋나면 종료 코드 1.
+import http from "node:http";
+import { launch, sleep } from "./cdp.mjs";
+const HTML = `<!doctype html><html lang="ko"><meta charset="utf-8"><title>시험</title><style>body{margin:0}label{display:block;min-height:48px}</style>
+<h1 id="h" tabindex="-1">1번</h1><form autocomplete="off"><fieldset><legend>1번 보기</legend>
+${[1, 2, 3, 4, 5].map((n) => `<label id="r${n}"><input type="radio" name="q1" value="${n}">보기 ${n}</label>`).join("")}</fieldset></form>
+<p id="left"></p><button id="open">제출</button><dialog aria-labelledby="t"><h2 id="t">제출할까요?</h2><button id="back">돌아가기</button></dialog><a id="away" href="/other">다른 쪽</a>
+<script>const S={get:()=>{try{return JSON.parse(localStorage.getItem("a")||"{}")}catch{return {}}},set:(v)=>{try{localStorage.setItem("a",JSON.stringify(v))}catch{document.title="저장 안 됨"}}};
+let s=S.get(); if(!s.end){s.end=Date.now()+6e6;S.set(s)} const pick=()=>{const v=S.get().q1;if(v)document.querySelector("#r"+v+" input").checked=true}; pick();
+const tick=()=>{left.textContent=Math.round((s.end-Date.now())/1000)}; tick(); window.events=[];
+document.addEventListener("visibilitychange",()=>{events.push(document.visibilityState);if(!document.hidden)tick()}); addEventListener("pageshow",(e)=>{events.push("pageshow:"+e.persisted);tick()});
+addEventListener("storage",()=>pick()); document.querySelector("form").addEventListener("change",(e)=>S.set({...S.get(),q1:+e.target.value}));
+const d=document.querySelector("dialog"); document.querySelector("#open").onclick=()=>d.showModal(); document.querySelector("#back").onclick=()=>d.close();</script></html>`;
+const server = http.createServer((q, r) => { r.setHeader("content-type", "text/html; charset=utf-8"); r.end(q.url === "/other" ? "<title>다른 쪽</title>" : HTML); });
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const url = `http://127.0.0.1:${server.address().port}/`;
+let bad = 0;
+const ok = (what, value, want) => { const same = JSON.stringify(value) === JSON.stringify(want); if (!same) bad += 1; console.log(same ? "맞음" : "틀림", what, JSON.stringify(value)); };
+const browser = await launch();
+try {
+  const ctx = await browser.context();
+  const p = await ctx.newPage();
+  const picked = (page) => page.evaluate(`document.querySelector("input:checked")?.value ?? null`);
+  await p.goto(url);
+  await p.click("#r3", { x: 300 }); ok("줄의 빈 곳을 누름", await picked(p), "3");
+  await p.press("ArrowDown"); ok("화살표로 옮기면 골라짐", await picked(p), "4");
+  await p.reload(); ok("새로 고침", await picked(p), "4");
+  const q = await ctx.newPage(); await q.goto(url); ok("두 번째 탭이 저장을 같이 씀", await picked(q), "4");
+  await q.click("#r1"); await sleep(200); ok("storage 이벤트로 첫 탭도 바뀜", await picked(p), "1");
+  const other = await (await browser.context()).newPage(); await other.goto(url); ok("다른 묶음은 저장이 빔", await picked(other), null);
+  ok("라디오 묶음의 이름", (await p.ax("group"))[0]?.name, "1번 보기");
+  ok("라디오의 이름과 상태", (await p.ax("radio")).map((n) => [n.name, n.checked])[0], ["보기 1", "true"]);
+  await p.shiftClock(30 * 60e3); await p.reload(); ok("30분 앞당겨 새로 고침", Math.abs(+(await p.evaluate("left.textContent")) - 4200) <= 3, true);
+  await p.shiftClock(40 * 60e3); await p.setHidden(true); await p.setHidden(false); ok("숨었다 돌아옴", Math.abs(+(await p.evaluate("left.textContent")) - 3600) <= 4, true);
+  await p.click("#away"); await sleep(500); ok("링크로 나감", await p.evaluate("document.title"), "다른 쪽");
+  await p.go(-1); ok("뒤로 와도 답이 남음", await picked(p), "1"); console.log("  뒤로 왔을 때의 이벤트", JSON.stringify(await p.evaluate("events")));
+  await p.click("#open"); ok("창이 열림", (await p.ax("dialog")).map((n) => [n.name, n.modal]), [["제출할까요?", true]]);
+  await p.press("Escape"); ok("Esc로 닫히고 초점이 돌아옴", await p.evaluate(`[document.querySelector("dialog").open, document.activeElement.id]`), [false, "open"]);
+  const b = await ctx.newPage(); await b.breakStorage(); await b.goto(url); await b.click("#r2"); ok("저장이 막혀도 골라짐", [await picked(b), await b.evaluate("document.title")], ["2", "저장 안 됨"]);
+  const n = await ctx.newPage({ js: false }); await n.goto(url); ok("자바스크립트 끔", (await n.ax("StaticText")).some((t) => /^\d+$/.test(t.name)), false);
+  p.requests.length = 0; await p.click("#r2"); ok("고를 때 요청 0건", p.requests.length, 0); ok("콘솔 오류 0건", p.errors, []); ok("너비", await p.widths(), { client: 390, scroll: 390 });
+} finally { await browser.close(); server.close(); server.closeAllConnections(); }
+process.exit(bad ? 1 : 0);
+EOF
+node "$S/demo.mjs"
+```
+
+- 예의 푸는 화면(1차 1교시)에도 같은 도구로 눌렀다. 질문 1·3의 확인은 그 결과다. 누르기는 진짜 마우스 자리로 보내므로, 아래에 붙은 단추 줄이 보기를 가리면 가린 것이 눌린다(기준 11의 "가리지 않는다"를 이렇게도 볼 수 있다).
+- 손전화의 터치, 실제 얼림, 뒤로 가기 캐시, 낭독기의 말은 이 도구로 볼 수 없다.
+
+### 수용 기준에서 고칠 것
+
+`docs/backlog.md`는 고치지 않았다. 기획·메인 세션이 판단할 것이다.
+
+1. **W-3 "정한 것"의 배점:** `맞은 수 × subjectFullScore ÷ 과목 문항 수`는 그대로 둔다. 개발을 막을 것이 없다. "공단이 2026년에 배점을 적은 글은 찾지 못했다"를 알고 간다.
+2. **W-3a 기준 5, 전항 정답에 답하지 않은 때:** 확인 못 했으므로 backlog에 정해 둔 대로 틀린 것으로 치고 화면에 그렇게 셈했다고 적는다. 그 글은 전항 정답인 문항에 답하지 않은 때만 나오면 된다. 2026년에는 전항 정답이 없어 무료 회차의 화면에는 나오지 않는다. 과거 회차(2021·2023년)를 열기 전에 **사람 확인 필요**(공단 고객센터).
+3. **W-3a 기준 5의 견주기:** 평균은 나눈 값으로 견주지 말고 `점수의 합 >= 60 × 과목 수`로 견준다. 2차는 셋으로 나누어 소수가 끝없이 이어진다. 과목 점수는 2.5의 배수라 합은 꼭 맞는다. 테스트에 2차 세 과목의 합이 꼭 180점인 때와 177.5점인 때를 더한다.
+4. **W-3a 기준 7에 더할 것:** 2차 결과에 "실제 시험에서는 1차에 합격하지 못하면 같은 날 본 2차는 무효입니다" 꼴의 글을 둘지 정한다. 1차 면제자가 있으므로 판정에는 넣지 않고 알리기만 하는 것을 권한다. 선발예정인원은 2026년에 없으므로 화면에 적지 않아도 된다. 회차마다 공고로 정하는 값이라 과거 회차를 열 때 그 해의 공고를 본다.
+5. **W-3a 기준 1:** `X-Robots-Tag`는 붙일 수 있다. "까닭이 보고에 있다"는 갈래는 정적 내보내기를 할 때만 남는다. 404 본문이 HTML인 것을 기준 4("받지 못하면")의 시험에 넣는다.
+6. **W-2b-1 기준 4:** 수식 보기(1차 1교시 33번)의 라디오 다섯의 이름이 서로 달라야 한다고 적는다. "라디오의 이름이 보기의 글이다"는 수식에서는 "식을 글로 푼 것"이다. W-2a의 조각에 이름을 더하는 일이라 `app/_components/question/`이 고치는 곳에 든다(`app/`이므로 이미 들어 있다).
+7. **W-2b-1 기준 7:** "자바스크립트가 붙기 전에 고른 답이 저장된다"와 "뒤로 왔을 때 화면의 라디오와 저장이 같다"를 더한다. 앞의 것은 CDP의 `Fetch.enable`로 `*/_next/static/*.js*`를 붙잡아 두고 누른 뒤 `Fetch.disable`로 푼다.
+8. **W-2b-1 기준 3:** "답 지우기를 누르고 바로 같은 보기를 다시 골라도 저장된다"를 더한다(`reset()`의 함정).
+9. **W-2b-2 기준 2:** "탭을 숨겼다 돌아온 때"는 `setHidden`으로 흉내 낸다고 적는다. "뒤로 갔다 온 때"는 이 기기에서 다시 여는 것과 같다. 뒤로 가기 캐시의 길은 `npm test`의 지어낸 `pageshow`(`persisted: true`)로 본다.
+10. **W-2b-2 기준 1에 더할지 정할 것:** 시작 화면의 "시간 없이 풀기". WCAG 2.2.1을 해석 없이 채우고, 기준 4의 "시간 없이 계속 풀기"와 상태가 같아 더할 코드가 적다.
+11. **`content/exams/gongin/exam.json`의 `passing`**(100, 40, 60)은 시행령·공고와 맞다. 고칠 것이 없다. 근거로 시행령 제10조를 더 적을 수 있다.
+
+### 개발에 주는 뜻(권고)
+
+- 상태는 저장의 문자열 하나를 바탕으로 두고 `useSyncExternalStore`로 읽는다. 쓸 때마다 저장을 **다시 읽어** 바뀐 문항만 합쳐 쓴다. 메모리의 답을 통째로 쓰면 다른 탭의 답을 지운다(기준 8의 두 탭).
+- 저장이 막힌 때는 같은 모양의 메모리 저장으로 바꿔 끼운다. 화면 쪽 코드가 갈라지지 않는다.
+- 라디오를 React가 쥐지 않으므로 칠하는 일(`checked = …`)은 이펙트에서 한다. 고른 줄의 테두리는 CSS `:has(:checked)`로 되고 상태가 필요 없다.
+- 제출한 뒤에는 `<fieldset disabled>`로 막는다. 막힌 라디오에는 초점이 가지 않으므로 W-3b의 "내 답·정답" 글은 라디오 밖에도 있어야 한다(`disabled`의 동작은 표준에서 온 것이고 예로 보지는 않았다).
+- `fieldset`에는 `min-inline-size: 0`(`min-w-0`)을 준다. 기본값이 내용의 폭이라 넓은 표가 390을 넘치게 만든다.
+- 정답 파일은 `lib/exams/`의 `findFreeAnswers`가 준 값만 싣는다. 예의 라우트는 파일을 직접 읽었다. 그대로 베끼지 않는다.
+
+### 확인하지 못한 것
+
+- 전항 정답에 답하지 않은 사람의 채점(질문 6). 공단이 2026년 시험의 배점을 적은 글.
+- 2025년 이전 회차의 공고에 선발예정인원·최소선발인원이 있었는지. 2026년 것만 봤다.
+- 사파리·파이어폭스·삼성 인터넷·실제 손전화에서의 모든 것(되살린 라디오, `tr`의 `position`, 저장이 막히는 꼴), 낭독기가 실제로 읽는 말.
+- TWA와 크롬이 `localStorage`를 같이 쓰는지. 문서에서 문장을 찾지 못했다.
+- 뒤로 가기 캐시에서 나온 화면의 동작, `next dev`에서의 하이드레이션 경고(예는 `next build` 뒤 `next start`로만 봤다).
+- 잠긴 회차가 든 빌드에서의 `answers.json`. 사본에 2025년이 들어 있지 않았다.
+- W3C의 WCAG 쪽은 명령으로는 403이라 읽기 도구로 봤다. 2.2.1의 예외는 뜻으로 옮겼고 원문 그대로가 아니다.
+
+### 돌린 명령
+
+```sh
+S=<스크래치>/w2b-analysis
+UA='<일반 브라우저 User-Agent>'
+# 질문 6. 큐넷 요청 9번(요청 사이 2초 이상): 시행공고 화면, 공고문, 공지 화면, 공지 목록, 자주묻는질문 화면, 공지 둘(심사결과·합격자 공고), 첨부 둘
+curl -sSL -A "$UA" -o ryeong.html 'https://www.law.go.kr/LSW/lsInfoR.do?lsiSeq=288933&efYd=20260828&chrClsCd=010202&urlMode=lsInfoR&viewCls=lsInfoR&ancYnChk=0'
+curl -sSL -A "$UA" -o crf002.html 'https://www.q-net.or.kr/crf002.do?id=crf00201&gSite=L&gId=08'
+curl -sSL -A "$UA" -G 'https://www.q-net.or.kr/crf002.do' --data-urlencode id=crf00201s01 --data-urlencode gSite=L --data-urlencode gId=08 \
+  --data-urlencode filePath=impl_noti/08_2026_01 --data-urlencode 'fileName=2026년도 제37회 공인중개사 자격시험 시행계획 공고문(큐넷용).pdf' --data-urlencode href=0 -o <저장할 PDF>
+curl -sSL -A "$UA" -o notices.html 'https://www.q-net.or.kr/man004.do?id=man00401s01&gSite=L&gId=08&page=1&schText=&schType=&notiType=10'
+# 받은 글은 다른 폴더의 스크립트로 python3 -I 로 읽었고, PDF는 PyMuPDF의 get_text(sort=True)로 읽었다
+# 질문 1·7. 사본에서만, 한 번에 하나씩 빌드했다(네 번, 한 번에 35초쯤)
+mkdir -p "$S/repo" && git archive HEAD | tar -x -C "$S/repo" && cp -al node_modules "$S/repo/node_modules"
+cd "$S/repo" && NEXT_TELEMETRY_DISABLED=1 nice -n 10 node node_modules/next/dist/bin/next build
+NEXT_TELEMETRY_DISABLED=1 node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 4617 & echo $! > "$S/server.pid"
+kill "$(cat "$S/server.pid")"
+```

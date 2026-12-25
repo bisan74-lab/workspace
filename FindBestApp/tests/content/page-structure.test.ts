@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { validateSessionFile } from "@/lib/content";
@@ -191,6 +192,83 @@ describe("커밋된 구조 요약(2025년 제36회, C-4f-1 수용 기준 2·5)",
       expect(found.pdf).toEqual(older.pdfs[index]);
     });
     expect(findStructure(sha256, "2026년 제37회 공인중개사 1차 1교시 문제지.pdf").ok).toBe(false);
+  });
+});
+
+// 쪽마다 글상자/밑줄. 눈으로 센 값이다(docs/facts.md "2024~2022년 형식 (C-5a-2a 분석)"의 표에서 그 절이 "눈"으로 고친 세 쪽을 반영했다).
+describe.each([
+  {
+    year: 2024,
+    download: "2024년 제35회 공인중개사 시험문제지.zip",
+    names: ["1차_1교시", "2차_1교시", "2차_2교시"].map((session) => `2024년 제35회 시험문제지 ${session}.pdf`),
+    pages: [
+      "4/2, 3/1, 3/2, 3/3, 4/1, 3/2, 3/1, 2/4, 2/4, 3/2, 1/3, 0/2",
+      "1/4, 3/4, 2/4, 1/4, 1/2, 3/2, 1/1, 0/3, 2/4, 2/3, 1/4, 2/3",
+      "2/6, 2/2, 3/2, 0/1, 2/2, 2/3",
+    ],
+    totals: ["31/27", "19/38", "11/16"],
+    tables: ["1차_1교시 4쪽 7 × 6", "2차_2교시 6쪽 5 × 4"],
+  },
+  {
+    year: 2023,
+    download: "2023년 제34회 시험문제지.zip",
+    names: ["1차 1교시", "2차 1교시", "2차 2교시"].map((session) => `2023년 제34회 시험문제지_${session}.pdf`),
+    pages: [
+      "1/2, 1/2, 7/5, 3/4, 5/1, 2/2, 2/4, 2/3, 2/2, 2/4, 2/4, 2/3",
+      "2/3, 1/5, 3/2, 2/2, 3/3, 4/5, 3/3, 2/2, 2/4, 3/2, 2/2, 3/2",
+      "2/2, 3/4, 2/4, 0/3, 0/6, 1/2",
+    ],
+    totals: ["31/36", "30/35", "8/21"],
+    tables: ["1차 1교시 2쪽 7 × 4", "1차 1교시 2쪽 3 × 4", "1차 1교시 5쪽 3 × 5", "2차 2교시 6쪽 4 × 4", "2차 2교시 6쪽 4 × 3"],
+  },
+  {
+    year: 2022,
+    download: "2022년 제33회 시험문제지.zip",
+    names: ["1차 1교시", "2차 1교시", "2차 2교시"].map((session) => `2022년 제33회 시험문제지_${session}.pdf`),
+    pages: [
+      "1/2, 5/1, 6/0, 2/5, 4/3, 2/2, 1/2, 2/2, 3/1, 3/1, 4/4, 2/1",
+      "3/2, 2/2, 4/2, 3/2, 5/2, 2/2, 0/0, 3/2, 1/5, 3/2, 2/2, 2/4",
+      "2/4, 3/3, 0/5, 2/4, 1/1, 1/2",
+    ],
+    totals: ["35/24", "30/27", "9/19"],
+    tables: ["2차 2교시 5쪽 4 × 3"],
+  },
+])("커밋된 구조 요약($year 년, C-4g 수용 기준 2·3·4)", ({ year, download, names, pages, totals, tables }) => {
+  const file = path.join(ROOT, "content", "structure", "gongin", `${year}.json`);
+  const result = validateStructureFile(readJson(file));
+  if (!result.ok) throw new Error(`구조 요약이 형식에 어긋난다: ${JSON.stringify(result.errors)}`);
+  const summary = result.value;
+
+  test("받은 파일의 이름과 SHA-256(받은 원본 목록), PDF 이름 셋이 맞다", () => {
+    const sources = readFileSync(path.join(ROOT, "content", "sources", "gongin.json"), "utf8");
+    expect(summary.download).toBe(download);
+    expect(sources).toContain(summary.sha256);
+    expect(summary.pdfs.map((pdf) => pdf.pdf)).toEqual(names);
+    for (const [index, name] of names.entries()) {
+      const found = findStructure(summary.sha256, name);
+      expect(found.ok && found.file, name).toBe(file);
+      expect(found.ok && found.pdf, name).toEqual(summary.pdfs[index]);
+    }
+  });
+
+  test("쪽마다 글상자/밑줄과 표가 눈으로 센 값과 같다", () => {
+    expect(summary.pdfs.map((pdf) => pdf.pages.map((page) => `${page.boxes}/${page.underlines}`).join(", "))).toEqual(pages);
+    expect(summary.pdfs.map((pdf) => `${sum(pdf, (page) => page.boxes)}/${sum(pdf, (page) => page.underlines)}`)).toEqual(totals);
+    expect(
+      summary.pdfs.flatMap((pdf) =>
+        pdf.pages.flatMap((page) =>
+          page.tables.map((table) => `${pdf.pdf.slice(-10, -4)} ${page.page}쪽 ${table.rows} × ${table.cols}`),
+        ),
+      ),
+    ).toEqual(tables);
+  });
+
+  test("과목 제목 상자는 1·7쪽, 1·7쪽, 1쪽에 하나씩, 단 구분선은 쪽마다 1, other는 모두 0이다", () => {
+    const titled = summary.pdfs.map((pdf) => pdf.pages.flatMap((page) => Array(page.subjectBoxes).fill(page.page)));
+    expect(titled).toEqual([[1, 7], [1, 7], [1]]);
+    const all = summary.pdfs.flatMap((pdf) => pdf.pages);
+    expect(all).toHaveLength(30);
+    expect(all.every((page) => page.columnRules === 1 && page.other === 0)).toBe(true);
   });
 });
 

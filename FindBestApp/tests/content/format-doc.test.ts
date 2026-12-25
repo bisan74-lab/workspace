@@ -727,3 +727,68 @@ describe("빈칸 괄호로 끝나는 줄, 여는 낫표 앞, 표의 칸 안(C-2f
     for (const text of texts) expect(question, text).toContain(text);
   });
 });
+
+describe("2024~2022년에서 더 쓰는 잣대(C-4g 수용 기준 8)", () => {
+  test.each([
+    {
+      number: 3,
+      pieces: [
+        "줄이 가운뎃점 `·`으로 끝나거나 다음 줄이 `·`으로 시작하면 앞뒤를 붙인다",
+        "3의 20·21대로 한 칸 띈다",
+      ],
+      examples: ["사과·배"],
+    },
+    {
+      number: 4,
+      pieces: [
+        "같은 쪽의 줄 안(자기 문항도 든다)에서 `?`와 `(단,` 사이를 본다. 띄어 썼으면 이 자리도 띈다",
+        "붙여 썼거나, 용례가 없거나, 붙인 꼴과 띈 꼴이 같이 있으면 위대로 붙인다",
+        "이미 합친 회차의 글은 고치지 않는다",
+      ],
+      examples: ["얼마인가?(단,", "얼마인가? (단,"],
+    },
+    {
+      number: 20,
+      pieces: [
+        "표의 칸 하나에 머리 기호(`*`, `○`, `-`, `※`)로 시작하는 줄이 여럿이면 원문 순서대로 한 칸 띄어 한 글로 잇는다",
+        "`colSpan`으로 적고 표의 한 행이다",
+        "`headerCols`는 그 행을 보지 않고 모서리 칸의 잣대",
+        "지어낸 예",
+      ],
+      examples: ["* 가격은 같음 * 세금은 없음"],
+    },
+    {
+      number: 21,
+      pieces: ["일부러 여러 줄로 나뉘어 있으면", "한 칸 띄어 한 글로 잇는다", "3의 3의 차례를 쓰지 않는다", "지어낸 예"],
+      examples: ["ㄱ: 늘어난다, ㄴ: 줄어든다"],
+    },
+    {
+      number: 22,
+      pieces: [
+        "다섯 보기 모두 같은 자리에 찍힌 부호(붙임표 등)는 열의 경계로 보고 옮기지 않는다",
+        "어느 자리에 어떤 부호가 있었는지 보고에 적는다",
+        "한 보기에만 있거나 칸의 글 안에 있는 부호는 글이므로 옮긴다",
+        "머리글에 밑줄이 없으면 `<u>` 없이 적는다",
+        "지어낸 예",
+      ],
+      examples: [],
+    },
+    { number: 23, pieces: ["체크 표시 꼴의 글자는 `√`(U+221A)로 적는다", "옆의 틈은 틈대로 적는다", "지어낸 예"], examples: ["가나 √ 다라"] },
+    {
+      number: 24,
+      pieces: [
+        "따로 항목으로 두지 않고 그 항목의 글 끝에 한 칸 띄어 잇는다",
+        "`<`·`>` 안쪽의 틈은 틈대로 적는다",
+        "지어낸 예",
+      ],
+      examples: ["가나 다라이다. <뒤 줄임>"],
+    },
+  ])("3의 $number: 문구와 예가 있고 예는 검증기에 걸리지 않는다", ({ number, pieces, examples }) => {
+    const written = manualItem(number);
+    for (const piece of pieces) expect(written, piece).toContain(piece);
+    for (const text of examples) {
+      expect(written, text).toContain(`\`${text}\``);
+      expect({ text, messages: stemMessages(text) }).toEqual({ text, messages: [] });
+    }
+  });
+});

@@ -566,7 +566,8 @@ describe("2025년 제36회 준비물(C-4f-1 수용 기준 7·8)", () => {
       "**줄 넘김 밑줄은 하나로 센다.**",
       "같은 글상자 안에서 윗줄 밑줄이 그 글상자의 오른쪽 변 가까이에서 끝나고 바로 아랫줄 밑줄이 왼쪽 변 가까이에서 시작할 때만 잇는다",
       "쪽이 아니라 그 글상자의 변에서 잰다",
-      "글상자 밖의 밑줄은 잇지 않는다",
+      "글상자와 표 밖의 밑줄도 같은 단 안에서 잇는다",
+      "표 안의 밑줄과 단을 넘는 밑줄은 잇지 않는다",
       "밑줄 수가 어긋나는 것으로 드러난다",
       "옮긴 글을 고치지 말고 보고한다",
       "`밑줄(윗줄에서 이어짐)`",
@@ -617,6 +618,51 @@ describe("2025년 제36회 준비물(C-4f-1 수용 기준 7·8)", () => {
     for (const [name, text] of Object.entries(sources)) {
       for (const piece of FORM_RULE) expect(plain(text), `${name}: ${piece}`).toContain(piece);
     }
+  });
+});
+
+describe("2024~2022년 준비물(C-4g 수용 기준 8)", () => {
+  test("구조 요약: 주의와 종료 코드 3의 뜻, 끊긴 테두리, 옛 한계가 남지 않음", () => {
+    const text = subsection("구조 요약");
+    for (const piece of [
+      "**`주의:`와 종료 코드 3: 그 요약을 쓰지 말고 기획을 부른다.**",
+      "`주의: <PDF 이름> <쪽>쪽 <까닭>`",
+      "그 파일은 커밋하지 않고",
+      "굵기 0.2pt 이상인 선분",
+      "2024·2023·2022년의 30쪽씩도 같다",
+      "테두리가 제목으로 끊긴 글상자(1행 × 1열로 나오는 묶음)는 표가 아니라 글상자 하나로 센다",
+    ]) {
+      expect(text, piece).toContain(piece);
+    }
+    expect(doc).not.toContain("글상자 밖의 밑줄은 잇지 않는다");
+    expect(doc).not.toContain("굵기 0.3pt");
+  });
+
+  test("렌더링: A4 크기 회차의 기본 조각은 245dpi, 확대는 400dpi 그대로", () => {
+    const line = subsection("렌더링")
+      .split("\n")
+      .find((candidate) => candidate.includes("`--dpi 245`"));
+    if (line === undefined) throw new Error("--dpi 245 줄이 없다");
+    for (const piece of ["쪽이 A4 크기(약 595 × 841pt)인 회차", "확대는 400dpi 그대로다", "틈의 px는 다른 회차의 값과 견주지 않는다"]) {
+      expect(line, piece).toContain(piece);
+    }
+  });
+
+  test("제목 줄의 level과 글상자 둘: 4절과 7절이 같은 말을 한다", () => {
+    const rules = section("옮길 때의 잣대");
+    for (const piece of [
+      "**제목 줄은 따로 본다.**",
+      "가운데에 놓이거나 테두리에 걸친 제목 줄",
+      "`level` 0인 글 항목으로, 보이는 순서대로 적는다",
+      '다른 항목의 `level`은 제목 줄을 빼고 "가장 왼쪽"을 정한다',
+      "첫 항목이 제목 줄이 아닐 때의 말이다",
+    ]) {
+      expect(rules, piece).toContain(piece);
+    }
+    const report = section("옮기지 말고 보고할 것");
+    expect(report).toContain("첫 항목이 제목 줄이면 보고할 것이 아니다");
+    expect(report).toContain("글상자만 둘이면 `blocks`에 `box` 둘을 위에서부터 적는다");
+    expect(section("묶음 기록")).toContain("옮기지 않은 부호: 번호·자리·부호(글 규칙 3의 22");
   });
 });
 
