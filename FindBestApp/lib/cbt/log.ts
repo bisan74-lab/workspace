@@ -35,6 +35,9 @@ export interface Attempt {
   result?: AttemptResult;
 }
 
+/** 제출한 풀이가 지난 풀이에 얼마나 적혔는가: 점수까지, 풀이만(점수는 다음에 정답을 받은 때 채운다), 적히지 않음. */
+export type Recorded = "graded" | "ungraded" | "none";
+
 /** 저장된 글의 풀이들을 살피지 않고 꺼낸다. 깨진 글은 빈 이력이고, 모르는 판이면 null이다. */
 function entriesOf(text: string | null): unknown[] | null {
   let data: unknown;

@@ -25,6 +25,53 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("제출한 것을 저장하지 못해 남은 값 (W-5c)", () => {
+  const fail = () =>
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("가득 참", "QuotaExceededError");
+    });
+  const submitted = (blockedWrite: boolean) => {
+    const store = open();
+    store.start(false);
+    store.choose(1, 4);
+    const quota = blockedWrite ? fail() : null;
+    store.submit();
+    quota?.mockRestore();
+    return store;
+  };
+
+  test("제출하기 전의 값을 지우고, 화면의 풀이는 그대로 둔다", () => {
+    const store = submitted(true);
+    expect(run(open())).toEqual({ state: "untimed" });
+    store.dropLeftover();
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+    expect(run(store)?.state).toBe("submitted");
+  });
+
+  test("제출한 것이 저장되었거나 그 사이 다른 탭이 바꾼 값이면 지우지 않는다", () => {
+    submitted(false).dropLeftover();
+    expect(run(open())?.state).toBe("submitted");
+    window.localStorage.clear();
+    const store = submitted(true);
+    open().choose(2, 3);
+    const other = window.localStorage.getItem(KEY);
+    store.dropLeftover();
+    expect(window.localStorage.getItem(KEY)).toBe(other);
+  });
+
+  test("다른 탭에서 이미 제출한 풀이는 지우지 않는다", () => {
+    const store = open();
+    store.start(false);
+    open().submit();
+    const other = window.localStorage.getItem(KEY);
+    const quota = fail();
+    store.submit();
+    quota.mockRestore();
+    store.dropLeftover();
+    expect(window.localStorage.getItem(KEY)).toBe(other);
+  });
+});
+
 describe("저장", () => {
   test("고르고 옮기고 지운 것이 다시 열어도 그대로다", () => {
     const store = open();

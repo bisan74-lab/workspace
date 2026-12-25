@@ -19,6 +19,18 @@ html:has([data-bottom-bar]) {
   scroll-padding-bottom: 8rem;
 }
 
+/*
+ * 기록 쪽의 줄은 흐름에서 빠져 있어(fixed) 쪽의 맨 끝을 가린다. 그만큼 끝을 늘린다.
+ * 가장 긴 글이 가로 320에 글자 200%에서 차지하는 높이(10.1rem)보다 넉넉히 둔다.
+ */
+html:has([data-bottom-bar="fixed"]) {
+  scroll-padding-bottom: 11rem;
+}
+
+body:has([data-bottom-bar="fixed"]) {
+  padding-bottom: 11rem;
+}
+
 /* 수식(MathML). 수식 글꼴이 없는 기기에서 분수의 줄이 위아래 숫자에 닿지 않게 띄운다. */
 mfrac > * {
   padding-block: 0.15em;

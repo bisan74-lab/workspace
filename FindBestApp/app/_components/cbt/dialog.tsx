@@ -1,4 +1,5 @@
 import { type ReactNode, type RefObject, useId, useRef } from "react";
+import type { Recorded } from "@/lib/cbt/log";
 import { BUTTON, DIALOG_BUTTONS } from "./button";
 
 /** 창 하나. Esc로 닫히고 초점이 연 단추로 돌아가는 것은 `showModal()`이 한다. */
@@ -29,7 +30,7 @@ export function Dialog({
   );
 }
 
-/** 누르면 확인 창이 뜨는 단추. 받아들이면 화면이 바뀌어 이 단추와 창이 함께 사라진다. */
+/** 누르면 확인 창이 뜨는 단추. 받아들이면 화면이 바뀌어 이 단추와 창이 함께 사라진다. 일이 되지 않아 남았으면 창을 닫는다. */
 export function ConfirmButton({
   label,
   title,
@@ -55,7 +56,14 @@ export function ConfirmButton({
           <button type="button" onClick={() => confirm.current?.close()} className={BUTTON}>
             돌아가기
           </button>
-          <button type="button" onClick={onConfirm} className={BUTTON}>
+          <button
+            type="button"
+            onClick={() => {
+              onConfirm();
+              confirm.current?.close();
+            }}
+            className={BUTTON}
+          >
             {confirmLabel}
           </button>
         </div>
@@ -69,15 +77,15 @@ export function ResetButton({
   label,
   title,
   erased,
-  kept = false,
+  recorded = "none",
   onReset,
 }: {
   label: string;
   title: string;
   /** 지워지는 것. `…을 모두 지우고`로 이어진다. */
   erased: string;
-  /** 지난 풀이에 적힌 결과인가. 그러면 잃는 것이 없으므로 지운다고 말하지 않는다. */
-  kept?: boolean;
+  /** 지난 풀이에 적힌 결과인가. 풀이가 적혔으면 잃는 것이 없으므로 지운다고 말하지 않는다. */
+  recorded?: Recorded;
   onReset: () => void;
 }) {
   return (
@@ -85,11 +93,14 @@ export function ResetButton({
       label={label}
       title={title}
       text={
-        kept
-          ? "이번 결과는 지난 풀이에 남습니다. 답을 비우고 시작 화면으로 갑니다."
-          : `이 교시의 ${erased}을 모두 지우고 시작 화면으로 갑니다. 지운 것은 되돌릴 수 없습니다.`
+        {
+          graded: "이번 결과는 지난 풀이에 남습니다. 답을 비우고 시작 화면으로 갑니다.",
+          ungraded:
+            "이번 풀이는 지난 풀이에 남고, 점수는 다음에 이 교시를 채점할 때 함께 채점됩니다. 답을 비우고 시작 화면으로 갑니다.",
+          none: `이 교시의 ${erased}을 모두 지우고 시작 화면으로 갑니다. 지운 것은 되돌릴 수 없습니다.`,
+        }[recorded]
       }
-      confirmLabel={kept ? "시작 화면으로" : "모두 지우기"}
+      confirmLabel={recorded === "none" ? "모두 지우기" : "시작 화면으로"}
       onConfirm={onReset}
     />
   );

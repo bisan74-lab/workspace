@@ -132,6 +132,17 @@ describe("뺀 표시", () => {
     expect(removed()).toEqual([]);
   });
 
+  test("더 나중 풀이의 것을 앞 풀이의 것으로 덮지 않는다. 앞 풀이의 것은 덮는다", () => {
+    put({ [LOG]: log(graded(5, [1, 0], [2, 3, 4]), graded(6, [1, 0], [2, 3, 4])) });
+    const store = createRecordStore(EXAM);
+    expect(store.editNote(PLACE, 5, add(2))).toBe(true);
+    expect(store.editNote(PLACE, 6, add(3))).toBe(true);
+    const before = get(NOTE);
+    expect(store.editNote(PLACE, 5, () => [])).toBe(false);
+    expect(get(NOTE)).toBe(before);
+    expect(removed()).toEqual([3]);
+  });
+
   test("모르는 판은 덮지 않고, 쓰지 못하면 false다", () => {
     put({ [LOG]: log(graded(5, [1, 0], [2, 3, 4])), [NOTE]: '{"v":2}' });
     expect(createRecordStore(EXAM).editNote(PLACE, 5, add(2))).toBe(false);
@@ -168,8 +179,18 @@ describe("저장소", () => {
       "cbt:made-1999-1-1": run("submitted"),
       "cbt-log:made-1999-1-1": log(graded(1, [1])),
     });
-    createRecordStore(EXAM).clear();
+    expect(createRecordStore(EXAM).clear()).toBe(true);
     expect(Object.fromEntries(Object.keys(window.localStorage).map((key) => [key, get(key)]))).toEqual(kept);
+  });
+
+  test("지우지 못하면 false이고, 제출한 결과만 남아 기록이 되살아나는 일이 없다", () => {
+    const result = JSON.stringify({ v: 2, answers: {}, current: 1, run: { state: "submitted" } });
+    put({ [LOG]: log(graded(1, [1, 1])), "cbt:made-2026-1-1": result });
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation((key) => {
+      if (key.startsWith("cbt:")) throw new DOMException("막음", "SecurityError");
+    });
+    expect(createRecordStore(EXAM).clear()).toBe(false);
+    expect(get(LOG)).not.toBeNull();
   });
 
   test("바뀌지 않으면 같은 글자이고, 바꾼 것과 다른 탭의 변화와 뒤로 가기 캐시를 알린다", () => {

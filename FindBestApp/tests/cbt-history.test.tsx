@@ -286,7 +286,7 @@ describe("다시 풀기의 말", () => {
     if (prepare === unknown) expect(window.localStorage.getItem(logKey())).toBe('{"v":2,"attempts":[]}');
   });
 
-  test("풀이는 적었는데 점수를 적지 못했으면 남는다고 말하지 않는다", async () => {
+  test("풀이는 적었는데 점수를 적지 못했으면 풀이는 남고 점수는 다음에 채점된다고 말한다. 그 말대로 된다", async () => {
     online = false;
     const container = await open();
     await solve(container, { 1: 1 });
@@ -295,7 +295,57 @@ describe("다시 풀기의 말", () => {
     online = true;
     await press("다시 채점");
     expect(panel(container)).toContain("맞은 문항 1/40");
+    expect(panel(container)).toContain("이번 풀이는 지난 풀이에 남았지만 점수는 적지 못했습니다. 점수는 다음에 이 교시를 채점할 때 함께 채점됩니다.");
+    expect(panel(container)).not.toMatch(/지워집니다|남기지 못했/);
+    await press("다시 풀기");
+    expect(dialog()).toContain("이번 풀이는 지난 풀이에 남고, 점수는 다음에 이 교시를 채점할 때 함께 채점됩니다.");
+    expect(dialog()).not.toMatch(/되돌릴 수 없|지우/);
+    await press("시작 화면으로");
+    expect(items()).toEqual(["2026년 1월 2일채점하지 못함시간 없이 풀었습니다."]);
+    vi.mocked(Storage.prototype.setItem).mockRestore();
+    vi.setSystemTime(START + DAY);
+    await solve(container, {});
+    expect(items()).toEqual(["2026년 1월 2일지어낸 과목 가 2.5점지어낸 과목 나 0점시간 없이 풀었습니다."]);
+  });
+
+  /** 진행 중인 풀이의 저장만 막는다. */
+  const blockProgress = () => {
+    const write = Storage.prototype.setItem;
+    return vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, name: string, value: string) {
+      if (name.startsWith("cbt:")) throw new DOMException("가득 참", "QuotaExceededError");
+      write.call(this, name, value);
+    });
+  };
+
+  test("제출하는 순간 진행 값만 저장하지 못하면, 새로 고친 뒤 같은 답을 다시 제출하게 되지 않는다", async () => {
+    let container = await open();
+    await press("시간 없이 풀기");
+    pick(container, 1, 1);
+    const blocked = blockProgress();
+    await press("제출");
+    await press("제출하기");
+    expect(panel(container)).toContain("맞은 문항 1/40");
+    expect(container.textContent).toContain("이번 결과는 지난 풀이에 남아 있습니다.");
+    blocked.mockRestore();
+    container = await open();
+    expect(screen.getByRole("button", { name: "시간 없이 풀기" })).toBeTruthy();
+    expect(container.querySelector("input:checked")).toBeNull();
+    expect(log()).toHaveLength(1);
+    expect(items()).toEqual(["2026년 1월 2일지어낸 과목 가 2.5점지어낸 과목 나 0점시간 없이 풀었습니다."]);
+  });
+
+  test("진행 값도 이력도 저장하지 못하면 제출하기 전의 답이 남는다", async () => {
+    const container = await open();
+    await press("시간 없이 풀기");
+    pick(container, 1, 1);
+    const before = window.localStorage.getItem(progressKey());
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("가득 참", "QuotaExceededError");
+    });
+    await press("제출");
+    await press("제출하기");
     expect(panel(container)).toContain(NOT_KEPT);
+    expect(window.localStorage.getItem(progressKey())).toBe(before);
   });
 
   test("풀이의 저장만 막히고 이력에는 적혔으면, 결과가 사라진다고 말하지 않는다", async () => {

@@ -310,6 +310,129 @@ describe("노트에서 빼기", () => {
   });
 });
 
+describe("되돌리기와 다른 탭 (W-5c)", () => {
+  const LOG = "cbt-log:gongin-2020-1-1";
+  const NOTE = "cbt-note:gongin-2020-1-1";
+  const changed = (...keys: string[]) =>
+    act(async () => keys.forEach((key) => void window.dispatchEvent(new StorageEvent("storage", { key }))));
+  const undoButton = (container: HTMLElement) => within(container).queryByRole("button", { name: "되돌리기" });
+  const missing = (at: number, ...missed: number[]) => ({ ...base(at), result: { correct: [40 - missed.length, 40], voidUnanswered: 0, missed } });
+  const full = () =>
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("가득 참", "QuotaExceededError");
+    });
+
+  test("새 풀이가 들어온 것을 아직 모르는 탭의 되돌리기를 눌러도 다른 탭에서 뺀 표시가 그대로다", async () => {
+    save("2020-1-1", missing(START, 3, 7));
+    cleanup();
+    const a = await openTab();
+    await press(`${FIRST} 7번 빼기`, a);
+    // 다른 탭의 일. 이 탭에는 아직 알리지 않는다.
+    save("2020-1-1", missing(START, 3, 7), missing(START + DAY, 3, 7));
+    const note3 = JSON.stringify({ v: 1, at: START + DAY, removed: [3] });
+    window.localStorage.setItem(NOTE, note3);
+    const button = undoButton(a) as HTMLElement;
+    button.focus();
+    await act(async () => void fireEvent.click(button));
+    expect(get(NOTE)).toBe(note3);
+    expect(undoButton(a)).toBeNull();
+    expect(a.contains(document.activeElement)).toBe(true);
+    expect(within(a).getByRole("status").textContent).toBe("");
+  });
+
+  test.each([
+    ["되돌리기", "되돌리기"],
+    ["새 풀이에서는 맞힌 문항의 빼기", `${FIRST} 9번 빼기`],
+  ])("새 풀이가 들어오면 옛 되돌리기 줄이 사라지고, 초점이 %s에 있었으면 교시의 제목으로 간다", async (_, name) => {
+    save("2020-1-1", missing(START, 3, 7, 9));
+    const container = await open();
+    await press(`${FIRST} 7번 빼기`);
+    screen.getByRole("button", { name }).focus();
+    save("2020-1-1", missing(START, 3, 7, 9), missing(START + DAY, 3, 7));
+    await changed(LOG);
+    expect(undoButton(container)).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
+    expect(document.activeElement?.textContent).toBe(FIRST);
+  });
+
+  test("다른 탭에서 기록을 모두 지워도 초점이 남는다", async () => {
+    save("2020-1-1", missing(START, 3, 7));
+    await open();
+    await press(`${FIRST} 3번 빼기`);
+    screen.getByRole("button", { name: "되돌리기" }).focus();
+    window.localStorage.clear();
+    await changed(LOG, NOTE);
+    expect(document.activeElement?.textContent).toBe("아직 기록이 없습니다");
+  });
+
+  test("다른 것을 읽던 중이면 초점을 옮기지 않는다", async () => {
+    save("2020-1-1", missing(START, 3, 7));
+    await open();
+    await press(`${FIRST} 3번 빼기`);
+    const button = screen.getByRole("button", { name: "되돌리기" });
+    button.focus();
+    button.blur();
+    save("2020-1-1", missing(START, 3, 7), missing(START + DAY, 3));
+    await changed(LOG);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  test("80문항 가운데 어느 것을 빼도 초점이 간 것에서 Tab 세 번 안에 되돌리기가 있다", async () => {
+    save("2020-1-1", graded(START, 0, 0));
+    const container = await open();
+    for (const number of [2, 40, 41, 80, 79]) {
+      await press(`${FIRST} ${number}번 빼기`);
+      const stops = Array.from(container.querySelectorAll<HTMLElement>("a[href], button, [tabindex]"));
+      const tabs = stops.slice(stops.indexOf(document.activeElement as HTMLElement) + 1).filter((stop) => stop.tabIndex >= 0);
+      const at = tabs.indexOf(undoButton(container) as HTMLElement);
+      expect([number, at >= 0 && at < 3]).toEqual([number, true]);
+    }
+  });
+
+  test("되돌리기를 저장하지 못하면 말하고, 초점과 단추가 남아 다시 누를 수 있다", async () => {
+    save("2020-1-1", missing(START, 3, 7));
+    await open();
+    await press(`${FIRST} 3번 빼기`);
+    const button = screen.getByRole("button", { name: "되돌리기" });
+    button.focus();
+    const quota = full();
+    await press("되돌리기");
+    expect(screen.getByRole("status").textContent).toBe("이 브라우저에 저장하지 못해 3번을 되돌리지 못했습니다.");
+    expect(document.activeElement).toBe(button);
+    expect(screen.queryByRole("button", { name: `${FIRST} 3번 빼기` })).toBeNull();
+    quota.mockRestore();
+    await press("되돌리기");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(`${FIRST} 3번 빼기`);
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  test("다시 넣기를 저장하지 못하면 말하고 초점이 그 단추에 남는다", async () => {
+    save("2020-1-1", missing(START, 3, 7));
+    await open();
+    await press(`${FIRST} 3번 빼기`);
+    const button = screen.getByRole("button", { name: "뺀 문항 1개 다시 넣기" });
+    button.focus();
+    full();
+    await press("뺀 문항 1개 다시 넣기");
+    expect(screen.getByRole("status").textContent).toBe("이 브라우저에 저장하지 못해 뺀 문항을 다시 넣지 못했습니다.");
+    expect(document.activeElement).toBe(button);
+  });
+
+  test("지우지 못하면 말하고, 창이 닫히고, 기록과 단추가 남는다", async () => {
+    save("2020-1-1", missing(START, 3, 7));
+    await open();
+    await press("기록 모두 지우기");
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+      throw new DOMException("막음", "SecurityError");
+    });
+    await press("모두 지우기");
+    expect(screen.getByRole("status").textContent).toBe("이 브라우저에서 기록을 모두 지우지 못했습니다.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "기록 모두 지우기" })).toBeTruthy();
+    expect(note(document.body)).toEqual([[FIRST, [NAMES[0], "답하지 않은 문항", [3, 7]]]]);
+  });
+});
+
 describe("이력", () => {
   test("교시마다 모든 풀이가 새것부터 있다", async () => {
     save("2020-1-1", ...range(0, 6).map((day) => graded(START + day * DAY, day, 40)));

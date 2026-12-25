@@ -47,7 +47,7 @@ export interface ExamRecord {
   unlisted: readonly UnlistedRecord[];
 }
 
-/** 저장된 뺀 표시. 다른 풀이의 것이거나 깨졌으면 비어 있고, 모르는 판이면 null이다. */
+/** 풀이 `at`에서 뺀 표시. 앞 풀이의 것이거나 깨졌으면 비어 있고, 모르는 판이거나 더 나중 풀이의 것이면 덮지 않게 null이다. */
 function parseNote(text: string | null | undefined, at: number): number[] | null {
   let data: unknown;
   try {
@@ -56,7 +56,7 @@ function parseNote(text: string | null | undefined, at: number): number[] | null
     return [];
   }
   if (!isRecord(data) || !("v" in data)) return [];
-  if (data.v !== NOTE_VERSION) return null;
+  if (data.v !== NOTE_VERSION || (isMs(data.at) && data.at > at)) return null;
   return data.at === at && Array.isArray(data.removed) ? data.removed.filter((number) => isMs(number)) : [];
 }
 
@@ -127,10 +127,10 @@ export interface RecordStore {
   /** 이 종목의 지난 풀이와 뺀 표시: 열쇠 → 저장된 글을 JSON으로 적은 것(그대로면 같은 글자다). 저장소가 막혔으면 빈 글자다. */
   getSnapshot(): string;
   getServerSnapshot(): null;
-  /** 풀이 `at`에서 뺀 문항의 번호를 바꾼다. 적지 못했으면 false다. */
+  /** 풀이 `at`에서 뺀 문항의 번호를 바꾼다. 적지 못했거나, 그 사이 다른 탭에서 더 나중 풀이의 것을 적었으면 false다. */
   editNote(place: SessionPlace, at: number, change: (removed: readonly number[]) => readonly number[]): boolean;
-  /** 이 종목의 지난 풀이, 뺀 표시, 제출한 결과를 지운다. 제출하지 않은 풀이는 남는다. */
-  clear(): void;
+  /** 이 종목의 지난 풀이, 뺀 표시, 제출한 결과를 지운다. 제출하지 않은 풀이는 남는다. 다 지우지 못했으면 false다. */
+  clear(): boolean;
 }
 
 /** 한 종목의 기록을 `localStorage`에서 읽고 화면에 알리는 저장소. React의 `useSyncExternalStore`에 그대로 넣는다. */
@@ -180,15 +180,18 @@ export function createRecordStore(examId: string): RecordStore {
       return true;
     },
     clear() {
+      let cleared = true;
       try {
-        for (const key of keys()) {
-          const submitted = placeOf("progress", examId, key) !== null && isSubmitted(window.localStorage.getItem(key));
-          if (submitted || isKept(key)) window.localStorage.removeItem(key);
-        }
+        const isResult = (key: string) =>
+          placeOf("progress", examId, key) !== null && isSubmitted(window.localStorage.getItem(key));
+        const all = keys();
+        // 제출한 결과부터 지운다. 그것만 남으면 푸는 화면을 열 때 지운 기록이 되살아난다.
+        for (const key of [...all.filter(isResult), ...all.filter(isKept)]) window.localStorage.removeItem(key);
       } catch {
-        // 지우지 못한 것은 화면에 그대로 보인다.
+        cleared = false;
       }
       notify();
+      return cleared;
     },
   };
 }

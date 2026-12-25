@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { type MouseEvent, useId, useRef } from "react";
+import { type MouseEvent, type ReactNode, useId, useRef } from "react";
 import { flushSync } from "react-dom";
 import type { Attempt } from "@/lib/cbt/log";
 import type { RecordSession } from "@/lib/cbt/record";
@@ -13,6 +13,7 @@ export function NoteSession({
   session,
   attempt,
   removed,
+  undo,
   onRemove,
   onRestore,
 }: {
@@ -20,6 +21,8 @@ export function NoteSession({
   /** 채점된 마지막 풀이. */
   attempt: Attempt;
   removed: readonly number[];
+  /** 마지막으로 뺀 문항과 그것을 되돌리는 줄. 이 교시의 것이 아니면 null이다. */
+  undo: { number: number; bar: ReactNode } | null;
   onRemove: (number: number) => void;
   /** 이 교시에서 뺀 문항을 모두 되돌린다. */
   onRestore: () => void;
@@ -33,6 +36,12 @@ export function NoteSession({
     { name: "틀린 문항", numbers: left.filter((number) => number in attempt.answers) },
     { name: "답하지 않은 문항", numbers: left.filter((number) => !(number in attempt.answers)) },
   ];
+  // 되돌리는 줄은 화면 아래에 붙어 보이지만, 글쇠로 바로 닿게 뺀 뒤 초점이 가는 것(다음 문항, 없으면 제목)의 바로 뒤에 둔다.
+  const order = subjects.flatMap(({ from, to }) => {
+    const own = missed?.filter((number) => number >= from && number <= to) ?? [];
+    return [...own.filter((number) => number in attempt.answers), ...own.filter((number) => !(number in attempt.answers))];
+  });
+  const undoAt = undo === null ? undefined : order.slice(order.indexOf(undo.number) + 1).find((number) => left.includes(number));
 
   /** 누른 단추가 사라지므로 초점을 이 교시의 다음 문항으로, 없으면 제목으로 보낸다. */
   function remove(event: MouseEvent<HTMLButtonElement>, number: number): void {
@@ -48,6 +57,7 @@ export function NoteSession({
       <h3 id={headingId} ref={heading} tabIndex={-1} className="font-semibold">
         {title}
       </h3>
+      {undoAt === undefined ? undo?.bar : null}
       {sessionPath === null && left.length > 0 ? (
         <p className="text-sm leading-relaxed">지금은 문항을 열 수 없는 회차라 번호만 보입니다.</p>
       ) : null}
@@ -107,6 +117,7 @@ export function NoteSession({
                         >
                           빼기
                         </button>
+                        {number === undoAt ? undo?.bar : null}
                       </li>
                     );
                   })}
@@ -119,9 +130,10 @@ export function NoteSession({
       {removed.length === 0 ? null : (
         <button
           type="button"
-          onClick={() => {
+          onClick={(event) => {
+            const button = event.currentTarget;
             flushSync(onRestore);
-            heading.current?.focus();
+            if (!button.isConnected) heading.current?.focus();
           }}
           className={`${BUTTON} text-center`}
         >

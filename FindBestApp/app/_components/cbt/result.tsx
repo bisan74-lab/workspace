@@ -10,7 +10,7 @@ import {
   type SubjectScore,
 } from "@/lib/cbt/grade";
 import { parseProgress } from "@/lib/cbt/progress";
-import type { Attempt, LogStore } from "@/lib/cbt/log";
+import type { Attempt, LogStore, Recorded } from "@/lib/cbt/log";
 import { elapsedText, type Run } from "@/lib/cbt/run";
 import type { ProgressStore } from "@/lib/cbt/store";
 import type { Passing, Subject } from "@/lib/content";
@@ -56,6 +56,12 @@ function read(key: string): string | null {
   }
 }
 
+/** 지난 풀이에 적는다. 적혔으면 제출하기 전의 값이 진행 중인 풀이로 남지 않게 한다. */
+function keep(log: LogStore, store: ProgressStore, own: Attempt, key: AnswerKey | null): void {
+  log.record(own, key);
+  if (log.getSnapshot().some(({ at }) => at === own.at)) store.dropLeftover();
+}
+
 /** 다른 탭에서 채점한 것과, 뒤로 가기 캐시에 있는 동안 바뀐 것을 듣는다. */
 function subscribe(look: () => void): () => void {
   window.addEventListener("storage", look);
@@ -73,7 +79,7 @@ export function ResultView({
   store,
   log,
   past,
-  kept,
+  recorded,
   answersPath,
   storageKey,
   subjects,
@@ -91,7 +97,7 @@ export function ResultView({
   /** 지금 보는 것을 뺀 지난 풀이. */
   past: readonly Attempt[];
   /** 지금 보는 결과가 지난 풀이에 적혔는가. */
-  kept: boolean;
+  recorded: Recorded;
   /** 정답 파일의 주소. */
   answersPath: string;
   storageKey: string;
@@ -120,14 +126,14 @@ export function ResultView({
   }));
 
   // 그리기 전에 적어, 남기지 못했다는 글이 잠깐 보였다 사라지지 않게 한다.
-  useLayoutEffect(() => log.record(own, null), [log, own]);
+  useLayoutEffect(() => keep(log, store, own, null), [log, store, own]);
 
   useEffect(() => {
     let live = true;
     void fetchAnswerKey(answersPath, total).then((key) => {
       if (!live) return;
       if (key !== null) {
-        log.record(own, key);
+        keep(log, store, own, key);
         store.record((picked) => gradeAnswers(subjects, picked, key));
       }
       setAnswerKey(key);
@@ -187,7 +193,13 @@ export function ResultView({
         ) : null}
       </div>
       <p role="status" className="leading-relaxed font-semibold empty:hidden">
-        {kept ? "" : "이번 결과를 지난 풀이에 남기지 못했습니다. 다시 풀면 이번 결과는 지워집니다."}
+        {
+          {
+            graded: "",
+            ungraded: "이번 풀이는 지난 풀이에 남았지만 점수는 적지 못했습니다. 점수는 다음에 이 교시를 채점할 때 함께 채점됩니다.",
+            none: "이번 결과를 지난 풀이에 남기지 못했습니다. 다시 풀면 이번 결과는 지워집니다.",
+          }[recorded]
+        }
       </p>
       {scores === null || answerKey === null ? null : (
         <Mistakes

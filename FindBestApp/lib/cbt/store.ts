@@ -35,6 +35,11 @@ export interface ProgressStore {
   /** 시간이 끝난 뒤 시간 없이 계속 푼다. */
   continueUntimed(): void;
   submit(): void;
+  /**
+   * 제출한 것을 저장하지 못해 남은, 제출하기 전의 값을 지운다. 지난 풀이에 적힌 뒤에 부른다.
+   * 두면 새로 고친 뒤 같은 답을 다시 제출해 지난 풀이에 둘이 쌓인다.
+   */
+  dropLeftover(): void;
   /** 제출한 풀이를 채점해 결과를 적는다. 저장된 답으로 셈한다. 제출한 풀이가 아니면 아무것도 바꾸지 않는다. */
   record(grade: (answers: Progress["answers"]) => Result): void;
   /** 이 교시의 저장만 지우고 처음 상태로 돌아간다. */
@@ -47,6 +52,8 @@ const SERVER_STATE: ProgressState = { ...EMPTY_PROGRESS, ready: false, saved: tr
 export function createProgressStore(key: string, questionCount: number, limit: number): ProgressStore {
   const listeners = new Set<() => void>();
   let state: ProgressState | null = null;
+  /** 제출한 것을 저장하지 못한 때 저장에 남은 글. */
+  let leftover: string | null = null;
 
   /** 저장소에 있는 풀이. 막혀 있으면 undefined. 이름을 읽는 것만으로 던지는 브라우저가 있어 그것까지 감싼다. */
   function read(): Progress | null | undefined {
@@ -150,7 +157,21 @@ export function createProgressStore(key: string, questionCount: number, limit: n
     pause: () => updateRun(pauseRun),
     resume: () => updateRun(resumeRun),
     continueUntimed: () => updateRun(continueAfterEnd),
-    submit: () => updateRun(submitRun),
+    submit() {
+      const wasSaved = snapshot().saved;
+      updateRun(submitRun);
+      const before = wasSaved && !snapshot().saved ? read() : null;
+      if (before && before.run?.state !== "submitted") leftover = window.localStorage.getItem(key);
+    },
+    dropLeftover() {
+      try {
+        // 그 사이 다른 탭이 바꾼 값이면 두어야 한다.
+        if (leftover !== null && window.localStorage.getItem(key) === leftover) window.localStorage.removeItem(key);
+      } catch {
+        // 지우지 못하면 남는다. 잃는 것은 없다.
+      }
+      leftover = null;
+    },
     record: (grade) =>
       rewrite(({ run, ...progress }) => ({
         ...progress,

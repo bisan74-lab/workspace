@@ -3,7 +3,7 @@
 import { type ChangeEvent, type FocusEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { type AnswerKey, numbersWith } from "@/lib/cbt/grade";
-import { createLogStore } from "@/lib/cbt/log";
+import { createLogStore, type Recorded } from "@/lib/cbt/log";
 import { clockLabel } from "@/lib/cbt/run";
 import { createProgressStore } from "@/lib/cbt/store";
 import type { Subject } from "@/lib/content";
@@ -95,10 +95,16 @@ export function Player({
   const [log] = useState(() => createLogStore(logKey, subjects, limit));
   const attempts = useSyncExternalStore(log.subscribe, log.getSnapshot, log.getServerSnapshot);
   const own = run?.state === "submitted" ? attempts.find(({ at }) => at === run.at) : undefined;
-  // 풀이는 적었는데 채점한 것을 적지 못했으면(자리가 모자람) 결과가 남은 것이 아니다.
-  const kept =
-    own !== undefined &&
-    (run?.state !== "submitted" || run.result === undefined || String(own.result?.correct) === String(run.result.correct));
+  const result = run?.state === "submitted" ? run.result : undefined;
+  // 풀이는 적었는데 채점한 것을 적지 못했으면(자리가 모자람) 점수는 다음에 채운다. 다른 점수가 적혀 있으면 이번 결과는 남지 않는다.
+  const recorded: Recorded =
+    own === undefined
+      ? "none"
+      : result === undefined || String(own.result?.correct) === String(result.correct)
+        ? "graded"
+        : own.result === undefined
+          ? "ungraded"
+          : "none";
   const root = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const [clockShown, setClockShown] = useState(true);
@@ -176,8 +182,8 @@ export function Player({
       <p role="status" className="text-sm font-semibold empty:hidden">
         {saved
           ? ""
-          : kept
-            ? "이 브라우저에 답을 저장하지 못했습니다. 이번 결과는 지난 풀이에 남아 있습니다."
+          : recorded !== "none"
+            ? `이 브라우저에 답을 저장하지 못했습니다. 이번 ${recorded === "graded" ? "결과는" : "풀이는"} 지난 풀이에 남아 있습니다.`
             : "이 브라우저에는 답이 저장되지 않습니다. 이 화면을 닫으면 고른 답이 사라집니다."}
       </p>
       {ready && run === null ? (
@@ -229,7 +235,7 @@ export function Player({
             store={store}
             log={log}
             past={attempts.filter(({ at }) => at !== run.at)}
-            kept={kept}
+            recorded={recorded}
             answersPath={answersPath}
             storageKey={storageKey}
             subjects={subjects}
@@ -246,7 +252,7 @@ export function Player({
               label="다시 풀기"
               title="다시 풀까요?"
               erased="채점 결과, 고른 답, 시간"
-              kept={kept}
+              recorded={recorded}
               onReset={() => show(store.reset)}
             />
           </div>

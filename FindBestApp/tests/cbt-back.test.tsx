@@ -207,6 +207,34 @@ describe("푸는 중", () => {
   });
 });
 
+describe("묻는 화면에서 시간이 끝난 때 (W-5c)", () => {
+  /** 묻는 화면을 열고, 준 것에 초점을 둔 채 시간이 끝나게 한다. */
+  async function end(name: string): Promise<void> {
+    store({ run: { state: "running", endsAt: Date.now() + 5 * MINUTE } });
+    await load();
+    await press("다음");
+    await travel(-1);
+    screen.getByRole("link", { name }).focus();
+    expect(panelText()).not.toContain("끝났습니다");
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now + 6 * MINUTE);
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+  }
+
+  test("멈추고 나가기가 사라지고 끝났다고 말한다. 거기 있던 초점은 계속 풀기로 간다", async () => {
+    await end("멈추고 나가기");
+    expect(screen.queryByRole("link", { name: "멈추고 나가기" })).toBeNull();
+    expect(panelText()).toContain("시험 시간이 끝났습니다. 나가도 고른 답은 이 브라우저에 남아 있습니다.");
+    expect(document.activeElement).toBe(button("계속 풀기"));
+  });
+
+  test("다른 것에 있던 초점은 그대로다", async () => {
+    await end("그냥 나가기");
+    expect(screen.queryByRole("link", { name: "멈추고 나가기" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: "그냥 나가기" }));
+  });
+});
+
 describe("창", () => {
   test.each(["제출", /^답안 표/])("%s 창이 열린 채 뒤로 가면 창이 닫히고 묻는 화면이 보인다", async (name) => {
     await load();

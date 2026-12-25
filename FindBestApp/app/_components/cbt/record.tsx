@@ -16,6 +16,7 @@ import type { Passing } from "@/lib/content";
 import { BUTTON } from "./button";
 import { ConfirmButton } from "./dialog";
 import { AttemptItem, dateLabel } from "./history";
+import { useKeepFocus } from "./keep-focus";
 import { NoteSession } from "./note";
 
 // 기록 쪽에서 브라우저가 맡는 일(W-5b): 이 브라우저에 쌓인 지난 풀이를 읽어 과목별 정답률, 오답노트, 이력을 보인다.
@@ -25,12 +26,11 @@ const LINK =
   "flex min-h-12 items-center justify-center rounded-lg border border-neutral-500 px-4 text-base font-semibold active:bg-neutral-100 dark:border-neutral-400 dark:active:bg-neutral-900";
 const HEADING = "text-lg font-bold";
 
-/** 노트에서 마지막으로 뺀(또는 저장하지 못해 빼지 못한) 문항. */
-interface Removal {
-  session: RecordSession;
-  at: number;
-  number: number;
-  saved: boolean;
+/** 마지막에 한 일을 알리는 글. */
+interface Notice {
+  text: string;
+  /** 노트의 일이면 어느 풀이의 것인가. `number`가 있으면 그 문항을 되돌릴 수 있다. */
+  about?: { session: RecordSession; at: number; number?: number };
 }
 
 export function RecordView({
@@ -57,42 +57,97 @@ export function RecordView({
     () => (text ? readRecord(JSON.parse(text), examId, sessions) : null),
     [text, examId, sessions],
   );
-  const [removal, setRemoval] = useState<Removal | null>(null);
+  const [lastNotice, setNotice] = useState<Notice | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const keepFocus = useKeepFocus(
+    (near) =>
+      near?.closest("[data-note]")?.querySelector<HTMLElement>("h3") ??
+      root.current?.querySelector<HTMLElement>('[tabindex="-1"]'),
+  );
 
   // 서버에서 그린 HTML과 첫 그리기에는 아무것도 없다. 읽기 전에 기록이 없다고 말하지 않는다.
   if (text === null) return null;
   if (record === null) {
-    return <p className="leading-relaxed font-semibold">이 브라우저가 저장을 막고 있어 기록을 남기거나 볼 수 없습니다.</p>;
+    return (
+      <div ref={root} {...keepFocus}>
+        <p tabIndex={-1} className="leading-relaxed font-semibold">
+          이 브라우저가 저장을 막고 있어 기록을 남기거나 볼 수 없습니다.
+        </p>
+      </div>
+    );
   }
 
   const some = record.sessions.length > 0 || record.unlisted.length > 0;
   const noted = record.sessions.filter(({ last }) => last !== undefined);
   const graded = noted.length > 0 || record.unlisted.some(({ attempts }) => attempts.some(({ correct }) => correct !== null));
 
+  // 다른 탭에서 새 풀이를 채점했거나 그 문항을 되돌렸으면 앞의 글과 "되돌리기"는 맞지 않다.
+  const about = lastNotice?.about;
+  const current =
+    about === undefined ||
+    record.sessions.some(
+      ({ session, last, removed }) =>
+        session === about.session &&
+        last?.at === about.at &&
+        (about.number === undefined || removed.includes(about.number)),
+    );
+  const notice = current ? lastNotice : null;
+  const undoable = notice?.about?.number === undefined ? null : { ...notice.about, number: notice.about.number };
+
   function remove(session: RecordSession, at: number, number: number): void {
     const saved = store.editNote(session, at, (removed) => [...removed, number]);
-    setRemoval({ session, at, number, saved });
+    setNotice(
+      saved
+        ? { text: `${number}번을 노트에서 뺐습니다.`, about: { session, at, number } }
+        : { text: `이 브라우저에 저장하지 못해 ${number}번을 빼지 못했습니다.`, about: { session, at } },
+    );
   }
 
-  function undo({ session, at, number }: Removal): void {
+  function undo({ session, at, number }: { session: RecordSession; at: number; number: number }): void {
     flushSync(() => {
-      store.editNote(session, at, (removed) => removed.filter((other) => other !== number));
-      setRemoval(null);
+      const saved = store.editNote(session, at, (removed) => removed.filter((other) => other !== number));
+      setNotice(
+        saved ? null : { text: `이 브라우저에 저장하지 못해 ${number}번을 되돌리지 못했습니다.`, about: { session, at, number } },
+      );
     });
     root.current?.querySelector<HTMLElement>(`[data-remove="${session.title} ${number}번"]`)?.focus();
   }
 
-  function clear(): void {
-    flushSync(() => {
-      store.clear();
-      setRemoval(null);
-    });
-    root.current?.querySelector<HTMLElement>("h2")?.focus();
+  function restore(session: RecordSession, at: number): void {
+    const saved = store.editNote(session, at, () => []);
+    setNotice(saved ? null : { text: "이 브라우저에 저장하지 못해 뺀 문항을 다시 넣지 못했습니다.", about: { session, at } });
   }
 
+  function clear(): void {
+    let cleared = false;
+    flushSync(() => {
+      cleared = store.clear();
+      setNotice(cleared ? null : { text: "이 브라우저에서 기록을 모두 지우지 못했습니다." });
+    });
+    // 지우지 못했으면 확인 창이 닫히며 초점이 "기록 모두 지우기"로 돌아간다.
+    if (cleared) root.current?.querySelector<HTMLElement>("h2")?.focus();
+  }
+
+  // 뺀 자리에서 멀리 가지 않고 되돌리게 화면 아래에 붙인다. 낭독기에는 아래의 `role="status"`가 알린다.
+  const bar =
+    notice === null ? null : (
+      <div
+        data-bottom-bar="fixed"
+        className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-md flex-wrap items-center gap-x-3 border-t border-neutral-300 bg-white px-5 py-2 text-base dark:border-neutral-700 dark:bg-neutral-950"
+      >
+        <p aria-hidden="true" className="grow font-semibold">
+          {notice.text}
+        </p>
+        {undoable === null ? null : (
+          <button type="button" onClick={() => undo(undoable)} className={`${BUTTON} min-w-28`}>
+            되돌리기
+          </button>
+        )}
+      </div>
+    );
+
   return (
-    <div ref={root} className="flex flex-col gap-8">
+    <div ref={root} {...keepFocus} className="flex flex-col gap-8">
       {graded ? (
         <Rates groups={groups} rates={subjectRates(groups.length, record.sessions)} />
       ) : (
@@ -121,11 +176,9 @@ export function RecordView({
                 session={session}
                 attempt={last}
                 removed={removed}
+                undo={undoable?.session === session ? { number: undoable.number, bar } : null}
                 onRemove={(number) => remove(session, last.at, number)}
-                onRestore={() => {
-                  store.editNote(session, last.at, () => []);
-                  setRemoval(null);
-                }}
+                onRestore={() => restore(session, last.at)}
               />
             ),
           )}
@@ -143,28 +196,11 @@ export function RecordView({
           />
         </div>
       ) : null}
-      {/* 뺀 자리에서 멀리 가지 않고 되돌리게 화면 아래에 붙인다. 글의 칸은 늘 있어야 낭독기가 바뀐 것을 읽는다. */}
-      <div
-        data-bottom-bar={removal === null ? undefined : ""}
-        className={
-          removal === null
-            ? "sr-only"
-            : "sticky bottom-0 -mx-5 flex flex-wrap items-center gap-x-3 border-t border-neutral-300 bg-white px-5 py-2 dark:border-neutral-700 dark:bg-neutral-950"
-        }
-      >
-        <p role="status" className="grow font-semibold">
-          {removal === null
-            ? ""
-            : removal.saved
-              ? `${removal.number}번을 노트에서 뺐습니다.`
-              : `이 브라우저에 저장하지 못해 ${removal.number}번을 빼지 못했습니다.`}
-        </p>
-        {removal?.saved ? (
-          <button type="button" onClick={() => undo(removal)} className={`${BUTTON} min-w-28`}>
-            되돌리기
-          </button>
-        ) : null}
-      </div>
+      {/* 글의 칸은 늘 있어야 낭독기가 바뀐 것을 읽는다. */}
+      <p role="status" className="sr-only">
+        {notice?.text}
+      </p>
+      {undoable === null ? bar : null}
     </div>
   );
 }
@@ -172,7 +208,7 @@ export function RecordView({
 function Rates({ groups, rates }: { groups: readonly { stage: number; name: string }[]; rates: readonly SubjectRate[] }) {
   return (
     <section aria-labelledby="rate-heading" className="flex flex-col gap-3">
-      <h2 id="rate-heading" className={HEADING}>
+      <h2 id="rate-heading" tabIndex={-1} className={HEADING}>
         과목별 정답률
       </h2>
       <p className="text-sm leading-relaxed">교시마다 채점한 마지막 풀이로 셈합니다.</p>
