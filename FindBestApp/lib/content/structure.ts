@@ -208,6 +208,10 @@ function countQuestion(question: Question): { boxes: number; tables: string[]; u
       takeTable(block);
       continue;
     }
+    if (block.type === "footnote") {
+      texts.push(block.text);
+      continue;
+    }
     boxes += 1;
     for (const item of block.items) {
       if (item.type === "table") takeTable(item);

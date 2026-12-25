@@ -10,7 +10,7 @@ import {
   formatNothingCompared,
   sessionLabel,
 } from "@/lib/content/diff";
-import { type Draft, questionIndex, sampleDraft } from "./helpers";
+import { type Draft, footnote, footnoteTable, questionIndex, sampleDraft } from "./helpers";
 
 // 두 옮김을 견주는 일(C-4a 수용 기준 10). 표본 S와, S의 사본을 한 군데씩 바꾼 것을 견준다.
 
@@ -267,6 +267,26 @@ describe("구조의 불일치", () => {
     };
     const diff = diffSessionFiles(withTable("기준시가"), withTable("기준 시가"));
     expect(brief(diff.entries)).toEqual(["5번 blocks[0].rows[0][1].text 띄어쓰기"]);
+  });
+});
+
+describe("표 아래의 각주(C-2g 수용 기준 3)", () => {
+  const withBlocks = (...blocks: Draft[]) => (d: Draft) => {
+    question(d, 5).blocks = blocks;
+  };
+  const base = withBlocks(footnoteTable(), footnote());
+
+  test("같으면 0건, 글자와 띄어쓰기는 blocks[1].text에서 한 건씩", () => {
+    expect(brief(diffOf(base, base).entries)).toEqual([]);
+    const other = (text: string) => brief(diffOf(base, withBlocks(footnoteTable(), footnote(text))).entries);
+    expect(other("1) 값은 달마다 정한다")).toEqual(["5번 blocks[1].text 글자"]);
+    expect(other("1) 값은 해마다정한다")).toEqual(["5번 blocks[1].text 띄어쓰기"]);
+  });
+
+  test("한쪽에만 있으면 blocks 구조 한 건이다", () => {
+    const { entries } = diffOf(base, withBlocks(footnoteTable()));
+    expect(brief(entries)).toEqual(["5번 blocks 구조"]);
+    expect(entries[0]).toMatchObject({ a: "블록 2개(table footnote)", b: "블록 1개(table)" });
   });
 });
 

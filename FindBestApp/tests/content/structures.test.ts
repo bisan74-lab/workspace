@@ -3,7 +3,8 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { parseRichText, validateSessionFile } from "@/lib/content";
 import type { Block, Question, SessionFile } from "@/lib/content";
-import { readJson, sampleDraft, STRUCTURE_PATHS } from "./helpers";
+import { countTranscribedPages } from "@/lib/content/structure";
+import { type Draft, footnote, footnoteTable, readJson, sampleDraft, STRUCTURE_PATHS } from "./helpers";
 
 // 구조 예 파일이 docs/facts.md "정식 형식에 걸리는 구조 (C-2a 분석)"의 "구조 예의 값"과 같은지 본다.
 // 아래 기대값은 그 절에서 옮겨 적은 것이다.
@@ -205,5 +206,24 @@ describe("문항 blocks의 글 블록", () => {
       expect(result.errors.map((error) => error.path)).toEqual(["questions[0].blocks[1].type"]);
       expect(result.errors[0].message).toContain("1번");
     }
+  });
+});
+
+test("각주는 글상자로도 표로도 세지 않고, 각주의 밑줄은 센다(C-2g 수용 기준 4)", () => {
+  const countWith = (...blocks: Draft[]) => {
+    const draft = sampleDraft();
+    draft.questions[4].blocks = blocks;
+    const result = validateSessionFile(draft);
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    const page = countTranscribedPages(result.value).get(draft.questions[4].page);
+    if (page === undefined) throw new Error("그 쪽이 없다");
+    return page;
+  };
+  const plain = countWith(footnoteTable());
+  expect(plain.tables).toContain("3 × 3");
+  expect(countWith(footnoteTable(), footnote())).toEqual(plain);
+  expect(countWith(footnoteTable(), footnote("1) 값은 <u>해마다</u> 정한다"))).toEqual({
+    ...plain,
+    underlines: plain.underlines + 1,
   });
 });

@@ -2,7 +2,7 @@
 import { describe, expect, test } from "vitest";
 import { questionId, validateSessionFile } from "@/lib/content";
 import type { ContentError, SessionFile } from "@/lib/content";
-import { type Draft, MUTATIONS, readJson, SAMPLE_PATH, sampleDraft } from "./helpers";
+import { type Draft, footnote, footnoteTable, MUTATIONS, readJson, SAMPLE_PATH, sampleDraft } from "./helpers";
 
 function errorsOf(data: unknown): ContentError[] {
   const result = validateSessionFile(data);
@@ -465,5 +465,46 @@ describe("validateSessionFile: 글 규칙을 끄는 옵션(두 옮김을 견줄 
         "questions[2].choices[0]",
       ]);
     }
+  });
+});
+
+describe("표 아래의 각주(C-2g 수용 기준 1·2)", () => {
+  const T = footnoteTable;
+  const F = footnote;
+  const box = () => ({ type: "box", items: [text(0)] });
+  /** 표본 5번의 `blocks`를 바꾼 것의 오류. */
+  const errorsWith = (blocks: Draft[]) => {
+    const draft = sampleDraft();
+    draft.questions[4].blocks = blocks;
+    return errorsOf(draft);
+  };
+
+  test.each([
+    ["[T, F]", [T(), F()]],
+    ["[T, F, F]", [T(), F(), F("※ 둘째 각주")]],
+    ["[T, F, T, F]", [T(), F(), T(), F("* 별표로 시작하는 각주")]],
+    ["[box, T, F]", [box(), T(), F()]],
+  ])("%s는 통과한다", (_, blocks) => {
+    expect(errorsWith(blocks)).toEqual([]);
+  });
+
+  const cases: { what: string; blocks: Draft[]; path: string; message: string }[] = [
+    { what: "맨 앞", blocks: [F()], path: "[0]", message: "바로 뒤에만" },
+    { what: "글상자 뒤", blocks: [box(), F()], path: "[1]", message: "바로 뒤에만" },
+    { what: "표와 글상자 뒤", blocks: [T(), box(), F()], path: "[2]", message: "바로 뒤에만" },
+    { what: "빈 글", blocks: [T(), F("")], path: "[1].text", message: "비어 있으면 안 됩니다" },
+    { what: "text 없음", blocks: [T(), { type: "footnote" }], path: "[1].text", message: "필요한 키가 없습니다" },
+    { what: "모르는 키", blocks: [T(), { ...F(), level: 0 }], path: "[1].level", message: "모르는 키입니다" },
+    { what: "글이 아님", blocks: [T(), { ...F(), text: 1 }], path: "[1].text", message: "글(문자열)이어야 합니다" },
+    { what: "짝 없는 $", blocks: [T(), F("1) 값은 $x")], path: "[1].text", message: "글 문법에 어긋납니다" },
+    { what: "글 규칙", blocks: [T(), F("1) 70 m<sup>2</sup>")], path: "[1].text", message: "글 규칙에 어긋납니다" },
+    { what: "text 블록", blocks: [T(), { type: "text", text: "가" }], path: "[1].type", message: '"footnote"' },
+    { what: "note 블록", blocks: [T(), { type: "note", text: "가" }], path: "[1].type", message: '"footnote"' },
+  ];
+  test.each(cases)("$what: 그 자리에서 걸린다", ({ blocks, path, message }) => {
+    const errors = errorsWith(blocks);
+    expect(errors.map((error) => error.path)).toEqual([`questions[4].blocks${path}`]);
+    expect(errors[0].message.startsWith("5번: ")).toBe(true);
+    expect(errors[0].message).toContain(message);
   });
 });

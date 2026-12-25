@@ -93,7 +93,14 @@ export interface TableBlock extends TableBody {
   type: "table";
 }
 
-export type Block = BoxBlock | TableBlock;
+/** 글상자 밖의 표 바로 아래에 붙은 각주 하나. `table`이나 다른 `footnote` 바로 뒤에만 온다. */
+export interface FootnoteBlock {
+  type: "footnote";
+  /** 각주 번호(`1)`, `*`, `※`)를 떼지 않고 그대로 둔다. */
+  text: RichText;
+}
+
+export type Block = BoxBlock | TableBlock | FootnoteBlock;
 
 interface QuestionBase {
   number: number;

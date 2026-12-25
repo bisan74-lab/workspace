@@ -581,7 +581,7 @@ describe("2025년 제36회 준비물(C-4f-1 수용 기준 7·8)", () => {
     expect(text).not.toContain("글상자·표가 2개 이상");
     for (const piece of [
       "글상자와 글상자 밖의 표가 위아래로 이어지면 원문 순서대로 `blocks`에 적는다. 나란히 놓여 순서를 가릴 수 없으면 보고한다",
-      "글상자·표와 보기 사이에 글이 더 이어지는 것",
+      "글상자와 보기 사이에 글이 더 이어지는 것(글상자 뒤의 글)",
       "그림·도형·그래프",
       "묶음 문항",
       "보기 안의 표·글상자",
@@ -591,6 +591,25 @@ describe("2025년 제36회 준비물(C-4f-1 수용 기준 7·8)", () => {
       expect(text, piece).toContain(piece);
     }
     expect(doc).not.toContain("C-2e가 형식을 넓힐 때까지");
+  });
+
+  test("표 아래의 각주는 footnote로 적고 보고하지 않는다. 모서리 칸의 구분 + 괄호 글은 구분이다(C-2g)", () => {
+    const report = section("옮기지 말고 보고할 것");
+    expect(report).toContain("글상자 밖의 표 바로 아래의 각주는 보고할 것이 아니다. `footnote` 블록으로 적는다");
+    expect(report).toContain("글상자 밖의 표 뒤에 각주가 아닌 글이 이어지는 것");
+    expect(doc).not.toContain("글상자·표와 보기 사이에 글이 더 이어지는 것");
+    const rules = subsection("표 아래의 각주");
+    for (const piece of [
+      "각주 번호마다 블록 하나씩, 위에서부터 적는다",
+      "`값<sup>1)</sup>`",
+      "글상자 안의 표 아래에 있는 각주는 글상자의 글 항목으로 적는다",
+    ]) {
+      expect(rules, piece).toContain(piece);
+    }
+    expect(subsection("`headerRows`, `headerCols`(표의 머리줄·머리칸)")).toContain(
+      "`구분` 뒤에 괄호 글이 붙은 칸도 `구분`으로 본다",
+    );
+    expect(subsection("두 옮김 견주기")).toContain("각주의 `text`)를 견준다");
   });
 
   test("정답표: 2025년의 구역 셋이 그림 이름과 함께 표에 있다", () => {

@@ -122,6 +122,20 @@ describe("지어낸 예(render-cases.json)", () => {
     expect(items[3].style.paddingLeft).toBe("3.75em");
   });
 
+  test("표 아래의 각주는 표 밖, 표 뒤, 보기 앞에 글상자 없이 나오고 칸의 번호는 위첨자다(C-2g)", () => {
+    const article = show(byNumber(8));
+    const notes = Array.from(article.querySelectorAll('[data-part="footnote"]'));
+    expect(notes).toHaveLength(1);
+    const [note] = notes;
+    expect(note.closest('table, [data-part="box"]')).toBeNull();
+    const children = Array.from(article.children);
+    const at = children.indexOf(note);
+    expect(children[at - 1].querySelector("table")).not.toBeNull();
+    expect(children[at + 1].tagName).toBe("OL");
+    expect(note.querySelector("u")?.textContent).toBe("해마다");
+    expect(article.querySelector('th[scope="col"] sup')?.textContent).toBe("1)");
+  });
+
   test.each([6, 7])("%i번: 보기의 열 머리글과 모든 칸이 열이 맞는 표로 나온다", (number) => {
     const question = byNumber(number);
     if (question.choiceHeaders === undefined) throw new Error("열 머리글이 있는 예여야 한다");
@@ -193,6 +207,15 @@ describe("그리지 못하는 글은 문항의 자리를 붙여 던진다", () =
     [
       "글상자",
       made({ blocks: [{ type: "box", items: [{ type: "text", level: 0, text: "ㄱ. $a\\timesb$" }] }] }),
+    ],
+    [
+      "각주",
+      made({
+        blocks: [
+          { type: "table", headerRows: 0, headerCols: 0, rows: [[{ text: "가" }]] },
+          { type: "footnote", text: "1) $a\\timesb$" },
+        ],
+      }),
     ],
     ["칸", made({ blocks: [{ type: "table", headerRows: 0, headerCols: 0, rows: [[{ text: "$a\\timesb$" }]] }] })],
   ])("%s의 모르는 수식 명령", (_, question) => {

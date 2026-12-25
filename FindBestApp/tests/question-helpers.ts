@@ -23,13 +23,13 @@ function sourceTexts(question: Question): [place: string, text: string][] {
     body.rows.flatMap((row) => row.map((cell): [string, string] => ["칸", sourceText(cell.text)]));
   return [
     ["지문", sourceText(question.stem)],
-    ...question.blocks.flatMap((block) =>
-      block.type === "table"
-        ? table(block)
-        : block.items.flatMap((item) =>
-            item.type === "table" ? table(item) : [["항목", sourceText(item.text)] as [string, string]],
-          ),
-    ),
+    ...question.blocks.flatMap((block): [string, string][] => {
+      if (block.type === "table") return table(block);
+      if (block.type === "footnote") return [["각주", sourceText(block.text)]];
+      return block.items.flatMap((item): [string, string][] =>
+        item.type === "table" ? table(item) : [["항목", sourceText(item.text)]],
+      );
+    }),
     ...(question.choiceHeaders ?? []).map((text): [string, string] => ["머리글", sourceText(text)]),
     ...question.choices.flat().map((text): [string, string] => ["보기", sourceText(text)]),
   ];
@@ -43,6 +43,7 @@ function shownTexts(article: Element): [place: string, text: string][] {
   let marks: (string | null)[] = [];
   for (const child of Array.from(article.children)) {
     if (child.matches('[data-part="stem"]')) found.push(["지문", shownText(child)]);
+    else if (child.matches('[data-part="footnote"]')) found.push(["각주", shownText(child)]);
     else if (child.matches('[data-part="box"]')) {
       for (const item of Array.from(child.children)) {
         if (item.querySelector("table") === null) found.push(["항목", shownText(item)]);

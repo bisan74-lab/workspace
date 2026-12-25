@@ -5,7 +5,7 @@ import type { Block, BoxItem, Question, RichText, SessionFile, TableBody } from 
 // 옮기는 담당의 파일(A)과, 그 파일을 보지 않고 그림만 보고 따로 옮긴 파일(B)을 문항 번호로 맞춰 견준다.
 //
 // 견주는 것: 문항의 `page`, `stem`, `choiceHeaders[i]`, `choices[i]`(칸으로 나뉘면 `choices[i][j]`), `blocks`(블록·항목의 종류와 개수, `level`,
-//           `headerRows`, `headerCols`, 칸의 `text`·`colSpan`·`rowSpan`).
+//           `headerRows`, `headerCols`, 칸의 `text`·`colSpan`·`rowSpan`, 각주의 `text`).
 // 견주지 않는 것: `verification`, `note`, `complete`, `source`, `subjects`(옮긴 글이 아니거나 상태 표시다).
 //
 // 불일치의 종류는 셋이다.
@@ -121,10 +121,22 @@ function compareBlocks(push: Push, a: readonly Block[], b: readonly Block[]): vo
   a.forEach((blockA, i) => {
     const blockB = b[i];
     const place = `blocks[${i}]`;
-    if (blockA.type === "box" && blockB.type === "box") {
-      compareBoxItems(push, `${place}.items`, blockA.items, blockB.items);
-    } else if (blockA.type === "table" && blockB.type === "table") {
-      compareTable(push, place, blockA, blockB);
+    // 두 블록의 종류가 같은 것은 위에서 보았다. 안쪽의 if는 타입을 좁히려는 것이다.
+    switch (blockA.type) {
+      case "box":
+        if (blockB.type === "box") compareBoxItems(push, `${place}.items`, blockA.items, blockB.items);
+        break;
+      case "table":
+        if (blockB.type === "table") compareTable(push, place, blockA, blockB);
+        break;
+      case "footnote":
+        if (blockB.type === "footnote") compareText(push, `${place}.text`, blockA.text, blockB.text);
+        break;
+      default: {
+        // 블록의 종류가 늘었는데 여기서 견주지 않으면 이 줄이 타입 검사에서 걸린다.
+        const unknown: never = blockA;
+        throw new Error(`견줄 줄 모르는 블록입니다: ${JSON.stringify(unknown)}`);
+      }
     }
   });
 }

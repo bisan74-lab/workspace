@@ -520,5 +520,62 @@
         "5개"
       ]
     ]
+  },
+  {
+    "number": 8,
+    "page": 1,
+    "verification": "independent",
+    "stem": "지어낸 문항이다. 표 바로 아래에 각주가 있을 때 맞는 것은?",
+    "blocks": [
+      {
+        "type": "table",
+        "headerRows": 1,
+        "headerCols": 1,
+        "rows": [
+          [
+            {
+              "text": "구분(크기)"
+            },
+            {
+              "text": "빛깔"
+            },
+            {
+              "text": "값<sup>1)</sup>"
+            }
+          ],
+          [
+            {
+              "text": "A상자(70m<sup>2</sup>)"
+            },
+            {
+              "text": "파랑"
+            },
+            {
+              "text": "-"
+            }
+          ],
+          [
+            {
+              "text": "B상자(80m<sup>2</sup>)"
+            },
+            {
+              "text": "○ 빛깔은 고르지 않음 ○ 값은 앞의 상자와 같음",
+              "colSpan": 2
+            }
+          ]
+        ]
+      },
+      {
+        "type": "footnote",
+        "text": "1) 값은 <u>해마다</u> 새로 정하며, 정하지 않은 해에는 앞선 해의 값을 그대로 쓴다."
+      }
+    ],
+    "choices": [
+      "하나",
+      "둘",
+      "셋",
+      "넷",
+      "다섯"
+    ]
   }
 ]

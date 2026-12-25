@@ -1,6 +1,8 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { validateSessionFile } from "@/lib/content";
 import * as exams from "@/lib/exams";
 import {
   editJson,
@@ -87,6 +89,14 @@ describe("잠긴 회차", () => {
     expect(round?.free).toBe(false);
     expect(round?.sessions.map(exams.sessionSegment)).toContain(segment);
     expect(findFreeSession(EXAM_ID, "2025", segment)).toBeNull();
+  });
+
+  test("이 폴더의 잠긴 회차에는 표식이 붙은 각주가 있다(C-2g)", () => {
+    const file = JSON.parse(readFileSync(path.join(locked, EXAM_ID, "2025", "1-1.json"), "utf8"));
+    const [table, note] = file.questions[0].blocks;
+    expect([table.type, note.type]).toEqual(["table", "footnote"]);
+    expect(note.text.endsWith(` ${LOCKED_MARK}`)).toBe(true);
+    expect(validateSessionFile(file)).toMatchObject({ ok: true });
   });
 
   test("목록과 회차 값에도 잠긴 회차의 글이 없다", () => {

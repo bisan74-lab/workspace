@@ -73,23 +73,32 @@ export function editJson(dir: string, file: string, change: (draft: Draft) => vo
   writeFileSync(full, `${JSON.stringify(draft, null, 2)}\n`);
 }
 
+/** 지어낸 예에서 각주가 있는 문항의 `blocks`(표와 그 아래의 각주)를 새로 베낀 것. */
+function footnoteBlocks(): Question["blocks"] {
+  const found = RENDER_CASES.find(({ blocks }) => blocks.some((block) => block.type === "footnote"));
+  if (found === undefined) throw new Error("각주가 있는 지어낸 예가 없다");
+  return structuredClone(found.blocks);
+}
+
 /** 잠긴 회차의 모든 글 끝에 붙이는 표식. 이 글자열이 보이면 잠긴 문항이 샌 것이다. */
 export const LOCKED_MARK = "잠긴글표식";
 
 /**
  * 잠긴 회차가 있는 폴더 `L`을 `dir`에 만든다(docs/backlog.md W-2a "줄임말"의 명령과 같은 일).
  * `makeTwoRounds`와 같고, 지어낸 2025년의 문항 글마다 `LOCKED_MARK`를 붙인다(두 회차의 글이 달라진다).
+ * 실제 2026년에는 각주가 없으므로 2025년 1차 1교시 1번의 `blocks`를 지어낸 예의 표와 각주로 바꿔 둔다.
  */
 export function makeLockedRound(dir: string): string {
   makeTwoRounds(dir);
   const mark = (text: string) => (text === "" ? text : `${text} ${LOCKED_MARK}`);
   for (const name of ["1-1.json", "2-1.json", "2-2.json"]) {
     editJson(dir, path.join(EXAM_ID, "2025", name), (draft) => {
+      if (name === "1-1.json") draft.questions[0].blocks = footnoteBlocks();
       for (const question of draft.questions) {
         question.stem = mark(question.stem);
         for (const block of question.blocks) {
           for (const item of block.items ?? [block]) {
-            if (item.type === "text") item.text = mark(item.text);
+            if (item.rows === undefined) item.text = mark(item.text);
             else for (const cell of item.rows.flat()) cell.text = mark(cell.text);
           }
         }

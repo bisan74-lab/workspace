@@ -23,6 +23,24 @@ export const ANSWERS_SAMPLE_PATH = path.join(FIXTURES, "answers.sample.json");
 /** 종목 정의(실제 콘텐츠 자리의 것). */
 export const EXAM_DEFINITION_PATH = path.join(ROOT, "content", "exams", "gongin", "exam.json");
 
+/** 지어낸 표와 각주(C-2g). 글상자 밖의 표 바로 아래에 각주가 붙은 꼴이다. 부를 때마다 새 객체다. */
+export function footnoteTable(): Draft {
+  return {
+    type: "table",
+    headerRows: 1,
+    headerCols: 1,
+    rows: [
+      [{ text: "구분(크기)" }, { text: "빛깔" }, { text: "값<sup>1)</sup>" }],
+      [{ text: "A창고(70m<sup>2</sup>)" }, { text: "파랑" }, { text: "-" }],
+      [{ text: "B창고(80m<sup>2</sup>)" }, { text: "○ 가격: 5천만원 ○ 비율은 각각 30%", colSpan: 2 }],
+    ],
+  };
+}
+
+export function footnote(text = "1) 값은 해마다 정한다"): Draft {
+  return { type: "footnote", text };
+}
+
 export function readJson(file: string): unknown {
   return JSON.parse(readFileSync(file, "utf8"));
 }

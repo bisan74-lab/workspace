@@ -350,12 +350,20 @@ function checkBlocks(ctx: Ctx, blocks: unknown, path: string): void {
     } else if (block.type === "table") {
       expectObject(ctx, block, blockPath, ["type", ...TABLE_KEYS]);
       checkTableBody(ctx, block, blockPath);
+    } else if (block.type === "footnote") {
+      expectObject(ctx, block, blockPath, ["type", "text"]);
+      if (has(block, "text")) checkRichText(ctx, block.text, key(blockPath, "text"), false);
+      // 자리를 풀어 두면 지문이나 형식에 없는 글을 각주로 적어도 알 수 없다.
+      const before: unknown = i === 0 ? undefined : blocks[i - 1];
+      if (!isRecord(before) || (before.type !== "table" && before.type !== "footnote")) {
+        report(ctx, blockPath, '각주("footnote")는 "table"이나 다른 "footnote" 블록 바로 뒤에만 옵니다');
+      }
     } else {
       report(
         ctx,
         key(blockPath, "type"),
         has(block, "type")
-          ? `블록의 type은 "box", "table" 가운데 하나여야 합니다(지금 ${show(block.type)})`
+          ? `블록의 type은 "box", "table", "footnote" 가운데 하나여야 합니다(지금 ${show(block.type)})`
           : MISSING,
       );
     }

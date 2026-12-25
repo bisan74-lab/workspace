@@ -18,7 +18,7 @@ import {
 } from "@/lib/content/merge";
 import { type StructurePdf, validateStructureFile } from "@/lib/content/structure";
 import { findStructure } from "@/scripts/content-files";
-import { type Draft, questionIndex, readJson, sampleDraft, STRUCTURE_PATH } from "./helpers";
+import { type Draft, footnote, footnoteTable, questionIndex, readJson, sampleDraft, STRUCTURE_PATH } from "./helpers";
 
 // 부분 파일을 합치는 일(C-4e 수용 기준 1~3·5)을 파일 없이 본다. 명령을 실제로 돌리는 시험은 merge-cli.test.ts다.
 // 입력은 표본 S를 쪽으로 가른 것이고, 견주는 구조 요약은 커밋된 것(content/structure/)이다.
@@ -171,6 +171,30 @@ describe("표본을 가른 두 묶음(1쪽, 5·6쪽)", () => {
       }),
     );
     expect(merged(mergeParts([shuffled, marked], findStructure)).text).toBe(base);
+  });
+
+  test("각주가 글자 그대로 남고, part에 적힌 키 순서가 결과를 바꾸지 않는다(C-2g 수용 기준 5)", () => {
+    // 표본의 1쪽에는 표가 없으므로 구조 요약에 지어낸 표 하나를 더해 견준다.
+    const withTable: StructureFinder = (sha256, pdfName) => {
+      const found = findStructure(sha256, pdfName);
+      if (!found.ok) return found;
+      const pages = found.pdf.pages.map((page) =>
+        page.page === 1 ? { ...page, tables: [...page.tables, { rows: 3, cols: 3, merged: true }] } : page,
+      );
+      return { ok: true, pdf: { ...found.pdf, pages } };
+    };
+    const note = "1) 값은 해마다 정한다";
+    const mergedWith = (block: Draft) => {
+      const part = partOf([1], (d) => {
+        question(d, 5).blocks = [footnoteTable(), block];
+      });
+      return merged(mergeParts([bundle(1, 1, part)], withTable));
+    };
+    const result = mergedWith(footnote(note));
+    expect(question(result.file, 5).blocks).toEqual([footnoteTable(), { type: "footnote", text: note }]);
+    const swapped = { text: note, type: "footnote" };
+    expect(Object.keys(swapped)).toEqual(["text", "type"]);
+    expect(mergedWith(swapped).text).toBe(result.text);
   });
 
   test("묶음 하나만 주어도 합친다(1쪽 9문항)", () => {

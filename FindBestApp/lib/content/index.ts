@@ -7,6 +7,7 @@ export type {
   BoxTextItem,
   ContentError,
   Exam,
+  FootnoteBlock,
   Question,
   RichText,
   RichTextNode,

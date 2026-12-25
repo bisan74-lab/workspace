@@ -248,6 +248,43 @@ describe("C-4a에서 고친 두 군데(수용 기준 12)", () => {
   });
 });
 
+describe("표 아래의 각주(C-2g 수용 기준 10)", () => {
+  const start = doc.indexOf("\n- `blocks`는 지문과 보기 사이에");
+  const text = doc.slice(start, doc.indexOf("\n- `box.items`는", start));
+
+  test("blocks 줄이 세 종류와 각주의 자리, 적는 법, 글상자 안의 각주를 말한다", () => {
+    expect(start).toBeGreaterThan(-1);
+    for (const piece of [
+      "종류는 셋이다: `box`",
+      "`table`(글상자 밖의 표",
+      "`footnote`(그 표 바로 아래의 각주",
+      "**`table` 블록이나 다른 `footnote` 블록 바로 뒤에만 온다.**",
+      "각주 번호마다 블록 하나씩, 위에서부터 적는다",
+      "떼지 않고 그 뒤는 한 칸 띈다",
+      "`값<sup>1)</sup>`",
+      "글상자 안의 표 아래에 있는 각주는 이 블록이 아니다",
+    ]) {
+      expect(text, piece).toContain(piece);
+    }
+  });
+
+  test("예는 검증기를 통과하고, 적힌 오류 줄은 검증기가 내는 줄이다", () => {
+    const example: Draft = JSON.parse(/```json\n([\s\S]*?)```/.exec(text)?.[1] ?? "null");
+    expect(example.blocks.map((block: Draft) => block.type)).toEqual(["table", "footnote"]);
+    const draft = sampleDraft();
+    const index = draft.questions.findIndex((question: Draft) => question.number === example.number);
+    expect(index).toBeGreaterThan(-1);
+    draft.questions[index] = example;
+    expect(validateSessionFile(draft)).toMatchObject({ ok: true });
+
+    example.blocks.shift();
+    const result = validateSessionFile(draft);
+    const lines = result.ok ? [] : result.errors.map((error) => `\`${error.path}: ${error.message}\``);
+    expect(lines).toHaveLength(1);
+    expect(text).toContain(lines[0]);
+  });
+});
+
 describe("정답 파일, 종목 정의, 폴더 교차 검사(C-2c 수용 기준 8)", () => {
   /** `## <제목>`부터 다음 `## ` 제목 앞까지. */
   function sectionOf(title: string): string {

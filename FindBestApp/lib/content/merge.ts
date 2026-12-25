@@ -306,6 +306,7 @@ function canonicalItem(item: BoxItem): BoxItem {
 
 function canonicalBlock(block: Block): Block {
   if (block.type === "table") return { type: "table", ...canonicalTable(block) };
+  if (block.type === "footnote") return { type: "footnote", text: block.text };
   return { type: "box", items: block.items.map(canonicalItem) };
 }
 
