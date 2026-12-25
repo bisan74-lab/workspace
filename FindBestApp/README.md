@@ -24,6 +24,7 @@ npm ci
 | `npm run content:structure` | `npm run content:structure -- <교시 파일…> [--pages 1-3]`. 옮긴 파일을 원본의 구조 요약(`content/structure/`)과 견준다: 쪽마다 글상자 수, 표의 행 × 열, 밑줄 수. 종료 코드는 0 어긋난 곳 없음, 1 있음, 2 견주지 못함. |
 | `npm run content:diff` | `npm run content:diff -- <A> <B> [--pages 1-3]`. 같은 교시를 따로 옮긴 두 파일을 문항 번호로 맞춰 견준다(독립 대조). 마지막 줄은 `불일치 N건(글자 a, 띄어쓰기 b, 구조 c), 문항 M개`. 정답 파일 둘을 주면 교시와 번호로 맞춰 정답을 견주고 마지막 줄은 `불일치 N건, 정답 M개`다(`--pages` 없이). 종료 코드는 0 불일치 없음, 1 있음, 2 견주지 못함. |
 | `npm run content:merge` | `npm run content:merge -- <part 파일…> [--out <파일>]`. 쪽 묶음으로 옮긴 부분 파일(`part-p<AA>-<BB>.json`)을 같은 폴더의 재옮김(`recheck-p<AA>-<BB>.json`)과 견주어, 모두 형식·구조에 맞고 불일치 0건일 때만 교시 파일 하나로 합친다. 합친 파일의 `verification`은 모두 `"independent"`다. `--out`이 없으면 판정만 한다. 정답 파일은 `npm run content:merge -- <…/answers-part.json> [--out <…/answers.json>]`으로 합친다(재옮김은 같은 폴더의 `answers-recheck.json`. 불일치 0건이고 정답이 1개 이상일 때만 `verification: "independent"`로 쓴다). 종료 코드는 0 합침, 1 합치지 않음, 2 합치지 못함(이름·파일·JSON). |
+| `npm run content:fetch` | 큐넷의 원본(2014~2026년 문제지 zip과 최종정답 PDF)이 `content/raw/`에 있는지 목록(`content/sources/gongin.json`)과 견준다. 인자가 없으면 보기만 한다(네트워크를 쓰지 않고 아무 파일도 쓰지 않는다). 파일마다 `있음`, `있음(해시 없음)`, `받을 것`, `어긋남`을 찍는다. `npm run content:fetch -- --download`는 없는 것만 하나씩, 1.5초 넘게 쉬어 가며 받고 목록의 빈 `sha256`을 채운다. 어긋난 파일이 있으면 요청하지 않고, 받다가 실패하면 다시 시도하지 않고 멈춘다. **실제로 받는 것은 메인 세션만 한다**(개발·검증·재수정 담당은 `--download`를 가짜 `fetch` 없이 돌리지 않는다). 종료 코드는 0 맞음, 1 어긋난 파일이 있거나 받다가 실패함, 2 인자나 목록이 잘못됨. |
 
 `content:*` 명령을 쓰는 순서(옮김 → 검사 → 독립 재옮김 → 견주기 → 합치기)와 출력의 꼴은 `docs/transcription.md`에 있다. 최종정답을 옮기는 순서는 그 문서의 "정답표 옮기기"다.
 
@@ -75,6 +76,7 @@ npm start -- -H 127.0.0.1 -p 4100
 - `tests/`: Vitest 테스트. `@/`는 저장소 루트를 가리킨다(`tsconfig.json`의 `paths`).
 - `tests/fixtures/content/`: 검증기 시험용 파일. `gongin-2026-1-1.sample.json`은 V-4 표본을 정식 형식으로 바꾸고 글 규칙대로 고친 교시 파일, `*.structures.json`은 구조만 본뜬 예, `answers.sample.json`은 지어낸 정답 파일이다(실제 시험의 정답이 아니다). `render-cases.json`은 화면 시험용으로 지어낸 문항들이다(실제 자료에 없거나 드문 꼴). 콘텐츠가 아니다.
 - `content/`: 문항 데이터. 파일은 세 가지다. 교시 파일(교시 하나가 파일 하나) `content/exams/<종목>/<연도>/<차수>-<교시>.json`, 정답 파일(최종정답 PDF 하나가 파일 하나) `content/exams/<종목>/<연도>/answers.json`, 종목 정의(교시 구성, 시험 시간, 합격 기준) `content/exams/<종목>/exam.json`. `npm test`도 이 자리의 모든 `.json`을 검사하고 폴더 교차 검사를 한다. 교시 파일과 정답 파일은 `npm run content:merge`로만 쓴다(손으로 고치지 않는다). 종목 정의는 사람이 적는다. `content/pilot/`은 측정 기록이라 고치지 않는다. `content/raw/`(원본)는 커밋하지 않는다.
+- `content/sources/`: 받을 원본의 목록. `gongin.json`에 파일마다 연도, 게시판, 게시글 번호(`artlSeq`), 첨부 번호(`fileSeq`), 이름, 바이트, SHA-256(아직 받지 않았으면 `null`)이 있고, 머리에 공공누리 제1유형 마크를 확인한 날이 있다. 커밋한다. 원본은 커밋하지 않으므로 이 목록이 어떤 파일로 작업했는지의 기록이다. 마크를 확인하지 않은 자료는 넣지 않는다. `sha256`은 `npm run content:fetch -- --download`가 채운다(손으로 고치지 않는다).
 - `content/structure/`: 원본 문제지의 구조 요약(쪽마다 글상자·표·밑줄 수). 자리는 `content/structure/<종목>/<연도>.json`이고 커밋한다. 문항의 글이 아니라 개수뿐이다.
 - `content/work/`: 옮기는 동안의 작업물. 원본을 그린 그림과 쪽 묶음의 부분 파일(`part-p<AA>-<BB>.json`, `recheck-p<AA>-<BB>.json`), 정답표를 옮긴 파일(`answers/answers-part.json`, `answers/answers-recheck.json`)을 둔다. 커밋하지 않는다(`.gitignore`).
 - `docs/transcription.md`: 그림 문제지를 옮기는 순서와 작업 규칙(쪽 묶음, 독립 대조, 부분 파일 합치기, 정답표 옮기기).

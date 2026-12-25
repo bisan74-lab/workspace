@@ -32,20 +32,48 @@ mi {
  * 가로로 밀리는 칸의 가려진 쪽 끝에 보이는 그림자. 그림자는 칸에 붙어 있고(scroll),
  * 바탕색 덮개는 내용과 같이 움직여(local) 끝까지 밀었을 때 그림자를 덮는다. 넘치지 않는 칸에는 보이지 않는다.
  * 그림자를 1px 안쪽에 두는 까닭: 칸의 자리가 소수점 픽셀이면 덮개 밖으로 그림자가 새어 수식 옆에 세로줄(절댓값처럼 보인다)이 생긴다.
+ * 덮개가 그림자보다 많이 넓으면 조금만 넘친 칸에서 가려진 쪽의 그림자까지 덮는다. 그림자를 겨우 덮는 폭으로 둔다.
  */
 .scroll-cue {
   --cue-cover: var(--color-white);
-  --cue-shade: rgb(0 0 0 / 0.3);
+  --cue-shade: rgb(0 0 0 / 0.45);
+  --cue-cover-left: calc(0.75rem + 2px);
+  --cue-cover-right: calc(0.75rem + 2px);
   background:
-    linear-gradient(to right, var(--cue-cover) 40%, transparent) left / 2rem 100% no-repeat local,
-    linear-gradient(to left, var(--cue-cover) 40%, transparent) right / 2rem 100% no-repeat local,
+    linear-gradient(var(--cue-cover), var(--cue-cover)) left / var(--cue-cover-left) 100% no-repeat local,
+    linear-gradient(var(--cue-cover), var(--cue-cover)) right / var(--cue-cover-right) 100% no-repeat local,
     linear-gradient(to right, var(--cue-shade), transparent) left 1px center / 0.75rem calc(100% - 2px) no-repeat scroll,
     linear-gradient(to left, var(--cue-shade), transparent) right 1px center / 0.75rem calc(100% - 2px) no-repeat scroll;
+}
+
+/*
+ * 1px만 넘쳐도 그림자가 다 보이게, 가려진 쪽의 덮개를 치운다. 넘치지 않는 칸에서는 이 애니메이션이 돌지 않아 덮개가 남는다.
+ * 이것을 모르는 브라우저에서는 넘친 만큼만 그림자가 드러난다.
+ */
+@supports (animation-timeline: scroll(self inline)) {
+  .scroll-cue {
+    animation: scroll-cue linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
+@keyframes scroll-cue {
+  0% {
+    --cue-cover-right: 0px;
+  }
+  1%,
+  99% {
+    --cue-cover-left: 0px;
+    --cue-cover-right: 0px;
+  }
+  100% {
+    --cue-cover-left: 0px;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
   .scroll-cue {
     --cue-cover: var(--color-neutral-950);
-    --cue-shade: rgb(255 255 255 / 0.35);
+    --cue-shade: rgb(255 255 255 / 0.45);
   }
 }
