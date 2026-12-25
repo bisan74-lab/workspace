@@ -1,0 +1,41 @@
+{
+  "kind": "structure",
+  "download": "2018년 제29회 시험문제지_1차 1교시.zip",
+  "sha256": "8acfc3c3ba32f776a1ae217277772c24750cf7f8836eb2a1c2de215e43242112",
+  "pdfs": [
+    {
+      "pdf": "2018년 제29회 시험문제지_1차 1교시 A형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 4, "underlines": 5, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 2, "boxes": 2, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 1, "underlines": 6, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 5, "underlines": 1, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 2, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 5, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 7, "boxes": 1, "underlines": 4, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 8, "boxes": 0, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 9, "boxes": 1, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 10, "boxes": 0, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 11, "boxes": 0, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 12, "boxes": 1, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0}
+      ]
+    },
+    {
+      "pdf": "2018년 제29회 시험문제지_1차 1교시 B형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 4, "underlines": 5, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 2, "boxes": 2, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 1, "underlines": 6, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 5, "underlines": 1, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 2, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 5, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 7, "boxes": 1, "underlines": 4, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 8, "boxes": 0, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 9, "boxes": 1, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 10, "boxes": 0, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 11, "boxes": 0, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 12, "boxes": 1, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0}
+      ]
+    }
+  ]
+}
