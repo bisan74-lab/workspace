@@ -3,3 +3,7 @@
 # 폴더와 그 안의 파일을 둘 다 적는다(뒤 줄이 있어야 파일마다 속성이 보이고, 앞 줄이 있어야 빈 폴더도 남지 않는다).
 scripts/py export-ignore
 scripts/py/** export-ignore
+
+# 돈을 받고 열어 줄 회차의 문항과 정답. 공개해도 되는지 사용자가 정할 때까지 공개 묶음에서 뺀다: docs/backlog.md L-2.
+content/exams/gongin/2025 export-ignore
+content/exams/gongin/2025/** export-ignore
