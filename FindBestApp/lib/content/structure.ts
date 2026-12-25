@@ -196,7 +196,9 @@ function underlineCount(text: RichText): number {
 function countQuestion(question: Question): { boxes: number; tables: string[]; underlines: number } {
   let boxes = 0;
   const tables: string[] = [];
-  const texts: RichText[] = [question.stem, ...question.choices];
+  const texts: RichText[] = [question.stem];
+  if (question.choiceHeaders === undefined) texts.push(...question.choices);
+  else texts.push(...question.choiceHeaders, ...question.choices.flat());
   const takeTable = (table: TableBody) => {
     tables.push(tableSize(table));
     for (const row of table.rows) for (const cell of row) texts.push(cell.text);

@@ -95,7 +95,7 @@ export interface TableBlock extends TableBody {
 
 export type Block = BoxBlock | TableBlock;
 
-export interface Question {
+interface QuestionBase {
   number: number;
   /** 문제지 PDF의 쪽(1부터). */
   page: number;
@@ -105,9 +105,29 @@ export interface Question {
   stem: RichText;
   /** 지문과 보기 사이에 있는 것을 원문 순서대로. 없으면 []. */
   blocks: Block[];
+}
+
+/** 보기 하나가 글 하나인 문항. 거의 모든 문항이 이 꼴이다. */
+export interface PlainChoiceQuestion extends QuestionBase {
+  choiceHeaders?: undefined;
   /** 보기 5개. 보기 표식(①~⑤)을 넣지 않는다. */
   choices: RichText[];
 }
+
+/** 보기 위에 열 머리글 줄이 있어 보기가 칸으로 나뉘는 문항. */
+export interface ColumnChoiceQuestion extends QuestionBase {
+  /** 보기의 열 머리글. 왼쪽부터 2개 이상. */
+  choiceHeaders: RichText[];
+  /** 보기 5개. 보기마다 `choiceHeaders`와 길이가 같은 칸의 배열이다. 보기 표식(①~⑤)을 넣지 않는다. */
+  choices: RichText[][];
+}
+
+/**
+ * 문항. `choices`의 꼴은 `choiceHeaders`가 있는지로 갈린다. `question.choiceHeaders === undefined`로 좁혀 쓴다.
+ * 좁히지 않고 보기를 글로 쓰면(글의 메서드를 부르거나 `parseRichText`에 넘기면) 타입 검사에서 걸린다.
+ * JSX에 `{choice}`로 바로 넣는 것은 걸리지 않는다(React는 글의 배열도 그린다). 글은 늘 `parseRichText`를 거쳐 그린다.
+ */
+export type Question = PlainChoiceQuestion | ColumnChoiceQuestion;
 
 export interface SessionFile {
   kind: "session";

@@ -376,6 +376,75 @@ function validQuestionNumber(value: unknown): number | undefined {
     : undefined;
 }
 
+/** 보기 표식은 보기의 맨 앞에만 온다. 칸으로 나뉜 보기에서는 첫 칸의 머리를 본다. */
+function checkChoiceHead(ctx: Ctx, text: string | undefined, path: string): void {
+  if (text !== undefined && CHOICE_MARKER_AT_HEAD.test(text)) {
+    report(ctx, path, "보기 머리에 보기 표식(①~⑤)을 넣지 않습니다");
+  }
+}
+
+/** 보기의 열 머리글을 보고 열 수를 돌려준다. 열 수를 알 수 없으면(배열이 아니거나 2개가 안 되면) undefined. */
+function checkChoiceHeaders(ctx: Ctx, headers: unknown, path: string): number | undefined {
+  if (!Array.isArray(headers)) {
+    report(ctx, path, `보기의 열 머리글 2개 이상의 배열이어야 합니다(지금 ${show(headers)})`);
+    return undefined;
+  }
+  headers.forEach((header: unknown, i) => checkRichText(ctx, header, at(path, i), false));
+  if (headers.length < 2) {
+    report(ctx, path, `보기의 열 머리글은 2개 이상이어야 합니다(지금 ${headers.length}개)`);
+    return undefined;
+  }
+  return headers.length;
+}
+
+/** 칸으로 나뉜 보기 하나를 본다. 열 수(`columns`)를 모르면 칸 수는 견주지 않는다. */
+function checkChoiceCells(ctx: Ctx, choice: unknown, path: string, columns: number | undefined): void {
+  if (!Array.isArray(choice)) {
+    report(ctx, path, `choiceHeaders가 있으면 보기는 칸의 배열이어야 합니다(지금 ${show(choice)})`);
+    return;
+  }
+  if (columns !== undefined && choice.length !== columns) {
+    report(ctx, path, `칸 수는 choiceHeaders와 같은 ${columns}개여야 합니다(지금 ${choice.length}개)`);
+  }
+  choice.forEach((cell: unknown, i) => {
+    const text = checkRichText(ctx, cell, at(path, i), false);
+    if (i === 0) checkChoiceHead(ctx, text, at(path, i));
+  });
+}
+
+/** 보기와 보기의 열 머리글을 본다. `choiceHeaders`가 있으면 보기는 칸의 배열이고, 없으면 글이다. */
+function checkChoices(ctx: Ctx, question: Rec, path: string): void {
+  const hasHeaders = has(question, "choiceHeaders");
+  const columns = hasHeaders
+    ? checkChoiceHeaders(ctx, question.choiceHeaders, key(path, "choiceHeaders"))
+    : undefined;
+
+  if (!has(question, "choices")) return;
+  const choicesPath = key(path, "choices");
+  const choices = question.choices;
+  if (!Array.isArray(choices)) {
+    report(ctx, choicesPath, `보기 ${CHOICE_COUNT}개의 배열이어야 합니다(지금 ${show(choices)})`);
+    return;
+  }
+  if (choices.length !== CHOICE_COUNT) {
+    report(ctx, choicesPath, `보기는 ${CHOICE_COUNT}개여야 합니다(지금 ${choices.length}개)`);
+  }
+  choices.forEach((choice: unknown, i) => {
+    const choicePath = at(choicesPath, i);
+    if (hasHeaders) {
+      checkChoiceCells(ctx, choice, choicePath, columns);
+    } else if (Array.isArray(choice)) {
+      report(
+        ctx,
+        choicePath,
+        `글(문자열)이어야 합니다. 칸으로 나눈 보기는 choiceHeaders가 있을 때만 적습니다(지금 ${show(choice)})`,
+      );
+    } else {
+      checkChoiceHead(ctx, checkRichText(ctx, choice, choicePath, false), choicePath);
+    }
+  });
+}
+
 /** 문항 하나를 본다. 번호끼리의 관계(순서, 중복, 범위)는 부른 쪽이 본다. */
 function checkQuestion(
   ctx: Ctx,
@@ -383,14 +452,13 @@ function checkQuestion(
   path: string,
   pageCount: number | undefined,
 ): void {
-  const question = expectObject(ctx, value, path, [
-    "number",
-    "page",
-    "verification",
-    "stem",
-    "blocks",
-    "choices",
-  ]);
+  const question = expectObject(
+    ctx,
+    value,
+    path,
+    ["number", "page", "verification", "stem", "blocks", "choices"],
+    ["choiceHeaders"],
+  );
   if (question === null) return;
 
   const number = readInt(ctx, question, path, "number", 1);
@@ -420,24 +488,7 @@ function checkQuestion(
 
   if (has(question, "blocks")) checkBlocks(ctx, question.blocks, key(path, "blocks"));
 
-  if (has(question, "choices")) {
-    const choicesPath = key(path, "choices");
-    const choices = question.choices;
-    if (!Array.isArray(choices)) {
-      report(ctx, choicesPath, `보기 ${CHOICE_COUNT}개의 배열이어야 합니다(지금 ${show(choices)})`);
-    } else {
-      if (choices.length !== CHOICE_COUNT) {
-        report(ctx, choicesPath, `보기는 ${CHOICE_COUNT}개여야 합니다(지금 ${choices.length}개)`);
-      }
-      choices.forEach((choice: unknown, i) => {
-        const choicePath = at(choicesPath, i);
-        const text = checkRichText(ctx, choice, choicePath, false);
-        if (text !== undefined && CHOICE_MARKER_AT_HEAD.test(text)) {
-          report(ctx, choicePath, "보기 머리에 보기 표식(①~⑤)을 넣지 않습니다");
-        }
-      });
-    }
-  }
+  checkChoices(ctx, question, path);
 }
 
 // ── 파일 ──────────────────────────────────────────────────────────────

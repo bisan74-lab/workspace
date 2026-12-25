@@ -310,13 +310,18 @@ function canonicalBlock(block: Block): Block {
 }
 
 function mergedQuestion(question: Question): Question {
-  return {
+  const head = {
     number: question.number,
     page: question.page,
-    verification: "independent",
+    verification: "independent" as const,
     stem: question.stem,
     blocks: question.blocks.map(canonicalBlock),
-    choices: [...question.choices],
+  };
+  if (question.choiceHeaders === undefined) return { ...head, choices: [...question.choices] };
+  return {
+    ...head,
+    choiceHeaders: [...question.choiceHeaders],
+    choices: question.choices.map((cells) => [...cells]),
   };
 }
 

@@ -4,14 +4,14 @@ import type { Block, BoxItem, Question, RichText, SessionFile, TableBody } from 
 // 같은 교시를 따로 옮긴 두 파일을 견주는 일(C-4a). 독립 대조에서 쓴다:
 // 옮기는 담당의 파일(A)과, 그 파일을 보지 않고 그림만 보고 따로 옮긴 파일(B)을 문항 번호로 맞춰 견준다.
 //
-// 견주는 것: 문항의 `page`, `stem`, `choices[i]`, `blocks`(블록·항목의 종류와 개수, `level`,
+// 견주는 것: 문항의 `page`, `stem`, `choiceHeaders[i]`, `choices[i]`(칸으로 나뉘면 `choices[i][j]`), `blocks`(블록·항목의 종류와 개수, `level`,
 //           `headerRows`, `headerCols`, 칸의 `text`·`colSpan`·`rowSpan`).
 // 견주지 않는 것: `verification`, `note`, `complete`, `source`, `subjects`(옮긴 글이 아니거나 상태 표시다).
 //
 // 불일치의 종류는 셋이다.
 //   글자: 두 글이 다르고, 공백을 모두 빼도 다르다.
 //   띄어쓰기: 두 글이 다르지만 공백(U+0020)을 모두 빼면 같다.
-//   구조: 글이 아닌 것이 다르다(쪽, 블록·항목·행·칸의 종류와 개수, level, 머리줄·머리칸, 병합, 한쪽에만 있는 문항).
+//   구조: 글이 아닌 것이 다르다(쪽, 블록·항목·행·칸·보기 열 머리글의 종류와 개수, level, 머리줄·머리칸, 병합, 한쪽에만 있는 문항).
 // 종류나 개수가 다른 묶음(블록, 항목, 행, 칸)은 그 안을 더 견주지 않는다. 짝이 밀려 엉뚱한 불일치가 쏟아지기 때문이다.
 //
 // 번호를 맞춰 견준 문항이 하나도 없으면(`compared`가 0) 견준 것이 아니다. "불일치 0건"으로 읽지 않는다
@@ -151,13 +151,38 @@ function compareBoxItems(push: Push, place: string, a: readonly BoxItem[], b: re
   });
 }
 
+function describeChoiceHeaders(question: Question): string {
+  const headers = question.choiceHeaders;
+  return headers === undefined ? "머리글 없음" : `머리글 ${headers.length}개`;
+}
+
+/**
+ * 보기와 보기의 열 머리글을 견준다. 머리글이 한쪽에만 있거나 개수가 다르면 `choiceHeaders` 한 줄만 낸다
+ * (보기의 꼴이나 칸의 짝이 달라 그 안을 견줄 수 없다).
+ */
+function compareChoices(push: Push, a: Question, b: Question): void {
+  if (!compareValue(push, "choiceHeaders", describeChoiceHeaders(a), describeChoiceHeaders(b))) return;
+  a.choiceHeaders?.forEach((header, i) => {
+    compareText(push, `choiceHeaders[${i}]`, header, b.choiceHeaders?.[i] ?? "");
+  });
+  if (!compareValue(push, "choices", `보기 ${a.choices.length}개`, `보기 ${b.choices.length}개`)) return;
+  a.choices.forEach((choiceA, i) => {
+    const choiceB = b.choices[i];
+    const place = `choices[${i}]`;
+    if (typeof choiceA === "string" && typeof choiceB === "string") {
+      compareText(push, place, choiceA, choiceB);
+    } else if (typeof choiceA !== "string" && typeof choiceB !== "string") {
+      if (!compareValue(push, place, `${choiceA.length}칸`, `${choiceB.length}칸`)) return;
+      choiceA.forEach((cell, j) => compareText(push, `${place}[${j}]`, cell, choiceB[j]));
+    }
+  });
+}
+
 function compareQuestion(push: Push, a: Question, b: Question): void {
   compareValue(push, "page", a.page, b.page);
   compareText(push, "stem", a.stem, b.stem);
   compareBlocks(push, a.blocks, b.blocks);
-  if (compareValue(push, "choices", `보기 ${a.choices.length}개`, `보기 ${b.choices.length}개`)) {
-    a.choices.forEach((choice, i) => compareText(push, `choices[${i}]`, choice, b.choices[i]));
-  }
+  compareChoices(push, a, b);
 }
 
 /**
