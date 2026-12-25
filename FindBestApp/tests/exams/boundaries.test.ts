@@ -111,10 +111,12 @@ test("브라우저로 가는 모듈에 문항을 그리는 코드와 읽기 계�
   follow("app/_components/cbt/record.tsx");
   expect(Array.from(reached).sort()).toEqual([
     "app/_components/cbt/answer-sheet.tsx",
+    "app/_components/cbt/back-layer.ts",
     "app/_components/cbt/button.ts",
     "app/_components/cbt/clock.tsx",
     "app/_components/cbt/dialog.tsx",
     "app/_components/cbt/history.tsx",
+    "app/_components/cbt/leave.tsx",
     "app/_components/cbt/note.tsx",
     "app/_components/cbt/number-buttons.tsx",
     "app/_components/cbt/pick-row.ts",

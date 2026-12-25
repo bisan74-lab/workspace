@@ -50,6 +50,8 @@ afterAll(() => {
 
 beforeEach(() => {
   window.localStorage.clear();
+  // 앞 테스트가 남긴 뒤로 가기 층(W-2c)과 거기서 내려오던 일을 치운다.
+  window.history.pushState(null, "");
   requests = [];
   respond = null;
   vi.stubGlobal("fetch", async (url: string) => {

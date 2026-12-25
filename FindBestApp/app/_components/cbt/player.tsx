@@ -8,17 +8,19 @@ import { clockLabel } from "@/lib/cbt/run";
 import { createProgressStore } from "@/lib/cbt/store";
 import type { Subject } from "@/lib/content";
 import { AnswerSheet } from "./answer-sheet";
+import { useBackLayer } from "./back-layer";
 import { BUTTON } from "./button";
 import { Clock } from "./clock";
 import { ResetButton } from "./dialog";
 import { PastAttempts } from "./history";
+import { LeaveView } from "./leave";
 import { ResultView, type Stage } from "./result";
 import { gradeText, useGradeMarks } from "./review";
 import { pickRow } from "./pick-row";
 import { SubmitButton } from "./submit";
 
-// 푸는 화면에서 브라우저가 맡는 일(W-2b-1, W-2b-2, W-3): 고른 답 듣기, 한 문항씩 보이기, 답안 표, 저장, 시계, 제출, 채점, 다시 보기.
-// 화면은 다섯이다: 시작, 문항, 멈춤, 결과, 채점한 문항. 문항은 늘 HTML에 있고 다른 화면에서는 숨긴다.
+// 푸는 화면에서 브라우저가 맡는 일(W-2b-1, W-2b-2, W-3): 고른 답 듣기, 한 문항씩 보이기, 답안 표, 저장, 시계, 제출, 채점, 다시 보기,
+// 뒤로 가기(W-2c). 화면은 여섯이다: 시작, 문항, 나갈지 묻기, 멈춤, 결과, 채점한 문항. 문항은 늘 HTML에 있고 다른 화면에서는 숨긴다.
 // 문항은 서버에서 그려진 것을 받는다. 문항의 글과 수식 변환기는 여기로 가져오지 않는다.
 
 /** 라디오의 `name`(`q-<번호>`)에서 문항 번호를 꺼낸다. */
@@ -30,7 +32,7 @@ function radios(form: HTMLFormElement | null, selector = "input[type=radio]"): H
   return Array.from(form?.querySelectorAll<HTMLInputElement>(selector) ?? []);
 }
 
-/** 문항 대신 보이는 화면(시작, 멈춤, 결과) 하나. 바뀔 때 초점이 제목으로 간다. */
+/** 문항 대신 보이는 화면(시작, 나갈지 묻기, 멈춤, 결과) 하나. 바뀔 때 초점이 제목으로 간다. */
 function Panel({ title, hidden, children }: { title: string; hidden?: boolean; children: ReactNode }) {
   return (
     <section data-panel="" hidden={hidden} aria-labelledby="panel-heading" className="flex flex-col gap-4">
@@ -103,8 +105,12 @@ export function Player({
   const [lastReview, setReview] = useState<Review | null>(null);
   const review = run?.state === "submitted" && lastReview?.at === run.at ? lastReview : null;
   const answered = Object.keys(answers).length;
+  const live = ready && run !== null && run.state !== "paused" && run.state !== "submitted";
+  const [leaving, setLeaving] = useState(false);
+  // 묻는 동안 다른 탭에서 제출하거나 지웠으면 물을 것이 없다. 그 뒤에 새로 시작한 풀이에서 묻지 않게 한다.
+  if (leaving && !live) setLeaving(false);
   // 저장을 읽기 전(서버에서 그린 HTML)에는 1번 문항이 보인다. 자바스크립트가 없어도 문항이 있어야 한다.
-  const solving = !ready || (run !== null && run.state !== "paused" && run.state !== "submitted");
+  const solving = !ready || (live && !leaving);
   const answerKey = review === null || review.number === null ? null : review.key;
   const shown = review?.number ?? current;
   const mistakes = answerKey === null ? [] : numbersWith(answerKey, answers, ["wrong", "unanswered"]);
@@ -138,6 +144,12 @@ export function Player({
     target?.querySelector("h2")?.focus({ preventScroll: true });
     (target?.matches("[data-panel]") ? target.closest("main") : target)?.scrollIntoView();
   }
+
+  // 푸는 중에 뒤로 가면 나갈지 묻고, 채점한 문항에서 뒤로 가면 결과로 간다. 열린 창은 그 화면과 함께 사라진다.
+  useBackLayer(ready, (live && !leaving) || answerKey !== null, (onLayer) => {
+    if (live) show(() => setLeaving(!onLayer));
+    else if (!onLayer && review !== null && review.number !== null) show(() => setReview({ ...review, number: null }));
+  });
 
   function go(number: number | undefined): void {
     if (number === undefined) return;
@@ -183,6 +195,19 @@ export function Player({
           <div className="pb-4 empty:hidden">
             <PastAttempts attempts={attempts} subjects={subjects} passing={stage.passing} />
           </div>
+        </Panel>
+      ) : null}
+      {live && leaving ? (
+        <Panel title="나갈까요?">
+          <LeaveView
+            run={run}
+            limit={limit}
+            saved={saved}
+            // 정답 파일은 `/<종목>/<연도>/<차수>-<교시>/answers.json`이다.
+            roundPath={answersPath.split("/", 3).join("/")}
+            onContinue={() => show(() => setLeaving(false))}
+            onPause={store.pause}
+          />
         </Panel>
       ) : null}
       {run?.state === "paused" ? (

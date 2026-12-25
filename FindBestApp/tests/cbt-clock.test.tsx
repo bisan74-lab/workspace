@@ -35,6 +35,8 @@ afterAll(() => {
 beforeEach(() => {
   setExamsDir(root);
   window.localStorage.clear();
+  // 앞 테스트가 남긴 뒤로 가기 층(W-2c)과 거기서 내려오던 일을 치운다.
+  window.history.pushState(null, "");
   vi.useFakeTimers();
   at(0);
   // 채점은 `cbt-result.test.tsx`가 본다. 여기서는 정답이 오지 않은 채로 둔다.

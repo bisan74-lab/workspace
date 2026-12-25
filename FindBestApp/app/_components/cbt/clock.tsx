@@ -21,6 +21,11 @@ function subscribe(look: () => void): () => void {
   };
 }
 
+/** 남은 시간(초). 볼 때마다 지금 시각으로 다시 셈하고, 초가 바뀔 때 부른 조각만 다시 그린다. */
+export function useSecondsLeft(run: Run, limit: number): number {
+  return useSyncExternalStore(subscribe, () => Math.ceil((remaining(run, Date.now(), limit) ?? limit) / 1000));
+}
+
 /** 시계 자리: 남은 시간이나 시간을 재지 않는다는 글. 시간이 끝나면 창을 띄운다. */
 export function Clock({
   run,
@@ -39,8 +44,7 @@ export function Clock({
   onSubmit: () => void;
   onContinue: () => void;
 }) {
-  // 그릴 때마다 지금 시각으로 다시 셈한다. 1초마다 이 조각만 다시 그리고 문항과 답안 표는 그대로 둔다.
-  const seconds = useSyncExternalStore(subscribe, () => Math.ceil((remaining(run, Date.now(), limit) ?? limit) / 1000));
+  const seconds = useSecondsLeft(run, limit);
   const notice = NOTICES.find((item) => seconds <= item.seconds)?.text ?? "";
   // 열었을 때 이미 지난 알림은 다시 알리지 않는다.
   const [first] = useState(notice);
