@@ -1,0 +1,83 @@
+{
+  "kind": "structure",
+  "download": "2014년 제25회 공인중개사 자격시험 문제지.zip",
+  "sha256": "bc41bbb55452579647477bac61c30194fff77e2219c41740726004e160616a35",
+  "pdfs": [
+    {
+      "pdf": "2014년 제25회 공인중개사 1차 A형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 1, "underlines": 3, "outsideUnderlines": 1, "tables": [], "subjectBoxes": 2, "columnRules": 1, "other": 1},
+        {"page": 2, "boxes": 1, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 2, "underlines": 4, "tables": [{"rows": 5, "cols": 4, "merged": true}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 3, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 2, "underlines": 2, "tables": [{"rows": 5, "cols": 3, "merged": false}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 3, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 7, "boxes": 0, "underlines": 6, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 8, "boxes": 1, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 9, "boxes": 0, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 10, "boxes": 1, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 11, "boxes": 1, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 12, "boxes": 0, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0}
+      ]
+    },
+    {
+      "pdf": "2014년 제25회 공인중개사 1차 B형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 1, "underlines": 3, "tables": [], "subjectBoxes": 2, "columnRules": 1, "other": 1},
+        {"page": 2, "boxes": 1, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 2, "underlines": 4, "tables": [{"rows": 5, "cols": 4, "merged": true}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 3, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 2, "underlines": 2, "tables": [{"rows": 5, "cols": 3, "merged": false}], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 3, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 7, "boxes": 0, "underlines": 6, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 8, "boxes": 1, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 9, "boxes": 0, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 10, "boxes": 1, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 11, "boxes": 1, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 12, "boxes": 0, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0}
+      ]
+    },
+    {
+      "pdf": "2014년 제25회 공인중개사 2차 A형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 1, "underlines": 6, "outsideUnderlines": 3, "tables": [], "subjectBoxes": 2, "columnRules": 1, "other": 1},
+        {"page": 2, "boxes": 3, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 0, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 3, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 2, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 2, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 7, "boxes": 1, "underlines": 6, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 8, "boxes": 0, "underlines": 9, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 9, "boxes": 1, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 10, "boxes": 3, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 11, "boxes": 3, "underlines": 4, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 12, "boxes": 1, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 13, "boxes": 0, "underlines": 6, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 14, "boxes": 2, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 15, "boxes": 0, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 16, "boxes": 1, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0}
+      ]
+    },
+    {
+      "pdf": "2014년 제25회 공인중개사 2차 B형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 1, "underlines": 6, "tables": [], "subjectBoxes": 2, "columnRules": 1, "other": 1},
+        {"page": 2, "boxes": 3, "underlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 3, "boxes": 0, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 4, "boxes": 3, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 5, "boxes": 2, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 6, "boxes": 2, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 7, "boxes": 1, "underlines": 6, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 8, "boxes": 1, "underlines": 6, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 9, "boxes": 0, "underlines": 6, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 10, "boxes": 2, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 11, "boxes": 4, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 12, "boxes": 1, "underlines": 7, "tables": [], "subjectBoxes": 1, "columnRules": 1, "other": 0},
+        {"page": 13, "boxes": 0, "underlines": 5, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 14, "boxes": 2, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 15, "boxes": 0, "underlines": 3, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0},
+        {"page": 16, "boxes": 1, "underlines": 4, "tables": [], "subjectBoxes": 0, "columnRules": 1, "other": 0}
+      ]
+    }
+  ]
+}

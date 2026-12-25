@@ -91,6 +91,11 @@ export interface BoxBlock {
 /** 글상자 밖의 표. */
 export interface TableBlock extends TableBody {
   type: "table";
+  /**
+   * 원문에 선이 하나도 없이 열을 맞춰 늘어놓은 표이면 `false`. 그때만 적는다(`true`는 적지 않는다).
+   * 구조 요약은 선을 세므로 이 표는 표 수에 넣지 않는다. 글상자 안의 표에는 없는 키다.
+   */
+  border?: false;
 }
 
 /**

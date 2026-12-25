@@ -20,11 +20,18 @@ function columnStarts(rows: TableBody["rows"]): number[][] {
   });
 }
 
-const CELL = "border border-neutral-500 px-2 py-1.5 text-center";
+const PLAIN_CELL = "px-2 py-1.5 text-center";
+const CELL = `border border-neutral-500 ${PLAIN_CELL}`;
 
-/** 글상자 안팎의 표. 넓으면 표만 가로로 밀린다. */
-export function TableView({ table, place }: { table: TableBody; place: QuestionPlace }) {
+/**
+ * 글상자 안팎의 표. 넓으면 표만 가로로 밀린다.
+ * 원문에 선이 없는 표(`border: false`)는 칸의 선도 머리 칸의 바탕색도 그리지 않는다. 표와 머리 칸의 짜임은 같다.
+ */
+export function TableView({ table, place }: { table: TableBody & { border?: false }; place: QuestionPlace }) {
   const starts = columnStarts(table.rows);
+  const plain = table.border === false;
+  const cellClass = plain ? PLAIN_CELL : CELL;
+  const headClass = plain ? `${PLAIN_CELL} font-semibold` : `${CELL} bg-neutral-100 font-semibold dark:bg-neutral-900`;
   return (
     <ScrollArea label={`${place.number}번 표`}>
       <table className="w-full border-collapse leading-normal">
@@ -38,7 +45,7 @@ export function TableView({ table, place }: { table: TableBody; place: QuestionP
                 const inHeaderRow = y < table.headerRows;
                 if (!inHeaderRow && starts[y][index] >= table.headerCols) {
                   return (
-                    <td key={index} {...spans} className={CELL}>
+                    <td key={index} {...spans} className={cellClass}>
                       {content}
                     </td>
                   );
@@ -48,7 +55,7 @@ export function TableView({ table, place }: { table: TableBody; place: QuestionP
                     key={index}
                     {...spans}
                     scope={inHeaderRow ? "col" : "row"}
-                    className={`${CELL} bg-neutral-100 font-semibold dark:bg-neutral-900`}
+                    className={headClass}
                   >
                     {content}
                   </th>

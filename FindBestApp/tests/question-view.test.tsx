@@ -136,6 +136,33 @@ describe("지어낸 예(render-cases.json)", () => {
     expect(article.querySelector('th[scope="col"] sup')?.textContent).toBe("1)");
   });
 
+  test("테두리 없는 표: 칸의 선과 바탕색이 없고, 표와 머리 칸의 짜임과 밀리는 칸은 같다(C-2k)", () => {
+    const table = {
+      type: "table" as const,
+      headerRows: 1,
+      headerCols: 1,
+      rows: [
+        [{ text: "" }, { text: "<u>과일</u>" }, { text: "<u>빛깔</u>" }],
+        [{ text: "ㄱ." }, { text: "사과" }, { text: "빨강" }],
+      ],
+    };
+    const plain = made({ blocks: [{ ...table, border: false }] });
+    const lined = made({ blocks: [table] });
+    const cellsOf = (question: Question) => Array.from(show(question).querySelectorAll("th, td"));
+    const shape = (cell: Element) => [cell.tagName, cell.getAttribute("scope"), cell.innerHTML];
+
+    expect(expectSameText(show(plain), plain)).toBeGreaterThanOrEqual(6);
+    expect(cellsOf(plain).map(shape)).toEqual(cellsOf(lined).map(shape));
+    expect(cellsOf(plain).map((cell) => cell.tagName)).toEqual(["TH", "TH", "TH", "TH", "TD", "TD"]);
+    for (const cell of cellsOf(plain)) expect(cell.className).not.toMatch(/border|bg-/);
+    expect(show(plain).querySelector("table")?.closest(".overflow-x-auto")?.getAttribute("aria-label")).toBe("7번 표");
+
+    // 테두리 있는 표의 모습은 그대로다.
+    const td = "border border-neutral-500 px-2 py-1.5 text-center";
+    const th = `${td} bg-neutral-100 font-semibold dark:bg-neutral-900`;
+    expect(cellsOf(lined).map((cell) => cell.className)).toEqual([th, th, th, th, td, td]);
+  });
+
   test.each([6, 7])("%i번: 보기의 열 머리글과 모든 칸이 열이 맞는 표로 나온다", (number) => {
     const question = byNumber(number);
     if (question.choiceHeaders === undefined) throw new Error("열 머리글이 있는 예여야 한다");

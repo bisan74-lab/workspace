@@ -272,6 +272,35 @@ describe.each([
   });
 });
 
+// 값은 docs/facts.md "2016~2014년 형식"의 질문 2의 표다. 두 1쪽의 밑줄은 문항 밖의 것까지 센 수다.
+describe("커밋된 구조 요약(2014년 A형, C-2k 수용 기준 2)", () => {
+  const result = validateStructureFile(readJson(path.join(ROOT, "content", "structure", "gongin", "2014.json")));
+  if (!result.ok) throw new Error(`구조 요약이 형식에 어긋난다: ${JSON.stringify(result.errors)}`);
+  const { pdfs } = result.value;
+  const papers = pdfs.filter((pdf) => pdf.pdf.endsWith("A형.pdf"));
+
+  test("쪽마다 글상자/밑줄, 표가 맞다", () => {
+    expect(papers.map((pdf) => pdf.pages.map((page) => `${page.boxes}/${page.underlines}`).join(", "))).toEqual([
+      "1/3, 1/5, 2/4, 3/4, 2/2, 3/5, 0/6, 1/5, 0/4, 1/4, 1/4, 0/5",
+      "1/6, 3/2, 0/4, 3/4, 2/3, 2/4, 1/6, 0/9, 1/4, 3/3, 3/4, 1/5, 0/6, 2/3, 0/4, 1/3",
+    ]);
+    expect(papers.map((pdf) => pdf.pages.flatMap((page) => sizes(pdf, page.page).map((size) => `${page.page}쪽 ${size}`)))).toEqual([
+      ["3쪽 5 × 4 true", "5쪽 5 × 3 false"],
+      [],
+    ]);
+  });
+
+  test("문항 밖 밑줄은 두 PDF의 1쪽에만 있고 1개와 3개다", () => {
+    const marked = pdfs.flatMap((pdf) =>
+      pdf.pages.flatMap((page) => ("outsideUnderlines" in page ? [[pdf.pdf, page.page, page.outsideUnderlines]] : [])),
+    );
+    expect(marked).toEqual([
+      ["2014년 제25회 공인중개사 1차 A형.pdf", 1, 1],
+      ["2014년 제25회 공인중개사 2차 A형.pdf", 1, 3],
+    ]);
+  });
+});
+
 describe("구조 요약의 형식 검사", () => {
   const broken = (change: (draft: Draft) => void): string[] => {
     const draft = readJson(STRUCTURE_PATH) as Draft;
@@ -291,6 +320,14 @@ describe("구조 요약의 형식 검사", () => {
     ]);
     expect(broken((d) => (d.pdfs[1].pdf = d.pdfs[0].pdf))).toEqual(["pdfs[1].pdf"]);
     expect(broken((d) => (d.pdfs[2].pages[0].extra = 1))).toEqual(["pdfs[2].pages[0].extra"]);
+  });
+
+  test("outsideUnderlines는 1 이상 underlines 이하이고, 없어도 된다(C-2k 수용 기준 3)", () => {
+    const at = "pdfs[0].pages[1].outsideUnderlines";
+    // 2026년 1차 1교시 2쪽의 밑줄은 4개다.
+    const given = (value: unknown) => broken((d) => (d.pdfs[0].pages[1].outsideUnderlines = value));
+    for (const value of [1, 4]) expect(given(value), String(value)).toEqual([]);
+    for (const value of [0, 5, -1, 1.5, "1", null]) expect(given(value), String(value)).toEqual([at]);
   });
 
   test("객체가 아니면 맨 위에서 걸린다", () => {

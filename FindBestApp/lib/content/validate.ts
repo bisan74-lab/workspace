@@ -348,7 +348,14 @@ function checkBlocks(ctx: Ctx, blocks: unknown, path: string): void {
       expectObject(ctx, block, blockPath, ["type", "items"]);
       checkBoxItems(ctx, block, blockPath);
     } else if (block.type === "table") {
-      expectObject(ctx, block, blockPath, ["type", ...TABLE_KEYS]);
+      expectObject(ctx, block, blockPath, ["type", ...TABLE_KEYS], ["border"]);
+      if (has(block, "border") && block.border !== false) {
+        report(
+          ctx,
+          key(blockPath, "border"),
+          `테두리 없는 표에만 false로 적습니다. 테두리가 있으면 키를 적지 않습니다(지금 ${show(block.border)})`,
+        );
+      }
       checkTableBody(ctx, block, blockPath);
     } else if (block.type === "footnote") {
       expectObject(ctx, block, blockPath, ["type", "text"]);

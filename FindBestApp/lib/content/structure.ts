@@ -6,7 +6,7 @@ import type { ContentError, Question, RichText, SessionFile, TableBody } from ".
 // 찾는 것은 파일 이름이 아니라 sha256과 PDF 이름이다.
 // 구조 요약은 문제지 PDF의 쪽마다 굵은 선 묶음을 센 것이다(scripts/py/page_structure.py가 만든다).
 // 문항의 글이 아니라 개수뿐이라 원본과 가상환경이 없는 곳에서도 옮긴 파일의 구조를 기계로 견줄 수 있다.
-// 견주는 것은 쪽마다 셋이다: 글상자 수, 표의 행 × 열 묶음, 밑줄 수.
+// 견주는 것은 쪽마다 셋이다: 글상자 수, 표의 행 × 열 묶음, 밑줄 수(요약의 것에서 문항 밖 밑줄을 뺀 수).
 // 이 모듈은 파일을 읽지 않는다. 명령은 scripts/content-structure.ts다.
 
 export interface StructureTable {
@@ -21,8 +21,13 @@ export interface StructurePage {
   page: number;
   /** 테두리 글상자 수(표가 든 글상자도 하나로 센다). */
   boxes: number;
-  /** 밑줄 수. */
+  /** 밑줄 수. 문항에 딸리지 않은 것도 들어 있다. */
   underlines: number;
+  /**
+   * `underlines` 가운데 문항 밖의 것(시험명 아래의 긴 줄, 약칭 안내의 밑줄)의 수. 1 이상 `underlines` 이하이고,
+   * 없는 쪽에는 키가 없다. 견줄 때 `underlines`에서 뺀다. 도구가 가린 것이 아니라 사람이 세어 인자로 준 값이다.
+   */
+  outsideUnderlines?: number;
   /** 표. 글상자 안의 표와 밖의 표를 가리지 않는다. 읽는 순서다. */
   tables: StructureTable[];
   /** 과목 제목 상자 수. 문항에 딸리지 않으므로 견주지 않는다. */
@@ -71,12 +76,12 @@ export function validateStructureFile(data: unknown): StructureFileResult {
   const report = (path: string, message: string) => errors.push({ path, message });
   // 아래 값 검사는 키가 있을 때만 한다(없다는 오류는 expectKeys가 이미 냈다).
   const has = (obj: Rec, name: string) => Object.hasOwn(obj, name);
-  const expectKeys = (obj: Rec, path: string, keys: readonly string[]) => {
+  const expectKeys = (obj: Rec, path: string, keys: readonly string[], optional: readonly string[] = []) => {
     for (const name of keys) {
       if (!Object.hasOwn(obj, name)) report(`${path}${name}`, "필요한 키가 없습니다");
     }
     for (const name of Object.keys(obj)) {
-      if (!keys.includes(name)) report(`${path}${name}`, "모르는 키입니다");
+      if (!keys.includes(name) && !optional.includes(name)) report(`${path}${name}`, "모르는 키입니다");
     }
   };
 
@@ -125,7 +130,7 @@ export function validateStructureFile(data: unknown): StructureFileResult {
         report(pagePath, "객체여야 합니다");
         return;
       }
-      expectKeys(page, `${pagePath}.`, ["page", ...PAGE_COUNT_KEYS, "tables"]);
+      expectKeys(page, `${pagePath}.`, ["page", ...PAGE_COUNT_KEYS, "tables"], ["outsideUnderlines"]);
       // 쪽은 1부터 빠짐없이 차례로 적는다. 그래야 pages[쪽 - 1]로 찾을 수 있다.
       if (has(page, "page") && page.page !== i + 1) {
         report(`${pagePath}.page`, `${i + 1}이어야 합니다(1부터 차례로)`);
@@ -133,6 +138,14 @@ export function validateStructureFile(data: unknown): StructureFileResult {
       for (const name of PAGE_COUNT_KEYS) {
         if (has(page, name) && !isCount(page[name], 0)) {
           report(`${pagePath}.${name}`, "0 이상 정수여야 합니다");
+        }
+      }
+      if (has(page, "outsideUnderlines")) {
+        const outside = page.outsideUnderlines;
+        if (!isCount(outside, 1)) {
+          report(`${pagePath}.outsideUnderlines`, "1 이상 정수여야 합니다(없으면 키를 적지 않습니다)");
+        } else if (isCount(page.underlines, 0) && outside > page.underlines) {
+          report(`${pagePath}.outsideUnderlines`, `underlines(${page.underlines})보다 클 수 없습니다`);
         }
       }
       if (!has(page, "tables")) return;
@@ -171,7 +184,7 @@ export interface TranscribedPage {
   numbers: number[];
   /** `box` 블록 수. */
   boxes: number;
-  /** 표의 `행 × 열`(글상자 안팎 모두, 파일에 적힌 순서). */
+  /** 표의 `행 × 열`(글상자 안팎 모두, 파일에 적힌 순서). 테두리 없는 표(`border: false`)는 넣지 않는다. */
   tables: string[];
   /** 그 쪽 문항의 모든 글에 있는 `<u>` 수. */
   underlines: number;
@@ -201,13 +214,14 @@ function countQuestion(question: Question): { boxes: number; tables: string[]; u
   const texts: RichText[] = [question.stem];
   if (question.choiceHeaders === undefined) texts.push(...question.choices);
   else texts.push(...question.choiceHeaders, ...question.choices.flat());
-  const takeTable = (table: TableBody) => {
-    tables.push(tableSize(table));
+  const takeTable = (table: TableBody, bordered = true) => {
+    // 구조 요약은 선을 센 것이라 테두리 없는 표가 들어 있지 않다. 칸의 밑줄은 센다.
+    if (bordered) tables.push(tableSize(table));
     for (const row of table.rows) for (const cell of row) texts.push(cell.text);
   };
   for (const block of question.blocks) {
     if (block.type === "table") {
-      takeTable(block);
+      takeTable(block, block.border !== false);
       continue;
     }
     if (block.type === "footnote") {
@@ -262,7 +276,7 @@ export interface StructureComparison {
   /** 견준 쪽(오름차순). */
   pages: number[];
   mismatches: StructureMismatch[];
-  /** 어긋남은 아니지만 눈으로 확인할 것(요약의 병합 칸 표, 가르지 못한 묶음). */
+  /** 어긋남은 아니지만 눈으로 확인할 것(요약의 병합 칸 표, 가르지 못한 묶음)과 견주기에서 뺀 것(문항 밖 밑줄). */
   notices: string[];
 }
 
@@ -368,7 +382,14 @@ export function compareStructure(
       tablesLabel(source.tables.map((table) => sizeLabel(table.rows, table.cols))),
       tablesLabel(mine.tables),
     );
-    check("밑줄", String(source.underlines), String(mine.underlines));
+    const outside = source.outsideUnderlines ?? 0;
+    check("밑줄", String(source.underlines - outside), String(mine.underlines));
+
+    if (outside > 0) {
+      notices.push(
+        `${page}쪽 알림: 원본의 밑줄 ${source.underlines}개 가운데 문항 밖의 ${outside}개를 빼고 견줬습니다`,
+      );
+    }
 
     if (source.tables.some((table) => table.merged)) {
       notices.push(

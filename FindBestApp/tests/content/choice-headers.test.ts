@@ -236,7 +236,7 @@ describe("문서(기준 6)", () => {
   test("형식 문서에 키의 뜻이 있고, 예는 검증기를 통과한다", () => {
     expect(start).toBeGreaterThan(-1);
     expect(text).toContain("`choiceHeaders`와 길이가 같은, 비어 있지 않은 글(칸)의 배열");
-    expect(format).toContain("생략할 수 있는 키는 `note`, 문항의 `choiceHeaders`, 칸의 `colSpan`·`rowSpan`뿐이다");
+    expect(format).toContain("생략할 수 있는 키는 `note`, 문항의 `choiceHeaders`, 글상자 밖의 표의 `border`, 칸의 `colSpan`·`rowSpan`뿐이다");
     const example = JSON.parse(/```json\n([\s\S]*?)```/.exec(text)?.[1] ?? "null");
     expect(example.choiceHeaders).toEqual(["<u>가격</u>", "<u>수량</u>"]);
     const draft = sampleDraft();
