@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { validateExamDefinition } from "@/lib/content";
+import { sessionPlanOf, validateExamDefinition } from "@/lib/content";
 import { type Draft, examDefinitionDraft, ROOT } from "./helpers";
 
 // 종목 정의의 검증기(C-2c 수용 기준 1). 입력은 실제 종목 정의(content/exams/gongin/exam.json)와 그 사본이다.
@@ -127,4 +127,101 @@ describe("어긋난 사본은 path와 함께 걸린다", () => {
       if (!result.ok) expect(result.errors.map((error) => error.path)).toEqual(["(맨 위)"]);
     },
   );
+});
+
+describe("연도별 교시 구성 byYear(C-2j)", () => {
+  const facts = readFileSync(path.join(ROOT, "docs", "facts.md"), "utf8");
+  const start = facts.indexOf("\n## 2016~2014년 시험 시간");
+  const section = facts.slice(start, facts.indexOf("\n## ", start + 1));
+
+  test("byYear가 없는 종목 정의도 통과하고, 모든 해에 맨 위의 sessions를 쓴다", () => {
+    const draft = examDefinitionDraft();
+    delete draft.byYear;
+    expect(messages(draft)).toEqual([]);
+    for (const year of [2014, 2016, 2026]) {
+      expect(sessionPlanOf(draft, year)).toEqual({ path: "sessions", sessions: draft.sessions });
+    }
+  });
+
+  test.each([
+    [2014, 0],
+    [2015, 1],
+    [2016, 2],
+  ])("%i년: 1차 80문항 100분, 2차 120문항 150분이고 교시 이름을 쓰지 않는다", (year, index) => {
+    expect(sessionPlanOf(examDefinitionDraft(), year)).toEqual({
+      path: `byYear[${index}].sessions`,
+      periodNames: false,
+      sessions: [
+        { stage: 1, period: 1, minutes: 100, questionCount: 80 },
+        { stage: 2, period: 1, minutes: 150, questionCount: 120 },
+      ],
+    });
+  });
+
+  test.each([2013, 2017, 2026])("%i년에는 맨 위의 셋이 나오고 periodNames 키가 없다", (year) => {
+    const draft = examDefinitionDraft();
+    const plan = sessionPlanOf(draft, year);
+    expect(plan.sessions).toBe(draft.sessions);
+    expect(plan.sessions).toHaveLength(3);
+    expect(Object.hasOwn(plan, "periodNames")).toBe(false);
+  });
+
+  test("from~to는 두 끝을 포함한다", () => {
+    const draft = examDefinitionDraft();
+    draft.byYear = [{ ...draft.byYear[0], from: 2010, to: 2012 }];
+    expect(messages(draft)).toEqual([]);
+    const paths = [2009, 2010, 2011, 2012, 2013].map((year) => sessionPlanOf(draft, year).path);
+    expect(paths).toEqual(["sessions", "byYear[0].sessions", "byYear[0].sessions", "byYear[0].sessions", "sessions"]);
+  });
+
+  test("항목마다 출처가 docs/facts.md의 그 해 출처다", () => {
+    expect(start).toBeGreaterThan(-1);
+    for (const { from, to, source } of examDefinitionDraft().byYear) {
+      expect(from).toBe(to);
+      const line = section.split("\n").find((text) => text.startsWith(`- ${from}년: `));
+      expect(line).toContain(`\`${source.url}\``);
+      expect(section).toContain(`| ${source.appliesTo} |`);
+    }
+  });
+
+  test.each([
+    { what: "빈 배열", change: (d: Draft) => (d.byYear = []), path: "byYear" },
+    { what: "객체", change: (d: Draft) => (d.byYear = {}), path: "byYear" },
+    { what: "항목이 배열", change: (d: Draft) => (d.byYear[0] = []), path: "byYear[0]" },
+    { what: "from이 to보다 크다", change: (d: Draft) => (d.byYear[2].from = 2017), path: "byYear[2]" },
+    { what: "두 항목의 연도가 겹친다", change: (d: Draft) => (d.byYear[1].from = 2014), path: "byYear[1]" },
+    { what: "앞 항목이 뒤 항목을 품는다", change: (d: Draft) => (d.byYear = [{ ...d.byYear[0], to: 2016 }, d.byYear[1]]), path: "byYear[1]" },
+    { what: "from이 없다", change: (d: Draft) => delete d.byYear[0].from, path: "byYear[0].from" },
+    { what: "to가 문자열", change: (d: Draft) => (d.byYear[2].to = "2016"), path: "byYear[2].to" },
+    { what: "to가 다섯 자리", change: (d: Draft) => (d.byYear[2].to = 20166), path: "byYear[2].to" },
+    { what: "sessions가 없다", change: (d: Draft) => delete d.byYear[0].sessions, path: "byYear[0].sessions" },
+    { what: "sessions가 비었다", change: (d: Draft) => (d.byYear[0].sessions = []), path: "byYear[0].sessions" },
+    { what: "같은 교시가 둘", change: (d: Draft) => d.byYear[0].sessions.push({ ...d.byYear[0].sessions[1] }), path: "byYear[0].sessions[2]" },
+    { what: "minutes가 0", change: (d: Draft) => (d.byYear[1].sessions[1].minutes = 0), path: "byYear[1].sessions[1].minutes" },
+    { what: "source가 없다", change: (d: Draft) => delete d.byYear[1].source, path: "byYear[1].source" },
+    { what: "source.url이 주소가 아니다", change: (d: Draft) => (d.byYear[1].source.url = "큐넷"), path: "byYear[1].source.url" },
+    { what: "source.checkedOn이 없는 날", change: (d: Draft) => (d.byYear[1].source.checkedOn = "2026-02-30"), path: "byYear[1].source.checkedOn" },
+    { what: "source.appliesTo가 비었다", change: (d: Draft) => (d.byYear[1].source.appliesTo = ""), path: "byYear[1].source.appliesTo" },
+    { what: "모르는 키", change: (d: Draft) => (d.byYear[2].passing = {}), path: "byYear[2].passing" },
+    { what: "periodNames가 true", change: (d: Draft) => (d.byYear[0].periodNames = true), path: "byYear[0].periodNames" },
+    { what: "periodNames가 null", change: (d: Draft) => (d.byYear[0].periodNames = null), path: "byYear[0].periodNames" },
+    {
+      what: "한 차수에 교시가 둘인데 periodNames가 false",
+      change: (d: Draft) => d.byYear[0].sessions.push({ stage: 2, period: 2, minutes: 50, questionCount: 40 }),
+      path: "byYear[0].periodNames",
+    },
+  ])("$what → $path 한 줄", ({ change, path }) => {
+    const lines = messagesAfter(change);
+    expect(lines).toHaveLength(1);
+    expect(lines[0].startsWith(`${path}: `)).toBe(true);
+  });
+
+  test("교시 이름을 쓰는 해(periodNames 없음)에는 한 차수에 교시가 둘이어도 된다", () => {
+    expect(
+      messagesAfter((d) => {
+        delete d.byYear[0].periodNames;
+        d.byYear[0].sessions.push({ stage: 2, period: 2, minutes: 50, questionCount: 40 });
+      }),
+    ).toEqual([]);
+  });
 });

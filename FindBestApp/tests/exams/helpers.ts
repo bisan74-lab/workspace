@@ -65,6 +65,81 @@ export function makeTwoRounds(dir: string): string {
   return dir;
 }
 
+/** 지어낸 한 교시. 과목마다 40문항이다. */
+interface InventedSession {
+  stage: number;
+  period: number;
+  subjects: string[];
+}
+
+/** 2016~2014년의 꼴: 2차가 과목 셋, 120문항 한 교시다. */
+export const UNDIVIDED_SESSIONS: InventedSession[] = [
+  { stage: 1, period: 1, subjects: ["지어낸 과목 가", "지어낸 과목 나"] },
+  { stage: 2, period: 1, subjects: ["지어낸 과목 다", "지어낸 과목 라", "지어낸 과목 마"] },
+];
+
+/** 2017년 뒤의 꼴: 2차가 80문항과 40문항으로 갈린다. */
+export const DIVIDED_SESSIONS: InventedSession[] = [
+  UNDIVIDED_SESSIONS[0],
+  { stage: 2, period: 1, subjects: ["지어낸 과목 다", "지어낸 과목 라"] },
+  { stage: 2, period: 2, subjects: ["지어낸 과목 마"] },
+];
+
+/**
+ * 모두 지어낸 한 회차를 `dir`에 더한다(C-2j). 종목 정의는 실제 것의 사본이고, 문항과 정답은 독립 대조를 마친 것으로 적는다.
+ * 글에 `교시`라는 말이 없다. 그 말이 화면에 나오면 우리 코드가 적은 것이다.
+ */
+export function makeInventedRound(dir: string, year = 2016, sessions = UNDIVIDED_SESSIONS): string {
+  const folder = path.join(dir, EXAM_ID, String(year));
+  mkdirSync(folder, { recursive: true });
+  cpSync(path.join(REAL_EXAMS_DIR, EXAM_ID, "exam.json"), path.join(dir, EXAM_ID, "exam.json"));
+  const write = (name: string, file: unknown) =>
+    writeFileSync(path.join(folder, name), `${JSON.stringify(file, null, 2)}\n`);
+  const exam = {
+    id: EXAM_ID,
+    name: "공인중개사",
+    year,
+    round: year - 1989,
+    publisher: "한국산업인력공단",
+  };
+  const source = { artlSeq: 1, download: "지어낸 자료.zip", sha256: "0".repeat(64), pageCount: 16 };
+  for (const { stage, period, subjects } of sessions) {
+    write(`${stage}-${period}.json`, {
+      kind: "session",
+      schemaVersion: 1,
+      exam,
+      session: { stage, period, form: "A" },
+      source: { ...source, pdf: "지어낸 문제지.pdf" },
+      method: "image",
+      complete: true,
+      subjects: subjects.map((name, i) => ({ name, from: i * 40 + 1, to: (i + 1) * 40 })),
+      questions: Array.from({ length: subjects.length * 40 }, (_, i) => ({
+        number: i + 1,
+        page: Math.floor(i / 10) + 1,
+        verification: "independent",
+        stem: `지어낸 ${stage}차 물음 ${i + 1}이다. 옳은 것은?`,
+        blocks: [],
+        choices: ["가", "나", "다", "라", "마"].map((name) => `지어낸 보기 ${name}${i + 1}`),
+      })),
+    });
+  }
+  write("answers.json", {
+    kind: "answers",
+    schemaVersion: 1,
+    exam,
+    source,
+    method: "image",
+    verification: "independent",
+    sessions: sessions.map(({ stage, period, subjects }) => ({
+      stage,
+      period,
+      form: "A",
+      answers: Array.from({ length: subjects.length * 40 }, (_, i) => [(i % 5) + 1]),
+    })),
+  });
+  return dir;
+}
+
 /** `dir` 아래의 JSON 파일 하나를 읽어 고친 뒤 다시 쓴다. `file`은 `gongin/2025/1-1.json` 꼴이다. */
 export function editJson(dir: string, file: string, change: (draft: Draft) => void): void {
   const full = path.join(dir, file);

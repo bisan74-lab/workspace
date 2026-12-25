@@ -1,5 +1,6 @@
 import { statSync } from "node:fs";
 import path from "node:path";
+import { sessionPlanOf } from "../content/exam-definition.ts";
 import { periodLabel } from "../content/fields.ts";
 import { ANSWERS_FILE_NAME, type FolderEntry } from "../content/folder.ts";
 import type {
@@ -40,6 +41,8 @@ export interface RoundSession {
   questionCount: number;
   /** 교시 파일의 `subjects` 그대로. */
   subjects: readonly Subject[];
+  /** 그 해에 교시 이름을 쓰지 않을 때만 있다(`2차 1교시`가 아니라 `2차`로 적는다). 종목 정의의 `byYear`에서 온다. */
+  periodNames?: false;
 }
 
 /** 공개 회차 하나. */
@@ -152,12 +155,12 @@ interface YearFolder {
 
 /**
  * 연도 폴더를 화면에 내지 않는 까닭. 빈 배열이면 공개 회차다.
- * 종목 정의의 교시마다 교시 파일이 있고, 그 파일이 모두 `complete: true`이고, 모든 문항이 독립 대조를 마쳤고,
+ * 종목 정의의 그 해 교시마다 교시 파일이 있고, 그 파일이 모두 `complete: true`이고, 모든 문항이 독립 대조를 마쳤고,
  * 정답 파일이 있고 그것도 독립 대조를 마쳤어야 한다.
  */
 function unpublishedReasons(definition: ExamDefinition, folder: YearFolder): string[] {
   const reasons: string[] = [];
-  const absent = definition.sessions.filter(
+  const absent = sessionPlanOf(definition, folder.year).sessions.filter(
     (wanted) =>
       !folder.sessions.some(
         ({ file }) => file.session.stage === wanted.stage && file.session.period === wanted.period,
@@ -195,7 +198,8 @@ function unpublishedReasons(definition: ExamDefinition, folder: YearFolder): str
  */
 function publicRound(definition: ExamDefinition, folder: YearFolder): Omit<PublicRound, "free"> {
   const sessions: RoundSession[] = [];
-  for (const wanted of definition.sessions) {
+  const plan = sessionPlanOf(definition, folder.year);
+  for (const wanted of plan.sessions) {
     const found = folder.sessions.find(
       ({ file }) => file.session.stage === wanted.stage && file.session.period === wanted.period,
     );
@@ -206,6 +210,7 @@ function publicRound(definition: ExamDefinition, folder: YearFolder): Omit<Publi
       minutes: wanted.minutes,
       questionCount: wanted.questionCount,
       subjects: found.file.subjects.map(({ name, from, to }) => ({ name, from, to })),
+      ...(plan.periodNames === false ? { periodNames: false } : {}),
     });
   }
   return {

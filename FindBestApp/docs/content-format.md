@@ -199,6 +199,50 @@
     { "stage": 2, "period": 1, "minutes": 100, "questionCount": 80 },
     { "stage": 2, "period": 2, "minutes": 50, "questionCount": 40 }
   ],
+  "byYear": [
+    {
+      "from": 2014,
+      "to": 2014,
+      "periodNames": false,
+      "sessions": [
+        { "stage": 1, "period": 1, "minutes": 100, "questionCount": 80 },
+        { "stage": 2, "period": 1, "minutes": 150, "questionCount": 120 }
+      ],
+      "source": {
+        "url": "https://www.ebs.co.kr/land/examInfo/announceExam/10000517890",
+        "checkedOn": "2026-12-25",
+        "appliesTo": "2014년 제25회"
+      }
+    },
+    {
+      "from": 2015,
+      "to": 2015,
+      "periodNames": false,
+      "sessions": [
+        { "stage": 1, "period": 1, "minutes": 100, "questionCount": 80 },
+        { "stage": 2, "period": 1, "minutes": 150, "questionCount": 120 }
+      ],
+      "source": {
+        "url": "https://www.ebs.co.kr/land/examInfo/announceExam/10002048545",
+        "checkedOn": "2026-12-25",
+        "appliesTo": "2015년 제26회"
+      }
+    },
+    {
+      "from": 2016,
+      "to": 2016,
+      "periodNames": false,
+      "sessions": [
+        { "stage": 1, "period": 1, "minutes": 100, "questionCount": 80 },
+        { "stage": 2, "period": 1, "minutes": 150, "questionCount": 120 }
+      ],
+      "source": {
+        "url": "https://web.archive.org/web/20160813181844/http://www.q-net.or.kr:80/crf002.do?id=crf00201&gSite=L&gId=08",
+        "checkedOn": "2026-12-25",
+        "appliesTo": "2016년 제27회"
+      }
+    }
+  ],
   "passing": { "subjectFullScore": 100, "subjectMin": 40, "averageMin": 60 },
   "source": {
     "url": "https://www.q-net.or.kr/crf005.do?id=crf00503s02&gSite=L&gId=08&jmCd=9630&jmInfoDivCcd=B0&jmNm=공인중개사&seriesCd=8",
@@ -208,13 +252,18 @@
 }
 ```
 
-- 모든 객체는 위에 적힌 키만 가진다. 모르는 키와 빠진 키는 path와 함께 오류다. 생략할 수 있는 키는 없다.
+- 모든 객체는 위에 적힌 키만 가진다. 모르는 키와 빠진 키는 path와 함께 오류다. 생략할 수 있는 키는 `byYear`와 그 항목의 `periodNames`뿐이다.
 - `kind`는 `"exam"`, `schemaVersion`은 `1`. `id`는 영문 소문자로 시작하는 소문자·숫자·붙임표이고 종목 폴더 이름, 교시 파일의 `exam.id`와 같다. `name`·`publisher`는 비어 있지 않은 문자열이고 교시 파일의 `exam.name`·`exam.publisher`와 같다.
 - `sessions`는 1개 이상이고 `(stage, period)`가 겹치지 않는다. `minutes`(시험 시간, 분)와 `questionCount`(그 교시의 문항 수)는 1 이상 정수다.
+- `byYear`(생략할 수 있다)는 교시 구성이 맨 위의 `sessions`와 다른 해를 적는 배열이다. 항목은 `from`, `to`, `sessions`, `source`와 생략할 수 있는 `periodNames`를 가진다. 회차의 연도가 `from`~`to`(두 끝 포함)에 들면 그 항목의 `sessions`를, 어느 항목에도 들지 않으면 맨 위의 `sessions`를 쓴다. 고르는 함수는 `sessionPlanOf`(`lib/content/exam-definition.ts`) 하나다.
+  - 항목은 1개 이상이다(다른 해가 없으면 키를 적지 않는다). `from`과 `to`는 네 자리 연도이고 `from`이 `to`보다 크지 않으며, 항목끼리 연도가 겹치지 않는다. `sessions`와 `source`는 맨 위의 것과 같은 꼴이고 같은 규칙을 지킨다. `source`는 그 해의 교시 구성과 시험 시간을 확인한 곳이다.
+  - `periodNames`는 `false`만 된다. 그 해의 공고가 교시를 이름으로 쓰지 않는다는 뜻이고, 화면과 문항의 출처 줄이 `2차 1교시` 대신 `2차`로 적는다. 없으면 `2차 1교시`로 적는다. 한 차수에 교시가 둘 이상이면 `false`로 적지 못한다. 교시 수를 세어 짐작하지 않고 확인한 사실을 적는다(2017년 뒤의 1차는 교시가 하나여도 `1차 1교시`다). 파일 이름(`2-1.json`), 주소, 검사 명령의 줄은 이 값과 관계없이 그대로다.
+  - 공인중개사는 2014~2016년의 2차가 120문항을 150분에 이어서 푸는 한 교시였다(`docs/facts.md` "2016~2014년 시험 시간"). 원문의 번호 1~120을 그대로 `2-1.json` 하나에 담고 `2-2.json`은 만들지 않는다.
+  - 합격 기준(`passing`)은 연도별로 두지 않는다.
 - `passing`(합격 기준): `subjectFullScore`(과목 만점)는 1 이상 정수, `subjectMin`(과목마다 넘어야 하는 점수)과 `averageMin`(전 과목 평균이 넘어야 하는 점수)은 0 ~ `subjectFullScore` 안의 수다. 공인중개사는 "매 과목 100점을 만점으로 하여 매 과목 40점 이상, 전 과목 평균 60점 이상"이다.
 - **합격 판정을 차수별로 묶는 방법(1차 2과목 / 2차 3과목)은 담지 않는다.** 확인된 것이 "1차·2차 같음"까지다(`docs/facts.md` "시험 시간"). 화면이 합격 여부를 보이기 전에 확인해 넣는다.
 - `source`는 위 값을 확인한 곳이다. `url`은 `http://`나 `https://`로 시작하는 주소, `checkedOn`은 확인한 날(`YYYY-MM-DD`), `appliesTo`는 그 화면이 말하는 회차다. 다른 회차에 같은 값을 쓰기 전에 그 회차의 시험 시간이 같은지 확인한다.
-- 오류 줄의 예: `sessions[0].minutes: 1 이상 정수여야 합니다(지금 0)`, `passing.subjectMin: 0 ~ 100(subjectFullScore) 안의 수여야 합니다(지금 101)`, `sessions[2]: 같은 교시가 앞에 있습니다(2차 1교시, sessions[1]). 교시마다 하나만 적습니다`.
+- 오류 줄의 예: `sessions[0].minutes: 1 이상 정수여야 합니다(지금 0)`, `passing.subjectMin: 0 ~ 100(subjectFullScore) 안의 수여야 합니다(지금 101)`, `sessions[2]: 같은 교시가 앞에 있습니다(2차 1교시, sessions[1]). 교시마다 하나만 적습니다`, `byYear[1]: 연도가 앞의 항목과 겹칩니다(2014~2015, byYear[0]의 2014~2014)`, `byYear[0].periodNames: 한 차수에 교시가 둘 이상이면 false로 적지 못합니다(2차에 교시 2개)`.
 
 ## 폴더 교차 검사
 
@@ -231,9 +280,10 @@ content/exams/
       answers.json     정답 파일
 ```
 
+- 아래에서 "그 해 교시 구성"은 종목 정의의 `byYear`에 그 연도 폴더의 해가 든 항목이 있으면 그 항목의 `sessions`, 없으면 맨 위의 `sessions`다.
 - **(가) 종목 정의.** `content/exams/<종목>/`에 교시 파일이나 정답 파일이 있으면 `exam.json`이 있어야 하고, 그 `id`가 폴더 이름과 같다.
-- **(나) 교시 파일.** 자리가 `<종목>/<연도>/<차수>-<교시>.json`이다(연도는 네 자리 수, 차수·교시는 0으로 시작하지 않는 수). `exam.id`·`exam.year`·`session.stage`·`session.period`가 자리와 같다. `exam.name`·`exam.publisher`가 종목 정의와 같다. `(stage, period)`가 종목 정의의 `sessions`에 있고, 마지막 과목의 `to`가 그 `questionCount`와 같다.
-- **(다) 정답 파일.** 자리가 `<종목>/<연도>/answers.json`이다. `exam`이 같은 폴더 교시 파일들의 `exam`과 같다(`exam.id`·`exam.year`는 자리와, `exam.name`·`exam.publisher`는 종목 정의와도 견준다). `sessions`의 `(stage, period)` 집합이 종목 정의와 같고, 교시마다 `answers`의 길이가 `questionCount`와 같다. 같은 폴더에 그 교시의 파일이 있으면 `form`이 같다.
+- **(나) 교시 파일.** 자리가 `<종목>/<연도>/<차수>-<교시>.json`이다(연도는 네 자리 수, 차수·교시는 0으로 시작하지 않는 수). `exam.id`·`exam.year`·`session.stage`·`session.period`가 자리와 같다. `exam.name`·`exam.publisher`가 종목 정의와 같다. `(stage, period)`가 그 해 교시 구성에 있고, 마지막 과목의 `to`가 그 `questionCount`와 같다.
+- **(다) 정답 파일.** 자리가 `<종목>/<연도>/answers.json`이다. `exam`이 같은 폴더 교시 파일들의 `exam`과 같다(`exam.id`·`exam.year`는 자리와, `exam.name`·`exam.publisher`는 종목 정의와도 견준다). `sessions`의 `(stage, period)` 집합이 그 해 교시 구성과 같고, 교시마다 `answers`의 길이가 `questionCount`와 같다. 같은 폴더에 그 교시의 파일이 있으면 `form`이 같다.
 - **(라) 옮기는 중인 회차는 오류가 아니다.** 정답 파일이 없는 연도 폴더, 교시 파일이 일부만 있는 연도 폴더는 통과한다. 조용히 넘기지는 않고 `알림: content/exams/gongin/2026: 옮기는 중인 회차입니다(교시 파일이 없는 교시 2차 1교시. 정답 파일(answers.json) 없음)` 꼴의 줄을 찍는다(종료 코드는 그대로 0이다). `complete`가 `false`인 교시 파일도 이 줄에 적힌다. 화면에 내기 전에 이 줄이 없는지 본다.
 - 종목 정의가 다른 자리에 있거나, 회차 폴더 바로 아래에 파일이 있거나, `kind`가 세 값 가운데 하나가 아닌 `.json`이 있으면 오류다. `.json`이 아닌 파일은 보지 않는다.
 - 형식 검사를 통과하지 못한 파일은 교차 검사에서 빠진다(그 파일의 형식 오류만 나온다). 형식을 고친 뒤 다시 돌린다.
@@ -293,7 +343,7 @@ content/exams/
 
 - **견줄 낱말 사이.** 물결표 양옆과 다투는 자리는 낱말 사이로 치지 않는다. 열을 맞추려고 벌린 틈도 치지 않는다. 같은 줄에 보통 낱말 사이가 없으면 같은 쪽·같은 글꼴의 가까운 줄과 견준다.
 - **눌린 줄.** 같은 줄의 보통 낱말 사이가 둘 이상이고 가장 넓은 것이 가장 좁은 것의 1.25배를 넘으면, 평균 대신 가장 좁은 것과 견준다. 그것의 5분의 4 이상이면 띄고 그보다 좁으면 붙인다. 좁은 낱말 사이가 하나뿐이어도 같고, 쉼표·쌍점 뒤도 같다. 지어낸 예: 낱말 사이가 100px, 90px, 70px인 줄은 70px의 5분의 4인 56px부터 띈다.
-- **먼저 보는 것.** 두 말 사이의 가운뎃점은 재지 않고 붙인다(3의 3의 (가)). 낫표 옆은 3의 13의 "빈 자리를 품은 낫표"인지 먼저 본다. 글 안의 붙임표와 부등호는 양옆을 함께 정한다(3의 26).
+- **먼저 보는 것.** 두 말 사이의 가운뎃점은 재지 않고 붙인다(3의 3의 (가)). 낫표 옆은 3의 13의 "빈 자리를 품은 낫표"인지 먼저 본다. 글 안의 붙임표·부등호·등호·덧셈표는 양옆을 함께 정한다(3의 26).
 
 수식 안의 공백은 틈으로 정하지 않는다. 수식에서는 공백을 넣어도 빼도 그림이 같아서 그림을 보고는 가릴 수 없다. 그래서 표의 "수식 안 공백" 줄 한 가지 꼴로만 적는다.
 
@@ -427,6 +477,7 @@ content/exams/
 26. **글 안의 붙임표는 양옆을 함께 정한다.** 왼쪽과 오른쪽 틈이 다르면 두 틈의 평균으로 정해 둘 다 띄거나 둘 다 붙인다. 재는 잣대는 2의 머리글이다. 지어낸 예: 왼쪽 20px·오른쪽 60px이면 40px로 보고, 낱말 사이 평균이 60px인 줄에서는 양쪽을 다 붙인다. 검증기는 이것을 보지 않는다.
    - 한 문항의 보기 다섯 개는 같은 꼴로 적는다. 보기마다 갈리면 다섯 보기의 틈을 모두 모은 평균으로 정한다.
    - 두 말 사이의 부등호도 붙임표처럼 왼쪽과 오른쪽 틈의 평균으로 함께 정한다.
+   - 수식(`$…$`) 밖의 등호 `=`와 덧셈표 `+`도 붙임표처럼 왼쪽과 오른쪽 틈의 평균으로 함께 정해, 둘 다 띄거나 둘 다 붙인다: 평균이 띄는 쪽이면 `가나 + 다라 = 마바`, 붙이는 쪽이면 `가나+다라=마바`(지어낸 예). `가나= 다라`처럼 한쪽만 띄지 않는다.
    - 머리 기호 `-`(3의 10)와 열 사이의 부호(3의 22)는 이 규칙이 아니다.
 
 규칙대로 적은 예는 표본 `tests/fixtures/content/gongin-2026-1-1.sample.json`에 있다(좁은 틈과 수식 쉼표는 3·31·32·33·39·40번). 좁은 틈과 낱말 사이 간격을 잰 값은 `docs/facts.md` "임시 형식으로 담지 못했거나 애매했던 것"에 있다(출처를 적은 것이다. 옮기는 담당과 대조하는 담당은 그 파일을 열지 않는다. 400dpi에서 좁은 틈 19~28px, 낱말 사이 38~68px). 그 뒤 C-4c-2의 판정 때 먹과 먹 사이를 세어 다시 재니 낱말 사이의 아래쪽 값은 35px까지 내려간다(2차 1교시 23번 글상자 줄). 28px와 35px 사이에 든 값은 없었다.

@@ -36,7 +36,8 @@ export type {
   ExamDefinitionResult,
   ExamDefinitionSource,
   ExamSessionDefinition,
+  ExamYearRange,
   Passing,
 } from "./types.ts";
 export { validateAnswersFile } from "./answers.ts";
-export { validateExamDefinition } from "./exam-definition.ts";
+export { type SessionPlan, sessionPlanOf, validateExamDefinition } from "./exam-definition.ts";

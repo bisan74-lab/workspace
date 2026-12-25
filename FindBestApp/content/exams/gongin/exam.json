@@ -9,6 +9,50 @@
     { "stage": 2, "period": 1, "minutes": 100, "questionCount": 80 },
     { "stage": 2, "period": 2, "minutes": 50, "questionCount": 40 }
   ],
+  "byYear": [
+    {
+      "from": 2014,
+      "to": 2014,
+      "periodNames": false,
+      "sessions": [
+        { "stage": 1, "period": 1, "minutes": 100, "questionCount": 80 },
+        { "stage": 2, "period": 1, "minutes": 150, "questionCount": 120 }
+      ],
+      "source": {
+        "url": "https://www.ebs.co.kr/land/examInfo/announceExam/10000517890",
+        "checkedOn": "2026-12-25",
+        "appliesTo": "2014년 제25회"
+      }
+    },
+    {
+      "from": 2015,
+      "to": 2015,
+      "periodNames": false,
+      "sessions": [
+        { "stage": 1, "period": 1, "minutes": 100, "questionCount": 80 },
+        { "stage": 2, "period": 1, "minutes": 150, "questionCount": 120 }
+      ],
+      "source": {
+        "url": "https://www.ebs.co.kr/land/examInfo/announceExam/10002048545",
+        "checkedOn": "2026-12-25",
+        "appliesTo": "2015년 제26회"
+      }
+    },
+    {
+      "from": 2016,
+      "to": 2016,
+      "periodNames": false,
+      "sessions": [
+        { "stage": 1, "period": 1, "minutes": 100, "questionCount": 80 },
+        { "stage": 2, "period": 1, "minutes": 150, "questionCount": 120 }
+      ],
+      "source": {
+        "url": "https://web.archive.org/web/20160813181844/http://www.q-net.or.kr:80/crf002.do?id=crf00201&gSite=L&gId=08",
+        "checkedOn": "2026-12-25",
+        "appliesTo": "2016년 제27회"
+      }
+    }
+  ],
   "passing": { "subjectFullScore": 100, "subjectMin": 40, "averageMin": 60 },
   "source": {
     "url": "https://www.q-net.or.kr/crf005.do?id=crf00503s02&gSite=L&gId=08&jmCd=9630&jmInfoDivCcd=B0&jmNm=공인중개사&seriesCd=8",

@@ -386,9 +386,28 @@ describe("정답 파일, 종목 정의, 폴더 교차 검사(C-2c 수용 기준 
       ...after((d) => (d.sessions[0].minutes = 0)),
       ...after((d) => (d.passing.subjectMin = 101)),
       ...after((d) => (d.sessions[2].period = 1)),
+      ...after((d) => (d.byYear[1].from = 2014)),
+      ...after((d) => d.byYear[0].sessions.push({ stage: 2, period: 2, minutes: 50, questionCount: 40 })),
     ];
-    expect(produced).toHaveLength(3);
+    expect(produced).toHaveLength(5);
     for (const line of produced) expect(examSection, line).toContain(`\`${line}\``);
+  });
+
+  test("종목 정의 절이 연도별 교시 구성(byYear)과 periodNames를 말한다(C-2j 수용 기준 9)", () => {
+    expect(examSection).not.toContain("생략할 수 있는 키는 없다");
+    for (const piece of [
+      "생략할 수 있는 키는 `byYear`와 그 항목의 `periodNames`뿐이다",
+      "회차의 연도가 `from`~`to`(두 끝 포함)에 들면 그 항목의 `sessions`를, 어느 항목에도 들지 않으면 맨 위의 `sessions`를 쓴다",
+      "`from`이 `to`보다 크지 않으며, 항목끼리 연도가 겹치지 않는다",
+      "`periodNames`는 `false`만 된다",
+      "화면과 문항의 출처 줄이 `2차 1교시` 대신 `2차`로 적는다",
+      "한 차수에 교시가 둘 이상이면 `false`로 적지 못한다",
+      "합격 기준(`passing`)은 연도별로 두지 않는다",
+    ]) {
+      expect(examSection, piece).toContain(piece);
+    }
+    expect(folderSection).toContain("`(stage, period)`가 그 해 교시 구성에 있고");
+    expect(folderSection).toContain("집합이 그 해 교시 구성과 같고");
   });
 
   test("폴더 교차 검사 절이 (가)~(라), 언제 하는지, 줄의 꼴을 말한다", () => {
@@ -1303,4 +1322,19 @@ describe("쌓인 글 규칙(C-2i)", () => {
       expect(answers, piece).toContain(piece);
     }
   });
+});
+
+test("수식 밖의 등호와 덧셈표도 양옆을 함께 정한다(C-2m 수용 기준 1)", () => {
+  const item = manualItem(26);
+  for (const piece of [
+    "수식(`$…$`) 밖의 등호 `=`와 덧셈표 `+`도 붙임표처럼 왼쪽과 오른쪽 틈의 평균으로 함께 정해, 둘 다 띄거나 둘 다 붙인다",
+    "`가나= 다라`처럼 한쪽만 띄지 않는다",
+  ]) {
+    expect(item, piece).toContain(piece);
+  }
+  for (const example of ["가나 + 다라 = 마바", "가나+다라=마바"]) {
+    expect(item).toContain(`\`${example}\``);
+    expect(stemMessages(example)).toEqual([]);
+  }
+  expect(section).toContain("글 안의 붙임표·부등호·등호·덧셈표는 양옆을 함께 정한다(3의 26)");
 });

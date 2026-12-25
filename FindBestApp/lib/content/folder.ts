@@ -1,4 +1,5 @@
 import { differingExamKeys } from "./answers.ts";
+import { sessionPlanOf } from "./exam-definition.ts";
 import { at, periodLabel, show } from "./fields.ts";
 import type { AnswersFile, ExamDefinition, SessionFile } from "./types.ts";
 
@@ -12,11 +13,12 @@ import type { AnswersFile, ExamDefinition, SessionFile } from "./types.ts";
 //
 // (가) 종목 폴더에 교시 파일이나 정답 파일이 있으면 exam.json이 있어야 하고 그 `id`가 폴더 이름과 같다.
 // (나) 교시 파일: `exam.id`·`exam.year`·`session.stage`·`session.period`가 자리와 같다.
-//      `exam.name`·`exam.publisher`가 종목 정의와 같다. 그 교시가 종목 정의의 `sessions`에 있고
+//      `exam.name`·`exam.publisher`가 종목 정의와 같다. 그 교시가 종목 정의의 그 해 교시 구성에 있고
 //      마지막 과목의 `to`가 그 `questionCount`와 같다.
 // (다) 정답 파일: `exam`이 같은 폴더 교시 파일들의 `exam`과 같다(자리·종목 정의와도 같다).
 //      `sessions`의 교시 집합이 종목 정의와 같고 교시마다 정답 수가 `questionCount`와 같다.
 //      같은 폴더에 그 교시의 파일이 있으면 `form`이 같다.
+// "그 해 교시 구성"은 `sessionPlanOf`가 고른다(`byYear`에 든 해면 그것, 아니면 맨 위의 `sessions`).
 // (라) 정답 파일이 없는 연도 폴더, 교시 파일이 일부만 있는 연도 폴더는 오류가 아니다(옮기는 중).
 //      조용히 넘기지는 않고 알림으로 낸다.
 //
@@ -193,8 +195,6 @@ function checkSubjectFolder(id: string, files: readonly FolderEntry[], out: Fold
       );
     }
   }
-  const defined = (stage: number, period: number) =>
-    definition?.sessions.find((session) => session.stage === stage && session.period === period);
 
   /** `exam.id`·`exam.year`는 자리와, `exam.name`·`exam.publisher`는 종목 정의와 같아야 한다. */
   const checkExam = (entry: FolderEntry, exam: SessionFile["exam"], year: number) => {
@@ -217,6 +217,10 @@ function checkSubjectFolder(id: string, files: readonly FolderEntry[], out: Fold
   };
 
   for (const folder of Array.from(years.values()).sort((a, b) => a.year - b.year)) {
+    const plan = definition === null ? null : sessionPlanOf(definition, folder.year);
+    const defined = (stage: number, period: number) =>
+      plan?.sessions.find((session) => session.stage === stage && session.period === period);
+
     // (나) 교시 파일.
     for (const { entry, place, value } of folder.sessions) {
       if (value === null) continue;
@@ -236,14 +240,14 @@ function checkSubjectFolder(id: string, files: readonly FolderEntry[], out: Fold
           `파일 이름(${name})의 교시(${place.period})와 같아야 합니다(지금 ${value.session.period})`,
         );
       }
-      if (definition === null) continue;
+      if (plan === null) continue;
       const { stage, period } = value.session;
       const session = defined(stage, period);
       if (session === undefined) {
         problem(
           entry.segments,
           "session",
-          `${DEFINITION}의 sessions에 없는 교시입니다(${periodLabel(stage, period)})`,
+          `${DEFINITION}의 ${plan.path}에 없는 교시입니다(${periodLabel(stage, period)})`,
         );
         continue;
       }
@@ -289,10 +293,10 @@ function checkSubjectFolder(id: string, files: readonly FolderEntry[], out: Fold
             `${label}: 같은 폴더의 교시 파일 ${sibling.entry.segments[2]}의 session.form(${show(sibling.value.session.form)})과 같아야 합니다(지금 ${show(session.form)})`,
           );
         }
-        if (definition === null) return;
+        if (plan === null) return;
         const wanted = defined(session.stage, session.period);
         if (wanted === undefined) {
-          problem(entry.segments, path, `${DEFINITION}의 sessions에 없는 교시입니다(${label})`);
+          problem(entry.segments, path, `${DEFINITION}의 ${plan.path}에 없는 교시입니다(${label})`);
         } else if (session.answers.length !== wanted.questionCount) {
           problem(
             entry.segments,
@@ -301,8 +305,8 @@ function checkSubjectFolder(id: string, files: readonly FolderEntry[], out: Fold
           );
         }
       });
-      if (definition !== null) {
-        const missing = definition.sessions.filter(
+      if (plan !== null) {
+        const missing = plan.sessions.filter(
           (wanted) =>
             !value.sessions.some(
               (session) => session.stage === wanted.stage && session.period === wanted.period,
@@ -316,9 +320,9 @@ function checkSubjectFolder(id: string, files: readonly FolderEntry[], out: Fold
     }
 
     // (라) 옮기는 중인 연도 폴더는 오류가 아니다. 무엇이 아직 없는지 알린다.
-    if (definition !== null) {
+    if (plan !== null) {
       const parts: string[] = [];
-      const absent = definition.sessions.filter(
+      const absent = plan.sessions.filter(
         (wanted) =>
           !folder.sessions.some(
             ({ place }) => place.stage === wanted.stage && place.period === wanted.period,

@@ -3,6 +3,7 @@ import {
   checkOneOf,
   expectObject,
   has,
+  isRecord,
   key,
   periodLabel,
   readInt,
@@ -12,11 +13,17 @@ import {
   reporter,
   show,
 } from "./fields.ts";
-import type { ContentError, ExamDefinition, ExamDefinitionResult } from "./types.ts";
+import type {
+  ContentError,
+  ExamDefinition,
+  ExamDefinitionResult,
+  ExamSessionDefinition,
+} from "./types.ts";
 
 // 종목 정의(`content/exams/<종목>/exam.json`)의 검증기(C-2c).
 // 종목에 딸린 값을 담는다: 교시 구성, 교시별 문항 수와 시험 시간, 합격 기준, 그 값을 확인한 곳.
 // 시험 시간과 합격 기준은 문제지에 없는 값이라 교시 파일에 넣지 않는다(docs/facts.md "시험 시간").
+// 교시 구성이 다른 해는 `byYear`에 적고, 어느 해에 어느 구성을 쓰는지는 `sessionPlanOf`만 정한다(C-2j).
 // 합격 판정을 차수별로 묶는 방법(1차 2과목 / 2차 3과목)은 담지 않는다(확인된 것이 "1차·2차 같음"까지다).
 // 형식을 풀어 쓴 글은 docs/content-format.md "종목 정의"다. 이 모듈은 파일을 읽지 않는다.
 
@@ -37,20 +44,20 @@ function isHttpUrl(value: unknown): boolean {
   return typeof value === "string" && /^https?:\/\/\S+$/.test(value);
 }
 
-function checkSessions(report: Report, value: unknown): void {
+function checkSessions(report: Report, value: unknown, path: string): void {
   if (!Array.isArray(value) || value.length === 0) {
-    report("sessions", `교시가 1개 이상인 배열이어야 합니다(지금 ${show(value)})`);
+    report(path, `교시가 1개 이상인 배열이어야 합니다(지금 ${show(value)})`);
     return;
   }
   const seen = new Map<string, number>();
   value.forEach((item: unknown, i) => {
-    const path = at("sessions", i);
-    const session = expectObject(report, item, path, ["stage", "period", "minutes", "questionCount"]);
+    const itemPath = at(path, i);
+    const session = expectObject(report, item, itemPath, ["stage", "period", "minutes", "questionCount"]);
     if (session === null) return;
-    const stage = readInt(report, session, path, "stage", 1);
-    const period = readInt(report, session, path, "period", 1);
-    readInt(report, session, path, "minutes", 1);
-    readInt(report, session, path, "questionCount", 1);
+    const stage = readInt(report, session, itemPath, "stage", 1);
+    const period = readInt(report, session, itemPath, "period", 1);
+    readInt(report, session, itemPath, "minutes", 1);
+    readInt(report, session, itemPath, "questionCount", 1);
     if (stage === undefined || period === undefined) return;
     const id = `${stage}-${period}`;
     const earlier = seen.get(id);
@@ -58,8 +65,8 @@ function checkSessions(report: Report, value: unknown): void {
       seen.set(id, i);
     } else {
       report(
-        path,
-        `같은 교시가 앞에 있습니다(${periodLabel(stage, period)}, ${at("sessions", earlier)}). 교시마다 하나만 적습니다`,
+        itemPath,
+        `같은 교시가 앞에 있습니다(${periodLabel(stage, period)}, ${at(path, earlier)}). 교시마다 하나만 적습니다`,
       );
     }
   });
@@ -88,16 +95,77 @@ function checkPassing(report: Report, value: unknown): void {
   checkScore(report, passing, "averageMin", full);
 }
 
-function checkSource(report: Report, value: unknown): void {
-  const source = expectObject(report, value, "source", ["url", "checkedOn", "appliesTo"]);
+function checkSource(report: Report, value: unknown, path: string): void {
+  const source = expectObject(report, value, path, ["url", "checkedOn", "appliesTo"]);
   if (source === null) return;
   if (has(source, "url") && !isHttpUrl(source.url)) {
-    report("source.url", `http:// 또는 https://로 시작하고 공백이 없는 주소여야 합니다(지금 ${show(source.url)})`);
+    report(key(path, "url"), `http:// 또는 https://로 시작하고 공백이 없는 주소여야 합니다(지금 ${show(source.url)})`);
   }
   if (has(source, "checkedOn") && !isDate(source.checkedOn)) {
-    report("source.checkedOn", `YYYY-MM-DD 꼴의 날짜여야 합니다(지금 ${show(source.checkedOn)})`);
+    report(key(path, "checkedOn"), `YYYY-MM-DD 꼴의 날짜여야 합니다(지금 ${show(source.checkedOn)})`);
   }
-  readName(report, source, "source", "appliesTo");
+  readName(report, source, path, "appliesTo");
+}
+
+/** 네 자리 연도. 폴더 이름의 연도와 견주는 값이라 자릿수가 다르면 잘못 적은 것이다. */
+function readYear(report: Report, obj: Rec, path: string, name: string): number | undefined {
+  const year = readInt(report, obj, path, name, 1000);
+  if (year === undefined || year <= 9999) return year;
+  report(key(path, name), `네 자리 연도여야 합니다(지금 ${year})`);
+  return undefined;
+}
+
+/** `periodNames`는 `false`만 되고, 한 차수에 교시가 둘 이상이면 쓰지 못한다(이름이 같아진다). */
+function checkPeriodNames(report: Report, item: Rec, path: string): void {
+  if (!has(item, "periodNames")) return;
+  if (item.periodNames !== false) {
+    report(
+      key(path, "periodNames"),
+      `false여야 합니다(지금 ${show(item.periodNames)}). 교시 이름을 쓰는 해에는 이 키를 적지 않습니다`,
+    );
+    return;
+  }
+  if (!Array.isArray(item.sessions)) return;
+  const periods = new Map<unknown, Set<unknown>>();
+  for (const session of item.sessions as unknown[]) {
+    if (!isRecord(session)) continue;
+    periods.set(session.stage, (periods.get(session.stage) ?? new Set()).add(session.period));
+  }
+  for (const [stage, found] of periods) {
+    if (found.size < 2) continue;
+    report(
+      key(path, "periodNames"),
+      `한 차수에 교시가 둘 이상이면 false로 적지 못합니다(${show(stage)}차에 교시 ${found.size}개)`,
+    );
+  }
+}
+
+function checkByYear(report: Report, value: unknown): void {
+  if (!Array.isArray(value) || value.length === 0) {
+    report("byYear", `항목이 1개 이상인 배열이어야 합니다(지금 ${show(value)}). 다른 해가 없으면 이 키를 적지 않습니다`);
+    return;
+  }
+  const ranges: { path: string; from: number; to: number }[] = [];
+  value.forEach((entry: unknown, i) => {
+    const path = at("byYear", i);
+    const item = expectObject(report, entry, path, ["from", "to", "sessions", "source"], ["periodNames"]);
+    if (item === null) return;
+    if (has(item, "sessions")) checkSessions(report, item.sessions, key(path, "sessions"));
+    if (has(item, "source")) checkSource(report, item.source, key(path, "source"));
+    checkPeriodNames(report, item, path);
+    const from = readYear(report, item, path, "from");
+    const to = readYear(report, item, path, "to");
+    if (from === undefined || to === undefined) return;
+    if (from > to) {
+      report(path, `from(${from})이 to(${to})보다 큽니다`);
+      return;
+    }
+    const earlier = ranges.find((range) => from <= range.to && range.from <= to);
+    if (earlier !== undefined) {
+      report(path, `연도가 앞의 항목과 겹칩니다(${from}~${to}, ${earlier.path}의 ${earlier.from}~${earlier.to})`);
+    }
+    ranges.push({ path, from, to });
+  });
 }
 
 /**
@@ -108,16 +176,13 @@ export function validateExamDefinition(data: unknown): ExamDefinitionResult {
   const errors: ContentError[] = [];
   const report = reporter(errors);
 
-  const root = expectObject(report, data, "", [
-    "kind",
-    "schemaVersion",
-    "id",
-    "name",
-    "publisher",
-    "sessions",
-    "passing",
-    "source",
-  ]);
+  const root = expectObject(
+    report,
+    data,
+    "",
+    ["kind", "schemaVersion", "id", "name", "publisher", "sessions", "passing", "source"],
+    ["byYear"],
+  );
   if (root === null) return { ok: false, errors };
 
   checkOneOf(report, root, "", "kind", ["exam"]);
@@ -127,10 +192,30 @@ export function validateExamDefinition(data: unknown): ExamDefinitionResult {
   }
   readName(report, root, "", "name");
   readName(report, root, "", "publisher");
-  if (has(root, "sessions")) checkSessions(report, root.sessions);
+  if (has(root, "sessions")) checkSessions(report, root.sessions, "sessions");
+  if (has(root, "byYear")) checkByYear(report, root.byYear);
   if (has(root, "passing")) checkPassing(report, root.passing);
-  if (has(root, "source")) checkSource(report, root.source);
+  if (has(root, "source")) checkSource(report, root.source, "source");
 
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, value: data as ExamDefinition };
+}
+
+/** 한 해의 교시 구성. */
+export interface SessionPlan {
+  /** 종목 정의에서 이 구성이 적힌 자리(`sessions`, `byYear[0].sessions`). 오류 줄이 가리킨다. */
+  path: string;
+  sessions: readonly ExamSessionDefinition[];
+  /** 그 해에 교시 이름을 쓰지 않을 때만 있다. */
+  periodNames?: false;
+}
+
+/** 그 해의 교시 구성을 고른다: `byYear`에 그 해가 든 항목이 있으면 그것, 없으면 맨 위의 `sessions`. */
+export function sessionPlanOf(definition: ExamDefinition, year: number): SessionPlan {
+  const ranges = definition.byYear ?? [];
+  const index = ranges.findIndex(({ from, to }) => from <= year && year <= to);
+  if (index === -1) return { path: "sessions", sessions: definition.sessions };
+  const { sessions, periodNames } = ranges[index];
+  const path = key(at("byYear", index), "sessions");
+  return periodNames === false ? { path, sessions, periodNames } : { path, sessions };
 }

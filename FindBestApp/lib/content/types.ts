@@ -258,6 +258,20 @@ export interface ExamDefinitionSource {
   appliesTo: string;
 }
 
+/** 교시 구성이 맨 위의 `sessions`와 다른 연도들. `from`~`to`(두 끝 포함)의 회차에 이 `sessions`를 쓴다. */
+export interface ExamYearRange {
+  from: number;
+  to: number;
+  /**
+   * 그 해의 공고가 교시를 이름으로 쓰지 않으면 `false`(화면과 출처 줄이 `2차 1교시` 대신 `2차`로 적는다).
+   * 없으면 `2차 1교시`다. `false`는 차수마다 교시가 하나일 때만 된다.
+   */
+  periodNames?: false;
+  sessions: ExamSessionDefinition[];
+  /** 이 교시 구성과 시험 시간을 확인한 곳. */
+  source: ExamDefinitionSource;
+}
+
 /** 종목 정의. 자리는 `content/exams/<종목>/exam.json`. */
 export interface ExamDefinition {
   kind: "exam";
@@ -266,7 +280,10 @@ export interface ExamDefinition {
   id: string;
   name: string;
   publisher: string;
+  /** 교시 구성. `byYear`에 든 해에는 그쪽의 것을 쓴다(고르는 일은 `sessionPlanOf` 한곳에서 한다). */
   sessions: ExamSessionDefinition[];
+  /** 교시 구성이 다른 해. 연도가 서로 겹치지 않는다. */
+  byYear?: ExamYearRange[];
   passing: Passing;
   source: ExamDefinitionSource;
 }

@@ -11,8 +11,9 @@ export function roundTitle(round: { year: number; round: number }): string {
   return `${round.year}년 제${round.round}회`;
 }
 
-/** `1차 1교시`. */
-export function sessionTitle(session: { stage: number; period: number }): string {
+/** `1차 1교시`. 교시 이름을 쓰지 않는 해(`periodNames: false`)의 교시면 `1차`. */
+export function sessionTitle(session: { stage: number; period: number; periodNames?: false }): string {
+  if (session.periodNames === false) return `${session.stage}차`;
   return periodLabel(session.stage, session.period);
 }
 
