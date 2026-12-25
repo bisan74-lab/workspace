@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessBadge } from "@/app/_components/access-badge";
-import { NoticeText } from "@/app/_components/notice-text";
-import { sourceNotice } from "@/lib/attribution";
+import { SourceSection } from "@/app/_components/source-section";
 import {
   examPath,
   findRound,
@@ -12,6 +11,7 @@ import {
   numberRangeLabel,
   questionCountLabel,
   roundTitle,
+  sessionPath,
   sessionTitle,
 } from "@/lib/exams";
 
@@ -100,23 +100,21 @@ export default async function RoundPage(props: PageProps<"/[exam]/[year]">) {
                   </li>
                 ))}
               </ul>
+              {round.free ? (
+                // 교시 쪽은 문항의 글이 모두 든 큰 쪽이라 누르기 전에 미리 받지 않는다.
+                <Link
+                  href={sessionPath(round, session)}
+                  prefetch={false}
+                  className="flex min-h-12 items-center justify-center rounded-lg border border-neutral-500 px-4 text-base font-semibold active:bg-neutral-100 dark:border-neutral-400 dark:active:bg-neutral-900"
+                >
+                  {`${sessionTitle(session)} 문제 읽기`}
+                </Link>
+              ) : null}
             </li>
           ))}
         </ol>
       </section>
-      <section
-        aria-labelledby="source-heading"
-        className="flex flex-col gap-2 rounded-xl bg-neutral-100 p-4 text-sm leading-relaxed text-neutral-800 dark:bg-neutral-900 dark:text-neutral-200"
-      >
-        <h2 id="source-heading" className="font-semibold">
-          출처
-        </h2>
-        {sourceNotice(round).map((sentence, index) => (
-          <p key={index}>
-            <NoticeText sentence={sentence} />
-          </p>
-        ))}
-      </section>
+      <SourceSection round={round} />
     </main>
   );
 }

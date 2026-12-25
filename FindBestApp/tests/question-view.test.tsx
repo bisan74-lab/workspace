@@ -1,0 +1,212 @@
+import path from "node:path";
+import { render, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { afterAll, describe, expect, test } from "vitest";
+import { QuestionView } from "@/app/_components/question/question-view";
+import { questionSource } from "@/lib/attribution";
+import type { Question } from "@/lib/content";
+import { checkExamsDir } from "@/scripts/content-files";
+import {
+  editJson,
+  EXAM_ID,
+  FORBIDDEN_EXPRESSIONS,
+  makeOneRound,
+  makeTempRoot,
+  removeDir,
+  RENDER_CASES,
+} from "./exams/helpers";
+import { expectSameText } from "./question-helpers";
+
+// 문항 조각(W-2a 수용 기준 5·6·7·12). 실제 자료에 없거나 드문 꼴은 지어낸 예로 본다.
+
+const root = makeTempRoot("question-view");
+afterAll(() => removeDir(root));
+
+const ROUND = { examId: EXAM_ID, examName: "공인중개사", publisher: "한국산업인력공단", year: 2026, round: 37 };
+const SESSION = { stage: 1, period: 1 };
+
+const view = (question: Question) => <QuestionView round={ROUND} session={SESSION} question={question} />;
+
+function show(question: Question): HTMLElement {
+  return render(view(question)).container.firstElementChild as HTMLElement;
+}
+
+/** 지어낸 문항 하나. */
+function made(change: { stem?: string; choices?: string[]; blocks?: Question["blocks"] }): Question {
+  return {
+    number: 7,
+    page: 1,
+    verification: "independent",
+    stem: "지어낸 지문",
+    blocks: [],
+    choices: ["하나", "둘", "셋", "넷", "다섯"],
+    ...change,
+  };
+}
+
+const byNumber = (number: number) => {
+  const found = RENDER_CASES.find((question) => question.number === number);
+  if (found === undefined) throw new Error(`지어낸 예 ${number}번이 없다`);
+  return found;
+};
+
+describe("지어낸 예(render-cases.json)", () => {
+  test("교시 파일에 넣으면 형식 검사를 통과한다", () => {
+    const dir = makeOneRound(path.join(root, "cases"));
+    editJson(dir, `${EXAM_ID}/2026/1-1.json`, (draft) => {
+      RENDER_CASES.forEach((question, i) => {
+        draft.questions[i] = question;
+      });
+    });
+    expect(checkExamsDir(dir, dir).problems).toEqual([]);
+  });
+
+  test.each(RENDER_CASES)("$number번: 글이 한 글자도 다르지 않다", (question) => {
+    expect(expectSameText(show(question), question)).toBeGreaterThanOrEqual(6);
+  });
+
+  test("합친 칸: colSpan·rowSpan이 그대로 나오고, 머리 칸은 합친 칸을 헤아려 정한다", () => {
+    const table = show(byNumber(2)).querySelector("table") as HTMLTableElement;
+    const cells = Array.from(table.rows, (row) =>
+      Array.from(row.cells, (cell) => [cell.textContent, cell.colSpan, cell.rowSpan, cell.getAttribute("scope")]),
+    );
+    expect(cells).toEqual([
+      [
+        ["이름", 1, 2, "col"],
+        ["봄", 2, 1, "col"],
+        ["가을", 2, 1, "col"],
+      ],
+      ["낮", "밤", "낮", "밤"].map((text) => [text, 1, 1, "col"]),
+      [
+        ["가람", 1, 1, "row"],
+        ["1", 1, 1, null],
+        ["2", 1, 2, null],
+        ["3", 1, 1, null],
+        ["4", 1, 1, null],
+      ],
+      [
+        ["나루", 1, 1, "row"],
+        ["5", 1, 1, null],
+        ["6", 2, 1, null],
+      ],
+    ]);
+  });
+
+  test("위에서 내려온 합친 칸이 왼쪽 열을 차지하면 다음 행의 첫 칸은 이름표가 아니다", () => {
+    const rows = [[{ text: "가", rowSpan: 2 }, { text: "1" }], [{ text: "2" }]];
+    const article = show(made({ blocks: [{ type: "table", headerRows: 0, headerCols: 1, rows }] }));
+    expect(Array.from(article.querySelectorAll("th, td"), (cell) => `${cell.tagName}${cell.textContent}`)).toEqual([
+      "TH가",
+      "TD1",
+      "TD2",
+    ]);
+  });
+
+  test("머리 행 0·머리 열 0인 표에는 머리 칸이 없고, 8열 표는 열이 여덟이다", () => {
+    const [plain, wide] = Array.from(show(byNumber(4)).querySelectorAll("table"));
+    expect(plain.querySelectorAll("th")).toHaveLength(0);
+    expect(plain.querySelectorAll("td")).toHaveLength(4);
+    expect(wide.rows[0].cells).toHaveLength(8);
+  });
+
+  test("글상자 안의 표는 딸린 단계만큼 들여쓰고 원문 순서를 지킨다", () => {
+    const items = Array.from(show(byNumber(3)).querySelectorAll<HTMLElement>("[data-level]"));
+    expect(items.map((item) => [item.dataset.level, item.querySelector("table") !== null])).toEqual([
+      ["0", false],
+      ["1", false],
+      ["2", false],
+      ["3", true],
+      ["2", false],
+      ["2", true],
+    ]);
+    expect(items[3].style.paddingLeft).toBe("3.75em");
+  });
+
+  test.each([6, 7])("%i번: 보기의 열 머리글과 모든 칸이 열이 맞는 표로 나온다", (number) => {
+    const question = byNumber(number);
+    if (question.choiceHeaders === undefined) throw new Error("열 머리글이 있는 예여야 한다");
+    const table = within(show(question)).getByRole("group", { name: `${number}번 보기` }).querySelector("table");
+    const rows = Array.from(table?.rows ?? []);
+    expect(rows).toHaveLength(6);
+    for (const row of rows) expect(row.cells).toHaveLength(question.choiceHeaders.length + 1);
+    const headers = Array.from(rows[0].cells).slice(1);
+    expect(headers.map((cell) => [cell.tagName, cell.scope, cell.textContent])).toEqual(
+      question.choiceHeaders.map((text) => ["TH", "col", text.replaceAll(/<\/?u>/g, "")]),
+    );
+    expect(headers.some((cell) => cell.querySelector("u") !== null)).toBe(true);
+  });
+
+  test("밀리는 칸(표, 긴 수식)은 모두 초점이 가고 이름이 있다", () => {
+    for (const question of RENDER_CASES) {
+      const article = show(question);
+      const areas = Array.from(article.querySelectorAll(".overflow-x-auto"));
+      for (const area of areas) {
+        expect(area.getAttribute("tabindex")).toBe("0");
+        expect(area.getAttribute("role")).toBe("group");
+        expect(area.getAttribute("aria-label")).toMatch(new RegExp(`^${question.number}번 (표|수식|보기)$`));
+      }
+      for (const table of Array.from(article.querySelectorAll("table"))) {
+        expect(table.closest(".overflow-x-auto")).not.toBeNull();
+      }
+    }
+    // 5번: 지문, 글상자, 보기의 긴 수식 셋과 표 하나. 표 안의 긴 수식은 표가 밀리므로 따로 두지 않는다.
+    const names = Array.from(show(byNumber(5)).querySelectorAll("[aria-label]"), (area) => area.getAttribute("aria-label"));
+    expect(names).toEqual(["5번 수식", "5번 수식", "5번 표", "5번 수식"]);
+  });
+});
+
+describe("글", () => {
+  test("`a < b & c`와 태그가 아닌 꺾쇠가 글자 그대로 보인다", () => {
+    const article = show(made({ stem: "a < b & c, &lt;b&gt; <3" }));
+    expect(article.querySelector('[data-part="stem"]')?.textContent).toBe("a < b & c, &lt;b&gt; <3");
+    expect(renderToString(view(made({ stem: "a < b & c" })))).toContain("a &lt; b &amp; c");
+  });
+
+  test("밑줄과 첨자는 요소로 나온다", () => {
+    const article = show(made({ stem: "<u>밑줄 ( ㄱ )</u> m<sup>2</sup> H<sub>2</sub>O" }));
+    expect(article.querySelector("u")?.textContent).toBe("밑줄 ( ㄱ )");
+    expect(article.querySelector("u .whitespace-nowrap")?.textContent).toBe("( ㄱ )");
+    expect(article.querySelector("sup")?.textContent).toBe("2");
+    expect(article.querySelector("sub")?.textContent).toBe("2");
+  });
+
+  test("빈 괄호는 앞뒤에 붙은 글자와 같은 줄에 두고, 이어진 괄호는 저마다 묶는다", () => {
+    const article = show(made({ stem: "제( ㄱ )조와 ( ㄴ )( )에 (단, 보통 괄호)" }));
+    const held = Array.from(article.querySelectorAll(".whitespace-nowrap"), (span) => span.textContent);
+    expect(held).toEqual(["제( ㄱ )조", "( ㄴ )", "( )에"]);
+  });
+
+  test("짧은 수식은 앞뒤에 붙은 글자와 같은 줄에 둔다", () => {
+    const article = show(made({ stem: "값은 (단, $P$는 값이고 $x$,$y$ 는 둘)" }));
+    const held = Array.from(article.querySelectorAll(".whitespace-nowrap"), (span) => span.textContent);
+    expect(held).toEqual(["P는", "x,", "y"]);
+    expect(article.querySelector('[data-part="stem"]')?.textContent).toBe("값은 (단, P는 값이고 x,y 는 둘)");
+  });
+});
+
+describe("그리지 못하는 글은 문항의 자리를 붙여 던진다", () => {
+  const place = "2026년 제37회 공인중개사 1차 1교시 7번: ";
+
+  test.each([
+    ["지문", made({ stem: "값은 $a\\timesb$이다" })],
+    ["보기", made({ choices: ["하나", "둘", "셋", "넷", "$a\\timesb$"] })],
+    [
+      "글상자",
+      made({ blocks: [{ type: "box", items: [{ type: "text", level: 0, text: "ㄱ. $a\\timesb$" }] }] }),
+    ],
+    ["칸", made({ blocks: [{ type: "table", headerRows: 0, headerCols: 0, rows: [[{ text: "$a\\timesb$" }]] }] })],
+  ])("%s의 모르는 수식 명령", (_, question) => {
+    expect(() => renderToString(view(question))).toThrow(`${place}수식 a\\timesb 의 2번째 글자: 모르는 명령 \\timesb`);
+  });
+
+  test("글 문법에 어긋난 글", () => {
+    expect(() => renderToString(view(made({ stem: "<b>굵게</b>" })))).toThrow(`${place}글을 그리지 못했습니다. `);
+  });
+});
+
+test("문항의 출처 한 줄은 lib/attribution.ts에서 오고 값은 받은 것이다", () => {
+  const line = questionSource({ ...ROUND, year: 2025, round: 36 }, { stage: 2, period: 1 }, 12);
+  expect(line).toBe("출처: 2025년 제36회 공인중개사 2차 1교시 12번, 한국산업인력공단");
+  expect(line).not.toMatch(FORBIDDEN_EXPRESSIONS);
+  expect(show(made({})).lastElementChild?.textContent).toBe(questionSource(ROUND, SESSION, 7));
+});

@@ -1,6 +1,7 @@
 // 콘텐츠 읽기 계층의 한 입구. 화면(app/)과 테스트는 `@/lib/exams`에서 가져온다.
 export type {
   ExamCatalog,
+  FreeSession,
   PublicExam,
   PublicRound,
   RoundSession,
@@ -10,6 +11,7 @@ export {
   EXAMS_DIR_ENV,
   ExamsFolderError,
   findExam,
+  findFreeSession,
   findRound,
   listExams,
   loadCatalog,
@@ -24,5 +26,7 @@ export {
   roundCountLabel,
   roundPath,
   roundTitle,
+  sessionPath,
+  sessionSegment,
   sessionTitle,
 } from "./labels.ts";

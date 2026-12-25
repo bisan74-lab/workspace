@@ -31,15 +31,18 @@ npm ci
 
 ## 화면과 주소
 
-화면은 셋이고 모두 빌드할 때 미리 만든다. 목록에 없는 주소는 한글 404 화면이다(두 쪽 파일의 `dynamicParams = false`).
+화면은 넷이고 모두 빌드할 때 미리 만든다. 목록에 없는 주소는 한글 404 화면이다(세 쪽 파일의 `dynamicParams = false`).
 
 | 주소 | 화면 | 파일 |
 | --- | --- | --- |
 | `/` | 종목 목록. 공개 회차가 있는 종목만 나온다. 하나도 없으면 "준비 중입니다." | `app/page.tsx` |
 | `/<종목>` (예: `/gongin`) | 종목 홈. 회차 목록(연도가 큰 것부터, 무료/이용권 표시, 문항 수)과 합격 기준 | `app/[exam]/page.tsx` |
-| `/<종목>/<연도>` (예: `/gongin/2026`) | 회차. 교시마다 시험 시간·문항 수·과목과 번호 범위, 출처 표시 | `app/[exam]/[year]/page.tsx` |
+| `/<종목>/<연도>` (예: `/gongin/2026`) | 회차. 교시마다 시험 시간·문항 수·과목과 번호 범위, 출처 표시. 무료 회차면 교시 쪽으로 가는 링크 | `app/[exam]/[year]/page.tsx` |
+| `/<종목>/<연도>/<차수>-<교시>` (예: `/gongin/2026/1-1`) | 교시. **무료 회차에만 있다.** 그 교시의 모든 문항(지문, 글상자, 표, 보기, 문항 출처)과 과목으로 건너뛰는 링크. 문항마다 `id="q-<번호>"`가 있다 | `app/[exam]/[year]/[session]/page.tsx` |
 
-- 종목과 연도는 회차 폴더의 이름 그대로다. 교시가 드는 주소는 뒤 항목이 여기에 `<차수>-<교시>` 마디를 붙여 만든다.
+- 종목과 연도는 회차 폴더의 이름 그대로다. 교시 마디는 교시 파일의 이름(`1-1`)과 같다.
+- **잠긴 회차의 문항은 빌드 결과 어디에도 없다.** 문항을 내는 함수(`findFreeSession`)가 무료 회차의 것만 주므로 잠긴 회차의 교시 주소는 404다. 정답은 무료 회차의 것도 아직 화면 쪽으로 내지 않는다.
+- 그리지 못하는 글이나 수식이 있으면 빌드가 실패하고 출력에 `2026년 제37회 공인중개사 1차 1교시 19번: …`처럼 자리가 찍힌다(`content:check`는 수식의 명령 이름을 보지 않는다).
 - **공개 회차**만 화면에 나온다: 종목 정의의 교시마다 교시 파일이 있고, 그 파일이 모두 `complete: true`이고, 모든 문항이 `verification: "independent"`이고, `answers.json`이 있고 그것도 `"independent"`인 연도 폴더다. 옮기는 중인 회차는 목록에도 주소에도 없다(빌드는 성공하고, 빌드 출력에 `알림: …: 화면에 내지 않는 회차입니다(…)` 줄이 남는다).
 - **무료 회차**는 종목마다 공개 회차 가운데 연도가 가장 큰 하나다. 나머지는 잠긴 회차(`이용권` 표시)다. 사용자가 이용권을 가졌는지는 아직 다루지 않는다.
 - 형식 검사나 폴더 교차 검사에 걸리는 폴더(`npm run content:check`가 오류를 내는 폴더)로는 빌드가 실패한다. 빌드 출력에 검사 명령과 같은 오류 줄(`<파일 경로>: <path>: <메시지>`)이 찍힌다.
@@ -62,14 +65,15 @@ npm start -- -H 127.0.0.1 -p 4100
 
 - `app/`: 화면(App Router). 저장소 루트에 두고 `src/`는 쓰지 않는다.
 - `lib/site.ts`: 사이트 이름과 설명. 이 값은 여기 한 곳에서만 고친다.
-- `app/_components/`: 화면 조각(무료/이용권 표시, 꼬리말, 출처 문장 그리기). 밑줄로 시작하는 폴더라 주소가 되지 않는다.
-- `lib/exams/`: 콘텐츠 읽기 계층. 회차 폴더를 읽어 종목, 공개 회차, 교시(시험 시간, 문항 수, 과목), 무료 여부를 낸다(`listExams`, `findExam`, `findRound`, `loadCatalog`). 화면은 회차 폴더를 직접 읽지 않고 이 계층만 부른다. 문항의 글과 정답은 내보내지 않는다. `read-folder.ts`가 폴더를 읽어 `lib/content/`의 검증기와 폴더 교차 검사에 넘기고, `catalog.ts`가 공개 회차와 무료 회차를 정하며, `labels.ts`가 화면에 찍는 짧은 글(`2026년 제37회`, `200문항`)을 한 문자열로 만든다. 값과 낱말을 화면 조각에서 따로 넣으면 미리 만든 HTML에 `<!-- -->`가 끼어 글자열이 이어지지 않는다.
-- `lib/attribution.ts`: 출처 표시(회차 쪽)와 꼬리말의 글. 이 글은 여기 한 곳에만 둔다. 무엇을 적고 무엇을 적지 않는지는 `docs/facts.md` "화면을 만들기 전에 확인한 것 (W-1 분석)"의 두 목록을 따른다. 작성자(`인문교육출제부`)와 자료실 이름은 종목 정의에 칸이 생길 때까지 이 파일에 종목별로 적는다.
+- `app/_components/`: 화면 조각(무료/이용권 표시, 꼬리말, 출처 표시). 밑줄로 시작하는 폴더라 주소가 되지 않는다.
+- `app/_components/question/`: 문항 하나를 그리는 조각(`QuestionView`). 모두 서버에서 그린다. 글은 `rich-text.tsx`가 `parseRichText`의 마디로 그리고(HTML로 넣지 않는다), 수식은 `math-text.tsx`가 MathML로 그린다. 받는 수식은 `math-parser.ts` 머리에 적힌 것뿐이고 그 밖은 던진다. 넓은 표와 긴 수식은 `scroll-area.tsx`의 칸 안에서만 가로로 밀린다.
+- `lib/exams/`: 콘텐츠 읽기 계층. 회차 폴더를 읽어 종목, 공개 회차, 교시(시험 시간, 문항 수, 과목), 무료 여부를 낸다(`listExams`, `findExam`, `findRound`, `loadCatalog`)와 무료 회차의 한 교시 문항(`findFreeSession`). 화면은 회차 폴더를 직접 읽지 않고 이 계층만 부른다. 잠긴 회차의 문항과 모든 정답은 내보내지 않는다. `read-folder.ts`가 폴더를 읽어 `lib/content/`의 검증기와 폴더 교차 검사에 넘기고, `catalog.ts`가 공개 회차와 무료 회차를 정하며, `labels.ts`가 화면에 찍는 짧은 글(`2026년 제37회`, `200문항`)을 한 문자열로 만든다. 값과 낱말을 화면 조각에서 따로 넣으면 미리 만든 HTML에 `<!-- -->`가 끼어 글자열이 이어지지 않는다.
+- `lib/attribution.ts`: 출처 표시(회차 쪽과 교시 쪽), 문항마다 붙는 출처 한 줄, 꼬리말의 글. 이 글은 여기 한 곳에만 둔다. 무엇을 적고 무엇을 적지 않는지는 `docs/facts.md` "화면을 만들기 전에 확인한 것 (W-1 분석)"의 두 목록을 따른다. 작성자(`인문교육출제부`)와 자료실 이름은 종목 정의에 칸이 생길 때까지 이 파일에 종목별로 적는다.
 - `lib/content/`: 문항 데이터 형식. 형식의 원본은 `types.ts`의 타입이고(JSON Schema를 따로 두지 않는다), `validateSessionFile`(검증기: 구조와 글 규칙. 글 규칙의 낱낱은 `text-rules.ts`), `parseRichText`(글 문법), `questionId`(문항 식별자)를 내보낸다. 콘텐츠 명령이 쓰는 모듈도 여기 있다: `structure.ts`(구조 요약과 견주기), `diff.ts`(두 옮김 견주기), `merge.ts`(부분 파일 합치기). 정답 파일과 종목 정의의 것도 여기 있다: `validateAnswersFile`과 정답 견주기·합치기(`answers.ts`), `validateExamDefinition`(`exam-definition.ts`), 폴더 교차 검사(`folder.ts`).
 - `scripts/`: Node로 바로 실행하는 TypeScript 스크립트. 아래 "스크립트를 쓸 때"를 지킨다.
 - `scripts/py/`: 원본 PDF(문제지 zip 안의 PDF, zip이 아닌 최종정답 PDF)를 그림으로 그리고(`render_pages.py`), 쪽별 구조를 세고(`page_structure.py`), 확대 그림에서 글자 사이의 빈 폭을 재는(`measure_gaps.py`) Python 도구. 이 저장소에는 커밋하지만 공개 저장소에는 없다(`.gitattributes`의 `export-ignore`. 이용 허락 확인 대기, `docs/backlog.md` L-1).
 - `tests/`: Vitest 테스트. `@/`는 저장소 루트를 가리킨다(`tsconfig.json`의 `paths`).
-- `tests/fixtures/content/`: 검증기 시험용 파일. `gongin-2026-1-1.sample.json`은 V-4 표본을 정식 형식으로 바꾸고 글 규칙대로 고친 교시 파일, `*.structures.json`은 구조만 본뜬 예, `answers.sample.json`은 지어낸 정답 파일이다(실제 시험의 정답이 아니다). 콘텐츠가 아니다.
+- `tests/fixtures/content/`: 검증기 시험용 파일. `gongin-2026-1-1.sample.json`은 V-4 표본을 정식 형식으로 바꾸고 글 규칙대로 고친 교시 파일, `*.structures.json`은 구조만 본뜬 예, `answers.sample.json`은 지어낸 정답 파일이다(실제 시험의 정답이 아니다). `render-cases.json`은 화면 시험용으로 지어낸 문항들이다(실제 자료에 없거나 드문 꼴). 콘텐츠가 아니다.
 - `content/`: 문항 데이터. 파일은 세 가지다. 교시 파일(교시 하나가 파일 하나) `content/exams/<종목>/<연도>/<차수>-<교시>.json`, 정답 파일(최종정답 PDF 하나가 파일 하나) `content/exams/<종목>/<연도>/answers.json`, 종목 정의(교시 구성, 시험 시간, 합격 기준) `content/exams/<종목>/exam.json`. `npm test`도 이 자리의 모든 `.json`을 검사하고 폴더 교차 검사를 한다. 교시 파일과 정답 파일은 `npm run content:merge`로만 쓴다(손으로 고치지 않는다). 종목 정의는 사람이 적는다. `content/pilot/`은 측정 기록이라 고치지 않는다. `content/raw/`(원본)는 커밋하지 않는다.
 - `content/structure/`: 원본 문제지의 구조 요약(쪽마다 글상자·표·밑줄 수). 자리는 `content/structure/<종목>/<연도>.json`이고 커밋한다. 문항의 글이 아니라 개수뿐이다.
 - `content/work/`: 옮기는 동안의 작업물. 원본을 그린 그림과 쪽 묶음의 부분 파일(`part-p<AA>-<BB>.json`, `recheck-p<AA>-<BB>.json`), 정답표를 옮긴 파일(`answers/answers-part.json`, `answers/answers-recheck.json`)을 둔다. 커밋하지 않는다(`.gitignore`).

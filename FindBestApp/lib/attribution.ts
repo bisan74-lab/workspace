@@ -1,3 +1,5 @@
+import { periodLabel } from "./content/fields.ts";
+
 // 출처 표시와 꼬리말의 글. 이 글은 여기 한 곳에만 둔다(화면 조각은 받아서 그리기만 한다).
 //
 // 무엇을 적고 무엇을 적지 않는지는 docs/facts.md "화면을 만들기 전에 확인한 것 (W-1 분석)"의
@@ -79,6 +81,16 @@ export function sourceNotice(round: SourceNoticeRound): NoticeSentence[] {
       { text: `의 ${details.archive}에서 무료로 내려받을 수 있습니다.` },
     ],
   ];
+}
+
+/** 문항마다 붙는 출처 한 줄. 예: `출처: 2026년 제37회 공인중개사 1차 1교시 12번, 한국산업인력공단`. */
+export function questionSource(
+  round: SourceNoticeRound,
+  session: { stage: number; period: number },
+  number: number,
+): string {
+  const work = `${round.year}년 제${round.round}회 ${round.examName}`;
+  return `출처: ${work} ${periodLabel(session.stage, session.period)} ${number}번, ${round.publisher}`;
 }
 
 /** 모든 쪽의 꼬리말. 문장 셋이다: 운영 주체가 공단이 아니다 / 옮겨 적은 자료라 원문과 다를 수 있다 / 공식 자료는 큐넷에서 확인한다. */

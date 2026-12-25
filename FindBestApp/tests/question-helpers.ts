@@ -1,0 +1,72 @@
+import { expect } from "vitest";
+import type { Question, TableBody } from "@/lib/content";
+
+// 그려진 문항에서 글을 꺼내 문항 데이터와 견주는 일. 교시 쪽 테스트와 지어낸 예 테스트가 같이 쓴다.
+
+const MARKS = ["①", "②", "③", "④", "⑤"];
+
+/** 원문의 글에서 `<u>`·`<sup>`·`<sub>` 태그만 떼고, 수식은 `□` 하나로 바꾼다. */
+function sourceText(text: string): string {
+  return text.replaceAll(/\$[^$]*\$/g, "□").replaceAll(/<\/?(?:u|sup|sub)>/g, "");
+}
+
+/** 그려진 조각의 글. 수식은 `□` 하나로 바꾼다. */
+function shownText(element: Element): string {
+  const copy = element.cloneNode(true) as Element;
+  copy.querySelectorAll("math").forEach((math) => math.replaceWith("□"));
+  return copy.textContent ?? "";
+}
+
+/** 문항의 글 전부를 자리 이름과 함께 원문 순서로. */
+function sourceTexts(question: Question): [place: string, text: string][] {
+  const table = (body: TableBody) =>
+    body.rows.flatMap((row) => row.map((cell): [string, string] => ["칸", sourceText(cell.text)]));
+  return [
+    ["지문", sourceText(question.stem)],
+    ...question.blocks.flatMap((block) =>
+      block.type === "table"
+        ? table(block)
+        : block.items.flatMap((item) =>
+            item.type === "table" ? table(item) : [["항목", sourceText(item.text)] as [string, string]],
+          ),
+    ),
+    ...(question.choiceHeaders ?? []).map((text): [string, string] => ["머리글", sourceText(text)]),
+    ...question.choices.flat().map((text): [string, string] => ["보기", sourceText(text)]),
+  ];
+}
+
+/** 그려진 문항의 글 전부. 보기 표식이 ①~⑤ 차례인지도 본다(견주기에서는 뺀다). */
+function shownTexts(article: Element): [place: string, text: string][] {
+  const found: [string, string][] = [];
+  const cells = (scope: Element, selector: string, place: string) =>
+    scope.querySelectorAll(selector).forEach((cell) => found.push([place, shownText(cell)]));
+  let marks: (string | null)[] = [];
+  for (const child of Array.from(article.children)) {
+    if (child.matches('[data-part="stem"]')) found.push(["지문", shownText(child)]);
+    else if (child.matches('[data-part="box"]')) {
+      for (const item of Array.from(child.children)) {
+        if (item.querySelector("table") === null) found.push(["항목", shownText(item)]);
+        else cells(item, "th, td", "칸");
+      }
+    } else if (child.matches("ol")) {
+      marks = Array.from(child.children, (choice) => choice.children[0].textContent);
+      for (const choice of Array.from(child.children)) {
+        expect(choice.children).toHaveLength(2);
+        found.push(["보기", shownText(choice.children[1])]);
+      }
+    } else if (child.matches('[aria-label$="번 보기"]')) {
+      marks = Array.from(child.querySelectorAll('th[scope="row"]'), (mark) => mark.textContent);
+      cells(child, 'th[scope="col"]', "머리글");
+      cells(child, "tr:not(:first-child) > td", "보기");
+    } else if (child.matches('[aria-label$="번 표"]')) cells(child, "th, td", "칸");
+  }
+  expect(marks).toEqual(MARKS);
+  return found;
+}
+
+/** 그려진 문항의 글이 문항 데이터의 글과 한 글자도 다르지 않다. 견준 글의 수를 돌려준다. */
+export function expectSameText(article: Element, question: Question): number {
+  const expected = sourceTexts(question);
+  expect(shownTexts(article)).toEqual(expected);
+  return expected.length;
+}

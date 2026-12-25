@@ -10,7 +10,8 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { EXAMS_DIR_ENV } from "@/lib/exams";
-import { type Draft, ROOT } from "../content/helpers";
+import type { Question } from "@/lib/content";
+import { type Draft, FIXTURES, readJson, ROOT } from "../content/helpers";
 
 // 읽기 계층과 화면 테스트가 같이 쓰는 것: 지어낸 회차 폴더 만들기, 읽을 폴더 바꾸기.
 // 저장소의 content/exams/는 읽기만 한다. 잠긴 회차는 임시 폴더에 지어낸 것으로만 본다.
@@ -20,6 +21,9 @@ export const REAL_EXAMS_DIR = path.join(ROOT, "content", "exams");
 
 /** 실제 콘텐츠에 있는 종목의 폴더 이름. */
 export const EXAM_ID = "gongin";
+
+/** 지어낸 문항들. 실제 자료에 없거나 드문 꼴을 모았다(W-2a 수용 기준 5). */
+export const RENDER_CASES = readJson(path.join(FIXTURES, "render-cases.json")) as Question[];
 
 /** 운영체제의 임시 폴더에 테스트 파일 하나가 쓸 폴더를 만든다. 지우는 일은 `removeDir`. */
 export function makeTempRoot(name: string): string {
@@ -67,6 +71,35 @@ export function editJson(dir: string, file: string, change: (draft: Draft) => vo
   const draft: Draft = JSON.parse(readFileSync(full, "utf8"));
   change(draft);
   writeFileSync(full, `${JSON.stringify(draft, null, 2)}\n`);
+}
+
+/** 잠긴 회차의 모든 글 끝에 붙이는 표식. 이 글자열이 보이면 잠긴 문항이 샌 것이다. */
+export const LOCKED_MARK = "잠긴글표식";
+
+/**
+ * 잠긴 회차가 있는 폴더 `L`을 `dir`에 만든다(docs/backlog.md W-2a "줄임말"의 명령과 같은 일).
+ * `makeTwoRounds`와 같고, 지어낸 2025년의 문항 글마다 `LOCKED_MARK`를 붙인다(두 회차의 글이 달라진다).
+ */
+export function makeLockedRound(dir: string): string {
+  makeTwoRounds(dir);
+  const mark = (text: string) => (text === "" ? text : `${text} ${LOCKED_MARK}`);
+  for (const name of ["1-1.json", "2-1.json", "2-2.json"]) {
+    editJson(dir, path.join(EXAM_ID, "2025", name), (draft) => {
+      for (const question of draft.questions) {
+        question.stem = mark(question.stem);
+        for (const block of question.blocks) {
+          for (const item of block.items ?? [block]) {
+            if (item.type === "text") item.text = mark(item.text);
+            else for (const cell of item.rows.flat()) cell.text = mark(cell.text);
+          }
+        }
+        question.choices = question.choices.map((choice: string | string[]) =>
+          Array.isArray(choice) ? choice.map(mark) : mark(choice),
+        );
+      }
+    });
+  }
+  return dir;
 }
 
 /** `dir` 아래의 파일이나 폴더를 지운다. */

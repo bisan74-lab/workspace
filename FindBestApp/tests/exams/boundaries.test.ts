@@ -66,9 +66,10 @@ test("출처의 글은 한 곳(lib/attribution.ts)에만 있다", () => {
   expect(Array.from(files)).toEqual(["lib/attribution.ts"]);
 });
 
-test("미리 만들지 않은 주소를 요청 때 그리지 않는다는 설정이 두 쪽 파일에 한 줄씩 있다", () => {
+test("미리 만들지 않은 주소를 요청 때 그리지 않는다는 설정이 세 쪽 파일에 한 줄씩 있다", () => {
   const hits = grep(["app"], /dynamicParams/);
   expect(hits.map((hit) => `${hit.file}: ${hit.text}`)).toEqual([
+    "app/[exam]/[year]/[session]/page.tsx: export const dynamicParams = false;",
     "app/[exam]/[year]/page.tsx: export const dynamicParams = false;",
     "app/[exam]/page.tsx: export const dynamicParams = false;",
   ]);
@@ -76,4 +77,21 @@ test("미리 만들지 않은 주소를 요청 때 그리지 않는다는 설정
 
 test("공공누리 마크 그림과 공단·큐넷의 로고 그림을 쓰지 않는다", () => {
   expect(shown(grep(["app"], /<img|next\/image|<svg|<picture|kogl|opentype|opencode/i))).toEqual([]);
+});
+
+test("글을 HTML로 넣는 곳이 없고, 문항 조각은 서버에서만 그린다", () => {
+  expect(shown(grep(["app", "lib"], /dangerouslySetInnerHTML/))).toEqual([]);
+  expect(shown(grep(["app"], /["']use client["']/))).toEqual([]);
+});
+
+test("문항을 내는 함수는 교시 쪽만 부른다", () => {
+  const files = new Set(grep(["app"], /findFreeSession/).map((hit) => hit.file));
+  expect(Array.from(files)).toEqual(["app/[exam]/[year]/[session]/page.tsx"]);
+});
+
+test("교시 쪽으로 가는 링크는 쪽을 미리 받지 않는다(문항의 글이 모두 든 큰 쪽이다)", () => {
+  const files = grep(["app"], /href=\{sessionPath\(/);
+  expect(files.map((hit) => hit.file)).toEqual(["app/[exam]/[year]/page.tsx"]);
+  const lines = readFileSync(path.join(ROOT, files[0].file), "utf8").split("\n");
+  expect(lines[files[0].line].trim()).toBe("prefetch={false}");
 });

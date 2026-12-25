@@ -6,13 +6,19 @@ import type {
   AnswersFile,
   ExamDefinition,
   Passing,
+  Question,
   SessionFile,
   Subject,
 } from "../content/index.ts";
+import { sessionSegment } from "./labels.ts";
 import { folderSignature, listJsonFiles, readExamsFolder } from "./read-folder.ts";
 
-// 콘텐츠 읽기 계층(W-1). 회차 폴더를 읽어 화면이 쓸 값만 낸다: 종목, 공개 회차, 교시(시험 시간·문항 수·과목), 무료 여부.
-// 화면(app/)은 회차 폴더를 직접 읽지 않고 이 모듈만 부른다. 문항의 글(지문·보기)과 정답은 여기서 내보내지 않는다.
+// 콘텐츠 읽기 계층(W-1). 회차 폴더를 읽어 화면이 쓸 값만 낸다: 종목, 공개 회차, 교시(시험 시간·문항 수·과목), 무료 여부,
+// 무료 회차의 문항(W-2a). 화면(app/)은 회차 폴더를 직접 읽지 않고 이 모듈만 부른다.
+//
+// 문항의 글(지문·보기)을 내는 함수는 `findFreeSession` 하나이고, 무료 회차의 것만 낸다. 잠긴 회차의 문항은 어떤 함수도
+// 내지 않는다(미리 만든 쪽은 HTML과 RSC 자료 두 벌로 나가므로 화면에서 가려서는 막지 못한다).
+// 정답은 무료 회차의 것도 내지 않는다.
 //
 // 읽는 폴더: 환경 변수 `CONTENT_EXAMS_DIR`가 있으면 그 폴더, 없으면 저장소의 회차 폴더.
 // 쪽은 빌드 때 미리 만들어지므로 뜻이 있는 것은 빌드에 준 값이다.
@@ -60,6 +66,14 @@ export interface PublicExam {
   passing: Passing;
   /** 연도가 큰 것부터. */
   rounds: readonly PublicRound[];
+}
+
+/** 무료 회차의 한 교시와 그 문항. 정답은 들어 있지 않다. */
+export interface FreeSession {
+  round: PublicRound;
+  session: RoundSession;
+  /** 번호 순. 교시 파일의 `questions` 그대로다. */
+  questions: readonly Question[];
 }
 
 /** 화면에 내지 않는 연도 폴더와 그 까닭. */
@@ -205,8 +219,19 @@ function publicRound(definition: ExamDefinition, folder: YearFolder): Omit<Publi
   };
 }
 
+interface Loaded {
+  catalog: ExamCatalog;
+  /** 공개 회차의 교시 파일. 이 모듈 밖으로 내지 않는다(잠긴 회차의 것도 들어 있다). 열쇠는 `fileKey`. */
+  files: ReadonlyMap<string, SessionFile>;
+}
+
+function fileKey(examId: string, year: number, session: { stage: number; period: number }): string {
+  return `${examId}/${year}/${sessionSegment(session)}`;
+}
+
 /** 검사를 통과한 폴더의 파일들로 목록을 만든다. 이 함수는 파일을 읽지 않는다. */
-function buildCatalog(entries: readonly FolderEntry[]): ExamCatalog {
+function buildCatalog(entries: readonly FolderEntry[]): Loaded {
+  const sessionFiles = new Map<string, SessionFile>();
   const byExam = new Map<string, FolderEntry[]>();
   for (const entry of entries) {
     const id = entry.segments[0];
@@ -244,6 +269,7 @@ function buildCatalog(entries: readonly FolderEntry[]): ExamCatalog {
         continue;
       }
       published.push(publicRound(definition, folder));
+      for (const { file } of folder.sessions) sessionFiles.set(fileKey(id, folder.year, file.session), file);
     }
     if (published.length === 0) continue;
 
@@ -260,13 +286,34 @@ function buildCatalog(entries: readonly FolderEntry[]): ExamCatalog {
     });
   }
   unpublished.sort((a, b) => a.examId.localeCompare(b.examId) || a.year - b.year);
-  return { exams, unpublished };
+  return { catalog: { exams, unpublished }, files: sessionFiles };
 }
 
 // 한 빌드에서 이 계층은 쪽마다 여러 번 불린다. 폴더가 그대로면 읽고 검사하는 일을 되풀이하지 않는다.
 // 열쇠는 폴더 경로이고, 파일의 경로·크기·고친 때가 하나라도 달라지면 다시 읽는다
 // (테스트가 폴더를 바꿔 가며 불러도 앞의 값이 남지 않는다). 던진 오류는 담아 두지 않는다.
-const loaded = new Map<string, { signature: string; catalog: ExamCatalog }>();
+const loaded = new Map<string, Loaded & { signature: string }>();
+
+function load(): Loaded {
+  const where = examsDir();
+  if (where.fromEnv && !isDirectory(where.dir)) {
+    throw new ExamsFolderError(where.shown, [`${where.shown}: (폴더): 폴더가 없습니다`]);
+  }
+  const before = loaded.get(where.dir);
+  if (before !== undefined && before.signature === folderSignature(listJsonFiles(where.dir))) {
+    return before;
+  }
+  const read = readExamsFolder(where.dir, where.shown);
+  if (read.problems.length > 0) throw new ExamsFolderError(where.shown, read.problems);
+  const built = buildCatalog(read.entries);
+  for (const round of built.catalog.unpublished) {
+    // 경로를 잇는 함수를 쓰지 않고 글자로 잇는다(찍을 글일 뿐인데 빌드가 파일을 여는 자리로 읽어 경고한다).
+    const shown = `${where.shown}/${round.examId}/${round.year}`;
+    console.log(`알림: ${shown}: 화면에 내지 않는 회차입니다(${round.reasons.join(". ")})`);
+  }
+  loaded.set(where.dir, { signature: read.signature, ...built });
+  return built;
+}
 
 /**
  * 회차 폴더를 읽어 종목과 공개 회차의 목록을 낸다.
@@ -274,24 +321,7 @@ const loaded = new Map<string, { signature: string; catalog: ExamCatalog }>();
  * (검사 명령도 그 폴더를 오류로 본다. 경로를 잘못 적은 빌드가 빈 사이트로 끝나지 않게 한다).
  */
 export function loadCatalog(): ExamCatalog {
-  const where = examsDir();
-  if (where.fromEnv && !isDirectory(where.dir)) {
-    throw new ExamsFolderError(where.shown, [`${where.shown}: (폴더): 폴더가 없습니다`]);
-  }
-  const before = loaded.get(where.dir);
-  if (before !== undefined && before.signature === folderSignature(listJsonFiles(where.dir))) {
-    return before.catalog;
-  }
-  const read = readExamsFolder(where.dir, where.shown);
-  if (read.problems.length > 0) throw new ExamsFolderError(where.shown, read.problems);
-  const catalog = buildCatalog(read.entries);
-  for (const round of catalog.unpublished) {
-    // 경로를 잇는 함수를 쓰지 않고 글자로 잇는다(찍을 글일 뿐인데 빌드가 파일을 여는 자리로 읽어 경고한다).
-    const shown = `${where.shown}/${round.examId}/${round.year}`;
-    console.log(`알림: ${shown}: 화면에 내지 않는 회차입니다(${round.reasons.join(". ")})`);
-  }
-  loaded.set(where.dir, { signature: read.signature, catalog });
-  return catalog;
+  return load().catalog;
 }
 
 /** 공개 회차가 있는 종목들. */
@@ -307,4 +337,17 @@ export function findExam(examId: string): PublicExam | null {
 /** 주소의 두 마디(`/<종목>/<연도>`)로 공개 회차를 찾는다. 없으면 null. */
 export function findRound(examId: string, year: string): PublicRound | null {
   return findExam(examId)?.rounds.find((round) => String(round.year) === year) ?? null;
+}
+
+/**
+ * 주소의 세 마디(`/<종목>/<연도>/<차수>-<교시>`)로 무료 회차의 한 교시와 그 문항을 찾는다.
+ * 없는 교시이거나 잠긴 회차면 null이다. 무료인지는 여기서 스스로 보고, 부르는 쪽에게 묻지 않는다.
+ */
+export function findFreeSession(examId: string, year: string, segment: string): FreeSession | null {
+  const round = findRound(examId, year);
+  if (round === null || !round.free) return null;
+  const session = round.sessions.find((candidate) => sessionSegment(candidate) === segment);
+  if (session === undefined) return null;
+  const file = load().files.get(fileKey(round.examId, round.year, session));
+  return file === undefined ? null : { round, session, questions: file.questions };
 }

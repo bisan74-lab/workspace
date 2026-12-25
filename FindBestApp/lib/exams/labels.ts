@@ -55,3 +55,16 @@ export function examPath(examId: string): string {
 export function roundPath(round: { examId: string; year: number }): string {
   return `/${round.examId}/${round.year}`;
 }
+
+/** 주소의 교시 마디 `<차수>-<교시>`(예: `1-1`). 교시 파일의 이름과 같다. */
+export function sessionSegment(session: { stage: number; period: number }): string {
+  return `${session.stage}-${session.period}`;
+}
+
+/** 주소 `/<종목>/<연도>/<차수>-<교시>`. */
+export function sessionPath(
+  round: { examId: string; year: number },
+  session: { stage: number; period: number },
+): string {
+  return `${roundPath(round)}/${sessionSegment(session)}`;
+}

@@ -10,3 +10,42 @@
     system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic",
     "Noto Sans KR", sans-serif;
 }
+
+/* 수식(MathML). 수식 글꼴이 없는 기기에서 분수의 줄이 위아래 숫자에 닿지 않게 띄운다. */
+mfrac > * {
+  padding-block: 0.15em;
+}
+
+/* 수식 글꼴이 없으면 숫자 아래첨자가 거의 내려가지 않아 `x₁`이 `x1`로 읽힌다. */
+msub > :nth-child(2),
+msubsup > :nth-child(2) {
+  position: relative;
+  top: 0.1em;
+}
+
+/* 기울인 변수의 오른쪽 끝이 닫는 괄호에 닿지 않게 띄운다. */
+mi {
+  padding-inline-end: 0.06em;
+}
+
+/*
+ * 가로로 밀리는 칸의 가려진 쪽 끝에 보이는 그림자. 그림자는 칸에 붙어 있고(scroll),
+ * 바탕색 덮개는 내용과 같이 움직여(local) 끝까지 밀었을 때 그림자를 덮는다. 넘치지 않는 칸에는 보이지 않는다.
+ * 그림자를 1px 안쪽에 두는 까닭: 칸의 자리가 소수점 픽셀이면 덮개 밖으로 그림자가 새어 수식 옆에 세로줄(절댓값처럼 보인다)이 생긴다.
+ */
+.scroll-cue {
+  --cue-cover: var(--color-white);
+  --cue-shade: rgb(0 0 0 / 0.3);
+  background:
+    linear-gradient(to right, var(--cue-cover) 40%, transparent) left / 2rem 100% no-repeat local,
+    linear-gradient(to left, var(--cue-cover) 40%, transparent) right / 2rem 100% no-repeat local,
+    linear-gradient(to right, var(--cue-shade), transparent) left 1px center / 0.75rem calc(100% - 2px) no-repeat scroll,
+    linear-gradient(to left, var(--cue-shade), transparent) right 1px center / 0.75rem calc(100% - 2px) no-repeat scroll;
+}
+
+@media (prefers-color-scheme: dark) {
+  .scroll-cue {
+    --cue-cover: var(--color-neutral-950);
+    --cue-shade: rgb(255 255 255 / 0.35);
+  }
+}
