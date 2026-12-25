@@ -13,11 +13,13 @@ export {
   findExam,
   findFreeSession,
   findRound,
+  freeSessionParams,
   listExams,
   loadCatalog,
 } from "./catalog.ts";
 export {
   accessLabel,
+  cbtPath,
   examPath,
   minutesLabel,
   numberRangeLabel,

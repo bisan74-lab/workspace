@@ -1,0 +1,88 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Player } from "@/app/_components/cbt/player";
+import { QuestionView } from "@/app/_components/question/question-view";
+import { SourceSection } from "@/app/_components/source-section";
+import { progressKey } from "@/lib/cbt/progress";
+import {
+  findFreeSession,
+  type FreeSession,
+  freeSessionParams,
+  questionCountLabel,
+  roundTitle,
+  sessionPath,
+  sessionTitle,
+} from "@/lib/exams";
+
+// 푸는 화면 `/<종목>/<연도>/<차수>-<교시>/cbt`. 교시 쪽과 같이 무료 회차에만 있다.
+// 문항은 모두 서버에서 그려 HTML에 넣고, 브라우저 조각(`Player`)은 하나씩 보이며 고른 값만 듣는다. 정답은 보내지 않는다.
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return freeSessionParams();
+}
+
+function pageTitle({ round, session }: FreeSession): string {
+  return `${roundTitle(round)} ${round.examName} ${sessionTitle(session)} 풀기`;
+}
+
+export async function generateMetadata(props: PageProps<"/[exam]/[year]/[session]/cbt">): Promise<Metadata> {
+  const { exam, year, session } = await props.params;
+  const found = findFreeSession(exam, year, session);
+  if (found === null) return {};
+  const title = pageTitle(found);
+  return {
+    title,
+    description: `${title}. ${questionCountLabel(found.questions.length)}의 답을 고르고 이어서 풉니다.`,
+    // 글이 교시 쪽과 같다. 검색에는 교시 쪽만 나오게 한다.
+    robots: { index: false },
+  };
+}
+
+export default async function CbtPage(props: PageProps<"/[exam]/[year]/[session]/cbt">) {
+  const { exam, year, session: segment } = await props.params;
+  const found = findFreeSession(exam, year, segment);
+  if (found === null) notFound();
+  const { round, session, questions } = found;
+  const storageKey = progressKey({ ...round, ...session });
+  const readPath = sessionPath(round, session);
+
+  return (
+    // 높이가 화면 하나보다 작아지지 않아야 아래에 붙은 단추 줄이 짧은 문항에서도 같은 자리에 있다.
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-3 pt-4 break-keep">
+      <header className="flex flex-col gap-1">
+        <nav aria-label="위치">
+          <Link
+            href={readPath}
+            prefetch={false}
+            className="inline-flex min-h-12 items-center text-base text-neutral-700 underline underline-offset-4 dark:text-neutral-300"
+          >
+            {`← ${sessionTitle(session)} 문제 읽기`}
+          </Link>
+        </nav>
+        <h1 className="text-lg leading-snug font-bold tracking-tight">{pageTitle(found)}</h1>
+      </header>
+      <noscript>
+        <p className="rounded-lg border border-neutral-500 p-3 leading-relaxed">
+          자바스크립트가 꺼져 있어 1번만 보입니다. 모든 문항은 <a href={readPath} className="underline underline-offset-4">{`${sessionTitle(session)} 문제 읽기`}</a>에서 볼 수 있습니다.
+        </p>
+      </noscript>
+      <Player
+        key={storageKey}
+        storageKey={storageKey}
+        subjects={session.subjects}
+        items={questions.map((question) => (
+          <div key={question.number} className="flex flex-col gap-1">
+            <p className="text-sm leading-snug text-neutral-600 dark:text-neutral-400">
+              {session.subjects.find(({ from, to }) => question.number >= from && question.number <= to)?.name}
+            </p>
+            <QuestionView round={round} session={session} question={question} pick />
+          </div>
+        ))}
+      >
+        <SourceSection round={round} />
+      </Player>
+    </main>
+  );
+}

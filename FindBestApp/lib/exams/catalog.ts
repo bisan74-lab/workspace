@@ -344,6 +344,21 @@ export function findRound(examId: string, year: string): PublicRound | null {
   return findExam(examId)?.rounds.find((round) => String(round.year) === year) ?? null;
 }
 
+/** 무료 회차의 교시마다 주소의 세 마디. 교시 쪽과 푸는 화면이 빌드 때 미리 만들 목록이다. */
+export function freeSessionParams(): { exam: string; year: string; session: string }[] {
+  return listExams().flatMap((exam) =>
+    exam.rounds
+      .filter((round) => round.free)
+      .flatMap((round) =>
+        round.sessions.map((session) => ({
+          exam: exam.id,
+          year: String(round.year),
+          session: sessionSegment(session),
+        })),
+      ),
+  );
+}
+
 /**
  * 주소의 세 마디(`/<종목>/<연도>/<차수>-<교시>`)로 무료 회차의 한 교시와 그 문항을 찾는다.
  * 없는 교시이거나 잠긴 회차면 null이다. 무료인지는 여기서 스스로 보고, 부르는 쪽에게 묻지 않는다.

@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 import type { Question, TableBody } from "@/lib/content";
 
-// 그려진 문항에서 글을 꺼내 문항 데이터와 견주는 일. 교시 쪽 테스트와 지어낸 예 테스트가 같이 쓴다.
+// 그려진 문항에서 글을 꺼내 문항 데이터와 견주는 일. 교시 쪽·푸는 화면·지어낸 예 테스트가 같이 쓴다.
 
 const MARKS = ["①", "②", "③", "④", "⑤"];
 
@@ -55,6 +55,20 @@ function shownTexts(article: Element): [place: string, text: string][] {
         expect(choice.children).toHaveLength(2);
         found.push(["보기", shownText(choice.children[1])]);
       }
+    } else if (child.matches("fieldset")) {
+      // 푸는 화면. 줄마다 라디오, 표식, 글이거나 첫 칸에 라디오와 표식이 든 표다.
+      const plain = Array.from(child.querySelectorAll(":scope > div > label"));
+      const rows = Array.from(child.querySelectorAll("tr[data-choice-row]"));
+      marks = [...plain, ...rows.map((row) => row.querySelector("label") as Element)].map((label) => {
+        expect(label.children[0].matches('input[type="radio"]')).toBe(true);
+        return label.children[1].textContent;
+      });
+      for (const label of plain) {
+        expect(label.children).toHaveLength(3);
+        found.push(["보기", shownText(label.children[2])]);
+      }
+      cells(child, 'th[scope="col"]', "머리글");
+      cells(child, "tr[data-choice-row] > td", "보기");
     } else if (child.matches('[aria-label$="번 보기"]')) {
       marks = Array.from(child.querySelectorAll('th[scope="row"]'), (mark) => mark.textContent);
       cells(child, 'th[scope="col"]', "머리글");

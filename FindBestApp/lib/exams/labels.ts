@@ -69,3 +69,11 @@ export function sessionPath(
 ): string {
   return `${roundPath(round)}/${sessionSegment(session)}`;
 }
+
+/** 푸는 화면의 주소 `/<종목>/<연도>/<차수>-<교시>/cbt`. */
+export function cbtPath(
+  round: { examId: string; year: number },
+  session: { stage: number; period: number },
+): string {
+  return `${sessionPath(round, session)}/cbt`;
+}

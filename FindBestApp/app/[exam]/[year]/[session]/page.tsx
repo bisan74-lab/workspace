@@ -4,15 +4,15 @@ import { notFound } from "next/navigation";
 import { QuestionView } from "@/app/_components/question/question-view";
 import { SourceSection } from "@/app/_components/source-section";
 import {
+  cbtPath,
   findFreeSession,
   type FreeSession,
-  listExams,
+  freeSessionParams,
   minutesLabel,
   numberRangeLabel,
   questionCountLabel,
   roundPath,
   roundTitle,
-  sessionSegment,
   sessionTitle,
 } from "@/lib/exams";
 
@@ -21,17 +21,7 @@ import {
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return listExams().flatMap((exam) =>
-    exam.rounds
-      .filter((round) => round.free)
-      .flatMap((round) =>
-        round.sessions.map((session) => ({
-          exam: exam.id,
-          year: String(round.year),
-          session: sessionSegment(session),
-        })),
-      ),
-  );
+  return freeSessionParams();
 }
 
 function pageTitle({ round, session }: FreeSession): string {
@@ -67,6 +57,13 @@ export default async function SessionPage(props: PageProps<"/[exam]/[year]/[sess
         <p className="text-sm text-neutral-700 dark:text-neutral-300">
           {`시험 시간 ${minutesLabel(session.minutes)}, ${questionCountLabel(session.questionCount)}`}
         </p>
+        <Link
+          href={cbtPath(round, session)}
+          prefetch={false}
+          className="mt-1 flex min-h-12 items-center justify-center rounded-lg bg-neutral-900 px-4 text-base font-semibold text-white active:bg-neutral-700 dark:bg-neutral-100 dark:text-neutral-950 dark:active:bg-neutral-300"
+        >
+          {`${sessionTitle(session)} 풀기`}
+        </Link>
       </header>
       <nav aria-label="과목">
         <ul className="flex flex-col gap-2">

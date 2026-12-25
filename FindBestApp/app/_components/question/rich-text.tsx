@@ -65,6 +65,12 @@ function joinMath(nodes: readonly RichTextNode[], isWide: (tex: string) => boole
   return segments;
 }
 
+/** 밀리는 칸에 넣어야 할 만큼 긴 수식이 든 글인가. 글이나 수식이 어긋나면 `RichText`가 자리를 붙여 던지므로 여기서는 보지 않는다. */
+export function hasWideMath(text: string): boolean {
+  const parsed = parseRichText(text);
+  return parsed.ok && parsed.nodes.some((node) => node.type === "math" && isWideMath(node.tex));
+}
+
 /**
  * 문항의 글 하나를 그린다. 지문·글상자·표·보기의 글은 모두 이 조각을 거친다.
  * 글을 HTML로 넣지 않고 `parseRichText`의 마디로 그린다. 마디로 나누지 못한 글과 그리지 못하는 수식은

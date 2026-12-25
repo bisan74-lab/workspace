@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AccessBadge } from "@/app/_components/access-badge";
 import { SourceSection } from "@/app/_components/source-section";
 import {
+  cbtPath,
   examPath,
   findRound,
   listExams,
@@ -101,14 +102,23 @@ export default async function RoundPage(props: PageProps<"/[exam]/[year]">) {
                 ))}
               </ul>
               {round.free ? (
-                // 교시 쪽은 문항의 글이 모두 든 큰 쪽이라 누르기 전에 미리 받지 않는다.
-                <Link
-                  href={sessionPath(round, session)}
-                  prefetch={false}
-                  className="flex min-h-12 items-center justify-center rounded-lg border border-neutral-500 px-4 text-base font-semibold active:bg-neutral-100 dark:border-neutral-400 dark:active:bg-neutral-900"
-                >
-                  {`${sessionTitle(session)} 문제 읽기`}
-                </Link>
+                // 두 쪽 모두 문항의 글이 다 든 큰 쪽이라 누르기 전에 미리 받지 않는다.
+                <div className="flex flex-col gap-2">
+                  <Link
+                    href={cbtPath(round, session)}
+                    prefetch={false}
+                    className="flex min-h-12 items-center justify-center rounded-lg bg-neutral-900 px-4 text-base font-semibold text-white active:bg-neutral-700 dark:bg-neutral-100 dark:text-neutral-950 dark:active:bg-neutral-300"
+                  >
+                    {`${sessionTitle(session)} 풀기`}
+                  </Link>
+                  <Link
+                    href={sessionPath(round, session)}
+                    prefetch={false}
+                    className="flex min-h-12 items-center justify-center rounded-lg border border-neutral-500 px-4 text-base font-semibold active:bg-neutral-100 dark:border-neutral-400 dark:active:bg-neutral-900"
+                  >
+                    {`${sessionTitle(session)} 문제 읽기`}
+                  </Link>
+                </div>
               ) : null}
             </li>
           ))}

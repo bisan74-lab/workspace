@@ -11,6 +11,14 @@
     "Noto Sans KR", sans-serif;
 }
 
+/*
+ * 아래에 붙은 단추 줄(푸는 화면)이 있는 쪽. 초점이 간 것을 브라우저가 화면 끝까지만 밀면 단추 줄에 가린다.
+ * 단추 줄보다 넉넉한 높이를 화면의 아래쪽에서 뺀다. 단추 줄이 없는 쪽에는 듣지 않는다.
+ */
+html:has([data-bottom-bar]) {
+  scroll-padding-bottom: 6rem;
+}
+
 /* 수식(MathML). 수식 글꼴이 없는 기기에서 분수의 줄이 위아래 숫자에 닿지 않게 띄운다. */
 mfrac > * {
   padding-block: 0.15em;

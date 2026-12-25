@@ -136,7 +136,10 @@ describe.each(SEGMENTS)("/gongin/2026/%s", (segment) => {
     const outside = Array.from(container.querySelectorAll("a[href]"), (link) => link.getAttribute("href") ?? "").filter(
       (href) => !href.startsWith("#"),
     );
-    expect(outside).toEqual(["/gongin/2026", SOURCE_URL]);
+    expect(outside).toEqual(["/gongin/2026", `/gongin/2026/${segment}/cbt`, SOURCE_URL]);
+    const solve = screen.getByRole("link", { name: `${NAMES[segment]} 풀기` });
+    expect(solve.getAttribute("href")).toBe(`/gongin/2026/${segment}/cbt`);
+    solve.remove();
     expect(container.querySelectorAll("button, form, input, img, svg, picture, script, style")).toHaveLength(0);
     // 문항의 글(지문·글상자·표·보기)을 지우고 남은 화면 글.
     for (const article of articles(container)) {

@@ -40,6 +40,7 @@ const props = (exam: string, year: string) => pageProps({ exam, year });
 
 const SOURCE_URL = "https://www.q-net.or.kr/";
 const SESSION_PATHS = ["/gongin/2026/1-1", "/gongin/2026/2-1", "/gongin/2026/2-2"];
+const SOLVE_PATHS = SESSION_PATHS.map((path) => `${path}/cbt`);
 const LOCKED_LINE = "이용권이 있어야 풀 수 있는 회차입니다.";
 
 /** 교시 목록의 항목들. 교시 목록은 쪽에서 하나뿐인 `<ol>`이다. */
@@ -160,25 +161,32 @@ describe("무료 회차: 한 회차 폴더의 /gongin/2026", () => {
     expect(links[0].textContent).toBe("큐넷(q-net.or.kr)");
   });
 
-  test("교시마다 교시 쪽으로 가는 링크가 하나씩 있고, 이름만 읽어도 어느 교시인지 안다", async () => {
+  test("교시마다 푸는 화면과 교시 쪽으로 가는 링크가 하나씩 있고, 이름만 읽어도 어느 교시인지 안다", async () => {
     const { container } = render(await RoundPage(props("gongin", "2026")));
     const links = sessionItems(container).map((item) => within(item).getAllByRole("link"));
     expect(links.map((found) => found.map((link) => link.getAttribute("href")))).toEqual(
-      SESSION_PATHS.map((path) => [path]),
+      SESSION_PATHS.map((path, i) => [SOLVE_PATHS[i], path]),
     );
     expect(links.flat().map((link) => link.textContent)).toEqual([
+      "1차 1교시 풀기",
       "1차 1교시 문제 읽기",
+      "2차 1교시 풀기",
       "2차 1교시 문제 읽기",
+      "2차 2교시 풀기",
       "2차 2교시 문제 읽기",
     ]);
   });
 
-  test("링크는 종목 홈, 교시 쪽 셋, 큐넷뿐이고, 아직 없는 곳으로 가는 링크·버튼·그림과 쓰면 안 되는 표현이 없다", async () => {
+  test("링크는 종목 홈, 교시마다 푸는 화면과 교시 쪽, 큐넷뿐이고, 아직 없는 곳으로 가는 링크·버튼·그림과 쓰면 안 되는 표현이 없다", async () => {
     const { container } = render(await RoundPage(props("gongin", "2026")));
 
     const links = screen.getAllByRole("link");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/gongin", ...SESSION_PATHS, SOURCE_URL]);
-    for (const link of links) {
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/gongin",
+      ...SESSION_PATHS.flatMap((path, i) => [SOLVE_PATHS[i], path]),
+      SOURCE_URL,
+    ]);
+    for (const link of links.filter((link) => !SOLVE_PATHS.includes(link.getAttribute("href") ?? ""))) {
       expect(link.textContent).not.toMatch(ABSENT_FEATURES);
       expect(link.getAttribute("href")).not.toMatch(ABSENT_FEATURES);
     }

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { ROOT } from "../content/helpers";
@@ -66,9 +66,10 @@ test("출처의 글은 한 곳(lib/attribution.ts)에만 있다", () => {
   expect(Array.from(files)).toEqual(["lib/attribution.ts"]);
 });
 
-test("미리 만들지 않은 주소를 요청 때 그리지 않는다는 설정이 세 쪽 파일에 한 줄씩 있다", () => {
+test("미리 만들지 않은 주소를 요청 때 그리지 않는다는 설정이 네 쪽 파일에 한 줄씩 있다", () => {
   const hits = grep(["app"], /dynamicParams/);
   expect(hits.map((hit) => `${hit.file}: ${hit.text}`)).toEqual([
+    "app/[exam]/[year]/[session]/cbt/page.tsx: export const dynamicParams = false;",
     "app/[exam]/[year]/[session]/page.tsx: export const dynamicParams = false;",
     "app/[exam]/[year]/page.tsx: export const dynamicParams = false;",
     "app/[exam]/page.tsx: export const dynamicParams = false;",
@@ -79,19 +80,52 @@ test("공공누리 마크 그림과 공단·큐넷의 로고 그림을 쓰지 �
   expect(shown(grep(["app"], /<img|next\/image|<svg|<picture|kogl|opentype|opencode/i))).toEqual([]);
 });
 
-test("글을 HTML로 넣는 곳이 없고, 문항 조각은 서버에서만 그린다", () => {
+test("글을 HTML로 넣는 곳이 없고, 브라우저 조각은 푸는 화면의 하나뿐이다", () => {
   expect(shown(grep(["app", "lib"], /dangerouslySetInnerHTML/))).toEqual([]);
-  expect(shown(grep(["app"], /["']use client["']/))).toEqual([]);
+  expect(grep(["app", "lib"], /["']use client["']/).map((hit) => hit.file)).toEqual(["app/_components/cbt/player.tsx"]);
 });
 
-test("문항을 내는 함수는 교시 쪽만 부른다", () => {
+test("브라우저로 가는 모듈에 문항을 그리는 코드와 읽기 계층이 끌려 들어가지 않는다", () => {
+  // `"use client"`인 파일에서 시작해 값으로 가져오는 모듈을 끝까지 따라간다(타입만 가져온 줄은 지워진다).
+  const reached = new Set<string>();
+  const follow = (file: string) => {
+    if (reached.has(file)) return;
+    reached.add(file);
+    const text = readFileSync(path.join(ROOT, file), "utf8");
+    for (const [, target] of text.matchAll(/^(?:import|export) (?!type )[^;]*?from "([@.][^"]*)";/gm)) {
+      const base = target.startsWith("@/") ? target.slice(2) : path.join(path.dirname(file), target);
+      const found = [base, `${base}.ts`, `${base}.tsx`].find((name) => /\.tsx?$/.test(name) && existsSync(path.join(ROOT, name)));
+      if (found === undefined) throw new Error(`${file}: ${target}를 찾지 못했다`);
+      follow(found);
+    }
+  };
+  follow("app/_components/cbt/player.tsx");
+  expect(Array.from(reached).sort()).toEqual([
+    "app/_components/cbt/answer-sheet.tsx",
+    "app/_components/cbt/button.ts",
+    "app/_components/cbt/player.tsx",
+    "app/_components/question/marks.ts",
+    "lib/cbt/progress.ts",
+    "lib/cbt/store.ts",
+  ]);
+});
+
+test("문항을 내는 함수는 교시 쪽과 푸는 화면만 부른다", () => {
   const files = new Set(grep(["app"], /findFreeSession/).map((hit) => hit.file));
-  expect(Array.from(files)).toEqual(["app/[exam]/[year]/[session]/page.tsx"]);
+  expect(Array.from(files)).toEqual(["app/[exam]/[year]/[session]/cbt/page.tsx", "app/[exam]/[year]/[session]/page.tsx"]);
 });
 
-test("교시 쪽으로 가는 링크는 쪽을 미리 받지 않는다(문항의 글이 모두 든 큰 쪽이다)", () => {
-  const files = grep(["app"], /href=\{sessionPath\(/);
-  expect(files.map((hit) => hit.file)).toEqual(["app/[exam]/[year]/page.tsx"]);
-  const lines = readFileSync(path.join(ROOT, files[0].file), "utf8").split("\n");
-  expect(lines[files[0].line].trim()).toBe("prefetch={false}");
+test("교시 쪽과 푸는 화면으로 가는 링크는 쪽을 미리 받지 않는다(문항의 글이 모두 든 큰 쪽이다)", () => {
+  const links = grep(["app"], /<Link$/).map((hit) => {
+    const lines = readFileSync(path.join(ROOT, hit.file), "utf8").split("\n").slice(hit.line, hit.line + 2);
+    return { file: hit.file, href: lines[0].trim(), next: lines[1].trim() };
+  });
+  const big = links.filter(({ href }) => /sessionPath|cbtPath|readPath/.test(href));
+  expect(big.map(({ file, href }) => `${file}: ${href}`)).toEqual([
+    "app/[exam]/[year]/[session]/cbt/page.tsx: href={readPath}",
+    "app/[exam]/[year]/[session]/page.tsx: href={cbtPath(round, session)}",
+    "app/[exam]/[year]/page.tsx: href={cbtPath(round, session)}",
+    "app/[exam]/[year]/page.tsx: href={sessionPath(round, session)}",
+  ]);
+  expect(big.map(({ next }) => next)).toEqual(big.map(() => "prefetch={false}"));
 });
