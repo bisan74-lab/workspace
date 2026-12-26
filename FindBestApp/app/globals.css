@@ -102,16 +102,21 @@ mi {
  * 그림자를 1px 안쪽에 두는 까닭: 칸의 자리가 소수점 픽셀이면 덮개 밖으로 그림자가 새어 수식 옆에 세로줄(절댓값처럼 보인다)이 생긴다.
  * 덮개가 그림자보다 많이 넓으면 조금만 넘친 칸에서 가려진 쪽의 그림자까지 덮는다. 그림자를 겨우 덮는 폭으로 둔다.
  */
-.scroll-cue {
+.scroll-cue,
+article .whitespace-nowrap {
   --cue-cover: var(--color-white);
   --cue-shade: rgb(0 0 0 / 0.45);
   --cue-cover-left: calc(0.75rem + 2px);
   --cue-cover-right: calc(0.75rem + 2px);
-  background:
+  --cue-background:
     linear-gradient(var(--cue-cover), var(--cue-cover)) left / var(--cue-cover-left) 100% no-repeat local,
     linear-gradient(var(--cue-cover), var(--cue-cover)) right / var(--cue-cover-right) 100% no-repeat local,
     linear-gradient(to right, var(--cue-shade), transparent) left 1px center / 0.75rem calc(100% - 2px) no-repeat scroll,
     linear-gradient(to left, var(--cue-shade), transparent) right 1px center / 0.75rem calc(100% - 2px) no-repeat scroll;
+}
+
+.scroll-cue {
+  background: var(--cue-background);
 }
 
 /*
@@ -140,7 +145,8 @@ mi {
 }
 
 @media (prefers-color-scheme: dark) {
-  .scroll-cue {
+  .scroll-cue,
+  article .whitespace-nowrap {
     --cue-cover: var(--color-neutral-950);
     --cue-shade: rgb(255 255 255 / 0.45);
   }
@@ -161,4 +167,56 @@ mi {
 /* 문항 쪽 아래의 링크. 글이 두 줄로 꺾여도 가운데 놓는다. */
 nav[aria-label="문항 이동"] > a {
   text-align: center;
+}
+
+/*
+ * 글자를 크게 키워 문항의 칸이 좁아지면, 앞뒤 글자와 묶은 짧은 수식(`rich-text.tsx`)도 칸보다 넓을 수 있다. 그때만 묶음이 제 칸 안에서 밀린다.
+ * 10.75em: 잰 문항의 폭이 넘침이 있는 글자 200%에서는 10.69em까지(가로 390), 없는 130·150%에서는 10.83em부터(가로 320의 교시 쪽)라 그 사이로 정했다.
+ * 이미 밀리는 칸 안의 것은 그 칸이 민다. 그림자는 `.scroll-cue`와 같다.
+ */
+article {
+  container-type: inline-size;
+}
+
+@container (width < 10.75em) {
+  span.whitespace-nowrap:has(> math):not(.scroll-cue *) {
+    display: inline-flex;
+    align-items: baseline;
+    max-width: calc(100% + 0.125rem);
+    overflow-x: auto;
+    /* 밀리는 칸은 위아래와 오른쪽도 자른다. 지수와 분수, 기울인 끝 글자가 잘리지 않게 안쪽 여백을 두고 바깥 여백으로 되돌린다. */
+    margin-block: -0.3125rem;
+    margin-inline-end: -0.125rem;
+    padding-block: 0.3125rem;
+    padding-inline-end: 0.125rem;
+    background: var(--cue-background);
+  }
+}
+
+@supports (animation-timeline: scroll(self inline)) {
+  @container (width < 10.75em) {
+    span.whitespace-nowrap:has(> math):not(.scroll-cue *) {
+      animation: scroll-cue linear both;
+      animation-timeline: scroll(self inline);
+    }
+  }
+}
+
+/*
+ * 식 하나인 보기는 번호 옆에 들어가지 않으면 번호 아래로 내려간다. 글이 섞인 보기는 끊기지 않는 가장 긴 조각으로 잰다.
+ * 위보다 넓은 11.5em: 가로 393~412에 글자 200%(10.8~11.4em)에서도 번호 옆의 식이 테두리를 넘는다. 내려가면 밀지 않아도 다 들어간다.
+ */
+@container (width < 11.5em) {
+  article :is(label, li):has(> span > span.whitespace-nowrap:only-child > math) {
+    flex-wrap: wrap;
+
+    & > span:last-child {
+      flex: 1 1 min-content;
+    }
+  }
+}
+
+/* 회차 쪽의 `시간 · 문항 수`. 글자를 크게 키워 한 줄에 들어가지 않으면 꺾인다. */
+[aria-labelledby="sessions-heading"] ol > li > div > p {
+  flex-wrap: wrap;
 }
