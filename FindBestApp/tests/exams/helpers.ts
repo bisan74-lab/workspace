@@ -10,7 +10,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { EXAMS_DIR_ENV } from "@/lib/exams";
-import type { Question } from "@/lib/content";
+import type { Question, SessionFile } from "@/lib/content";
 import { type Draft, FIXTURES, readJson, ROOT } from "../content/helpers";
 
 // 읽기 계층과 화면 테스트가 같이 쓰는 것: 지어낸 회차 폴더 만들기, 읽을 폴더 바꾸기.
@@ -24,6 +24,17 @@ export const EXAM_ID = "gongin";
 
 /** 지어낸 문항들. 실제 자료에 없거나 드문 꼴을 모았다(W-2a 수용 기준 5). */
 export const RENDER_CASES = readJson(path.join(FIXTURES, "render-cases.json")) as Question[];
+
+/** 저장소에 있는 교시 파일 전부(잠긴 회차도). 공개 묶음에서는 무료 회차의 것뿐이다. */
+export function realSessionFiles(): { name: string; file: SessionFile }[] {
+  return readdirSync(REAL_EXAMS_DIR, { recursive: true, encoding: "utf8" })
+    .filter((name) => /^\d+-\d+\.json$/.test(path.basename(name)))
+    .sort()
+    .map((name) => ({
+      name: name.replace(/\.json$/, ""),
+      file: readJson(path.join(REAL_EXAMS_DIR, name)) as SessionFile,
+    }));
+}
 
 /** 운영체제의 임시 폴더에 테스트 파일 하나가 쓸 폴더를 만든다. 지우는 일은 `removeDir`. */
 export function makeTempRoot(name: string): string {

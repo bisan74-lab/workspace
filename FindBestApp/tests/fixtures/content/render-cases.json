@@ -577,5 +577,55 @@
       "넷",
       "다섯"
     ]
+  },
+  {
+    "number": 9,
+    "page": 2,
+    "verification": "independent",
+    "stem": "지어낸 문항이다. 큰 괄호가 든 식 $\\left(1+\\frac{r}{4}\\right)^{n}$과 표 너비 전체에 걸친 칸이 바르게 보이는지 묻는 것은?",
+    "blocks": [
+      {
+        "type": "table",
+        "headerRows": 1,
+        "headerCols": 1,
+        "rows": [
+          [
+            {
+              "text": "이름"
+            },
+            {
+              "text": "낮"
+            },
+            {
+              "text": "밤"
+            }
+          ],
+          [
+            {
+              "text": "가람"
+            },
+            {
+              "text": "1"
+            },
+            {
+              "text": "$\\left(\\frac{x}{2}\\right)^{2}$"
+            }
+          ],
+          [
+            {
+              "text": "* 두 값은 지어낸 것임 * 표 너비 전체에 걸친 칸임",
+              "colSpan": 3
+            }
+          ]
+        ]
+      }
+    ],
+    "choices": [
+      "$40{,}000\\times \\left \\{\\frac{\\left(x+\\frac{2.5}{7}\\right)^{3\\times 4}+y}{\\frac{a}{b}}\\right \\}$",
+      "$\\left \\{\\frac{\\frac{x}{7}}{2+\\left(y-\\frac{a}{b}\\right)^{-3}}\\right \\}-1$",
+      "$\\left(x+\\frac{2.5}{7}\\right)^{3\\times 4}$",
+      "$\\left \\{\\frac{a}{b}\\right \\}$의 값",
+      "$70{,}000{,}000\\times \\left \\{\\left(x+\\frac{2.5}{7}\\right)^{3\\times 4}-y\\right \\}\\times \\left(\\frac{a}{b}+\\frac{c}{d}\\right)^{12}$"
+    ]
   }
 ]

@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from "react";
-import { type MathNode, parseMath, roughWidth } from "./math-parser";
+import { type FenceShape, isTall, type MathNode, parseMath, roughWidth } from "./math-parser";
 import { ScrollArea } from "./scroll-area";
 
 // 수식 하나를 MathML 요소로 그린다. 수식을 그리는 곳은 모두 이 조각만 부른다
@@ -29,6 +29,24 @@ function element(node: MathNode, key: number): ReactNode {
       return createElement("mo", { key, ...OPERATOR_PROPS[node.role] }, node.text);
     case "row":
       return createElement("mrow", { key }, elements(node.children));
+    case "fence": {
+      const [open, close] = FENCE_TEXT[node.shape];
+      if (!node.children.some(isTall)) {
+        const plain = (text: string, side: string) =>
+          createElement("mo", { key: side, ...OPERATOR_PROPS.paren }, text);
+        return createElement("mrow", { key }, plain(open, "open"), elements(node.children), plain(close, "close"));
+      }
+      // 수식 글꼴이 없는 기기에서는 브라우저가 괄호를 늘이지 못한다. 글자는 자리만 두고 모양은 CSS가 그린다(app/globals.css).
+      const drawn = (text: string, side: "open" | "close") =>
+        createElement("mo", { key: side, stretchy: "false", ...NO_SPACE, className: `fence-${node.shape}-${side}` }, text);
+      return createElement(
+        "mrow",
+        { key, className: "fence" },
+        drawn(open, "open"),
+        elements(node.children),
+        drawn(close, "close"),
+      );
+    }
     case "fraction":
       return createElement("mfrac", { key }, elements([node.numerator, node.denominator]));
     case "script": {
@@ -49,6 +67,8 @@ const OPERATOR_PROPS: Record<Extract<MathNode, { type: "operator" }>["role"], Re
   comma: { separator: "true" },
   "digit-comma": NO_SPACE,
 };
+
+const FENCE_TEXT: Record<FenceShape, [open: string, close: string]> = { paren: ["(", ")"], brace: ["{", "}"] };
 
 /** `scrollLabel`을 주면 가로로 밀리는 칸에 넣는다. 받지 않는 명령이 있으면 던진다. */
 export function MathText({ tex, scrollLabel }: { tex: string; scrollLabel?: string }) {

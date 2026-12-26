@@ -30,6 +30,10 @@ function spokenNode(node: MathNode): string {
     }
     case "row":
       return spokenMath(node.children);
+    case "fence": {
+      const name = node.shape === "brace" ? "중괄호" : "괄호";
+      return `${name} 열고 ${spokenMath(node.children)} ${name} 닫고`;
+    }
     case "fraction":
       return `분수 시작 분자 ${spokenNode(node.numerator)} 분모 ${spokenNode(node.denominator)} 분수 끝`;
     case "script": {

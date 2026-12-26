@@ -43,7 +43,8 @@ export function TableView({ table, place }: { table: TableBody & { border?: fals
                 const content = <RichText text={cell.text} place={place} scrollMath={false} />;
                 const spans = { colSpan: cell.colSpan, rowSpan: cell.rowSpan };
                 const inHeaderRow = y < table.headerRows;
-                if (!inHeaderRow && starts[y][index] >= table.headerCols) {
+                // 이름표 열을 넘어 값의 열까지 걸친 칸(표 너비 전체에 걸친 칸 등)은 그 행의 이름표가 아니다.
+                if (!inHeaderRow && starts[y][index] + (cell.colSpan ?? 1) > table.headerCols) {
                   return (
                     <td key={index} {...spans} className={cellClass}>
                       {content}

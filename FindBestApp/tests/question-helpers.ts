@@ -79,6 +79,24 @@ function shownTexts(article: Element): [place: string, text: string][] {
   return found;
 }
 
+/**
+ * `expectSameText`와 같은 것을 견주되 글을 내지 않고 처음 다른 자리만 돌려준다(같으면 null).
+ * 잠긴 회차에 쓴다. 테스트의 실패 메시지로 그 글이 나가면 안 된다.
+ */
+export function differentPlace(article: Element, question: Question): string | null {
+  let shown: [place: string, text: string][];
+  try {
+    shown = shownTexts(article);
+  } catch {
+    // 던져진 것에 그려진 글이 들어 있을 수 있어 옮기지 않는다.
+    return "보기의 짜임이 다르다";
+  }
+  const expected = sourceTexts(question);
+  const at = expected.findIndex(([place, text], i) => shown[i]?.[0] !== place || shown[i][1] !== text);
+  if (at !== -1) return `${at + 1}번째 글(${expected[at][0]})이 다르다`;
+  return shown.length === expected.length ? null : `글이 ${expected.length}개여야 하는데 ${shown.length}개다`;
+}
+
 /** 그려진 문항의 글이 문항 데이터의 글과 한 글자도 다르지 않다. 견준 글의 수를 돌려준다. */
 export function expectSameText(article: Element, question: Question): number {
   const expected = sourceTexts(question);

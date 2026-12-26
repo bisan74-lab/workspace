@@ -3568,3 +3568,282 @@ curl -sSL -A '<일반 브라우저 User-Agent>' -G 'https://www.q-net.or.kr/crf0
 ### 돌린 명령
 
 `/tmp`의 스크래치 `w2c-an/`에서 돌렸고 저장소에는 넣지 않았다: `NEXT_TELEMETRY_DISABLED=1 nice -n 10 npx next build`, `npx next start -p 4961`, `node t/a.mjs`(화면 다섯 길), `t/b.mjs`(마우스 단추, Audits, 스크롤, 앞 쪽이 없는 탭), `t/c.mjs`(건너뛸 기록), `t/d.mjs`(결과 화면의 스크롤).
+
+## 배포 순서의 추정을 문서로 확인한 것 (W-9a 분석)
+
+(확인 2026-12-25. backlog W-9의 순서 표에 대한 답이다. **문서**(공식 문서의 원문), **해석**, **확인 못 함**을 가른다. 가입·배포·Vercel CLI 실행·빌드는 하지 않았으므로 "돌려 봤다"는 것은 하나도 없다. 주소 앞의 `V/`는 `https://vercel.com/docs/`다. 끝에 `(요약)`이 붙은 인용은 WebFetch가 쪽 전체를 주지 않고 골라 준 문장이라, 돈이나 계약에 쓰기 전에 원문을 다시 본다.)
+
+### 먼저 알릴 것(예상과 달랐던 것)
+
+1. **새 프로젝트의 첫 배포는 언제나 정식(production) 배포다.** `--prod`를 빼도 같다. `<프로젝트>.vercel.app`은 기본 보호에서 누구에게나 열리고 Vercel이 `noindex`를 붙여 주지도 않는다. 표의 차례 6부터 이미 공개된 상태다(색인만 우리 코드가 막는다).
+2. **배포마다 나오는 고유 주소는 반대로 로그인해야 열린다.** 차례 7의 `curl`을 고유 주소에 하면 로그인 화면을 보게 된다.
+3. **Pro는 유료 관측 기능(Observability Plus)이 켜진 채로 시작한다.** 이벤트 100만 개에 $1.20이다.
+4. **지출 한도를 정하는 것만으로는 멈추지 않는다.** "Pause production deployments"를 따로 켜야 하고, 걸리면 사이트가 503이 된다.
+5. **함수의 기본 지역은 미국 워싱턴이다.** 서울(`icn1`)은 우리가 정해야 한다.
+6. **`vercel env add`로 넣는 정식 환경 변수는 기본이 Secret이다.** Secret은 다시 읽을 수 없어 이 기기의 빌드에 값이 오지 않을 수 있다. `SITE_URL`은 `--type config`로 넣는다.
+
+### ① 명령의 차례, 필요한 것, 올라가는 것과 남는 것
+
+**문서**
+- `To deploy a locally built Next.js app or another Vercel project, run vercel build followed by vercel deploy --prebuilt.` `First, run vercel pull to download the project's settings and environment variables, then build` (`V/cli/deploying-from-cli`)
+- 정식 배포의 차례로 문서가 드는 것: `vercel pull --yes --environment=production` → `vercel build --prod` → `vercel deploy --prebuilt --prod` (같은 쪽).
+- `The first deployment of a new project is always a production deployment, even when you omit --prod.` (`V/cli/deploy`) 첫 배포는 `Production` 환경 변수로 빌드한다. 실패한 첫 배포도 첫 배포로 친다(`V/deployments/environments`).
+- `Once set up, a new .vercel directory is added to your directory. The .vercel/project.json file contains the orgId and projectId` (`V/cli/project-linking`). `vercel link --yes`는 폴더 이름을 프로젝트 이름으로 쓴다(`V/cli/link`). 프로젝트 이름은 `vercel.app` 주소에 들어간다(`V/deployments/generated-urls`).
+- 올라가는 것: `Vercel receives the build output and not your source code.` (`V/cli/deploying-from-cli`)
+- 함수 폴더(`.func`) 안의 파일: `Private files may safely be placed within this directory because they will not be directly accessible to end-users.` 반대로 `.vercel/output/static`은 `publicly accessible`이다(`V/build-output-api/primitives`).
+- 이 기기에 남는 것: 저장소의 `.vercel/`(설정, `.vercel/.env.<환경>.local`, `output/`. `V/cli/pull`)과 로그인 정보. 리눅스는 `~/.local/share/com.vercel.cli`이고 `auth.json`에 대해 `it allows an attacker to gain access to your provider accounts`라고 적는다(`V/project-configuration/global-configuration`).
+- CLI의 한도: 올리는 원본 1GB(Pro), 파일 15,000개. 넘으면 `--archive=tgz`(`V/limits`, 요약).
+- CLI는 사용 기록을 보낸다. 갑자기 죽을 때의 보고에는 `your user ID, name, username, email address`가 들 수 있다. `VERCEL_TELEMETRY_DISABLED=1`로 끈다(`V/cli/about-telemetry`).
+- CLI는 이 폴더의 Git 정보를 읽는다: `The CLI reads Git metadata from the local checkout.` (`V/cli/deploy`)
+- `When the CLI detects that it is running under an agent, non-interactive mode is the default.` (`V/cli/global-options`)
+
+**해석**
+- 로그인은 사용자가 한 번 한다. 토큰을 따로 만들 까닭은 없다(CI에서 쓰는 길이다).
+- `.vercel/`을 `.gitignore`에 넣는 일은 `vercel link`보다 **먼저** 한다. `.env*` 규칙은 `.vercel/output`의 잠긴 회차를 막지 못한다.
+- 올리기 전에 `.vercel/output/static`에 잠긴 회차의 글이 0개인지 센다. 이 폴더는 모두에게 열린다.
+
+**확인 못 함** 읽은 문서에서 `vercel link`가 `.gitignore`를 스스로 고친다는 문장은 찾지 못했다. Git 정보에 커밋한 사람의 메일이 들어가는지도 적혀 있지 않다(이 저장소의 커밋에는 개인 메일이 있다).
+
+### ② 환경 변수: 빌드 때와 띄울 때
+
+**문서**
+- `vercel build operates on a local copy of environment variables and Project settings that are saved under .vercel/` (`V/cli/env`). `--prod`가 없으면 Preview 값을 쓴다(`V/cli/build`).
+- `Adding metadata at upload time cannot change values already embedded in build output.` (`V/cli/deploy`)
+- 띄운 뒤: `Existing deployments keep their original values, even when a function reads the variable at runtime.` 바꾸면 다시 배포해야 한다(`V/environment-variables`).
+- `--prebuilt`에는 빌드 때 Vercel의 시스템 변수가 없다(`V/cli/deploy`). 우리 코드는 `VERCEL_*`를 읽지 않는다(`grep`으로 확인).
+- `vercel env add`의 기본값은 Production·Preview에서 `secret`이다. Secret은 `write-only after saving`이고, `vercel env pull`은 돌려받지 못한 값 자리에 `a placeholder`를 쓴다(`V/cli/env`, `V/environment-variables/sensitive-environment-variables`).
+
+**해석**
+
+| 변수 | 빌드에 필요한가 | 띄울 때 필요한가 | 넣는 법 |
+|---|---|---|---|
+| `SITE_URL` | 예. 굳은 쪽의 canonical·sitemap | 예. 요청 때 그리는 잠긴 쪽도 같은 함수를 부른다 | 프로젝트의 Production에 `--type config`. 명령 앞에만 붙이면 띄울 때는 비어 있다 |
+| `REPORT_EMAIL` | 예(굳은 쪽의 신고 링크) | 요청 때 그리는 쪽에서 쓰면 예 | 같다 |
+| `PASS_SECRET` | 아니오 | 예(판정은 요청 때) | 첫 공개에는 넣지 않는다. 뒤에 넣으면 다시 배포해야 먹는다 |
+
+**확인 못 함** `vercel pull`이 Secret을 어떻게 적는지(문서의 자리표 이야기는 `env pull`의 것이다). 자리표가 오면 `lib/site.ts`가 던져 빌드가 멈출 것이다(추정).
+
+### ③ `beforeFiles` rewrite와 요청 때 읽는 JSON
+
+**문서**
+- 빌드 결과의 `config.json`에 길 찾기 규칙(`routes`)이 들어가고, 규칙에는 차례(`handle: filesystem` 등)가 있다(`V/build-output-api/configuration`).
+- Next는 배포 어댑터에 `routing.beforeFiles`(`Rewrite routes checked before filesystem route matching`)를 넘긴다(`node_modules/next/dist/docs/app/api-reference/adapters/api-reference.md`, 16.5.3).
+- 함수가 쓰는 파일은 빌드가 추적해 묶는다. `Tracing can miss a file when your code computes its path at runtime` (`https://vercel.com/kb/guide/how-can-i-use-files-in-serverless-functions`, 요약)
+
+**확인 못 함** "`vercel build`가 `beforeFiles`를 그대로 옮긴다"고 잘라 적은 공식 문장은 찾지 못했다. 우리 경로는 실행할 때 정해지므로(`process.cwd()` + `readdir`) 추적이 빠뜨릴 수 있는 꼴이다. M-1a에서 Next의 추적 파일에 JSON 47개가 다 있는 것은 봤다.
+
+**그래서 할 일:** 올리기 전에 이 기기에서 본다. `.vercel/output/config.json`에 `/pass/`로 가는 규칙이 `"handle": "filesystem"`보다 앞에 있는지, 잠긴 쪽의 `.func` 안에 `content/exams`의 JSON이 모두 있는지. 둘 다 배포 없이 된다.
+
+**문서(Node 판)** Vercel은 26.x(기본)·24.x·22.x를 두고 `engines.node`를 따른다. 표에서 `>=22.0.0`은 `latest 26.x`가 된다(`V/functions/runtimes/node-js/node-js-versions`). **해석** 우리 값 `^22.22.2 || ^24.15.0 || >=26.0.0`은 26.x로 풀릴 수 있다. 이 기기는 22.23.2다. 이 꼴의 값은 표에 없어 **확인 못 함**. `.vc-config.json`의 `runtime`을 보면 안다.
+
+### ④ 돈
+
+**문서**
+- 월 $20에 `1 deploying team seat`와 `$20/month in usage credit`이 들었다. 쓰지 않은 크레딧은 그 달에 없어진다(`V/plans/pro-plan`).
+- 넘으면 멈추지 않고 쓴 만큼 더 낸다: `Once you exceed the monthly credit, Vercel switches your team to on-demand usage` (같은 쪽). 많이 쓰면 달이 끝나기 전에 `partial invoice`가 온다(`V/plans/pro-plan/billing`).
+- 전송은 따로다. Pro에 CDN 요청 월 100만 번과 1TB가 들었다. 한 달 전체가 이를 넘으면 `Vercel moves you to a higher tier at the start of the next cycle`이고 다음 단은 월 $20(요청 1,000만 번)이다. 하루 튀는 것으로는 오르지 않는다(`V/pricing/flat-rate-cdn`).
+- 서울의 값(세금 빼고. `V/pricing/regional-pricing/icn1`, `V/functions/usage-and-pricing`, `V/deployment-storage`, `V/observability/observability-plus`):
+
+| 것 | 값 |
+|---|---|
+| 함수 CPU | 시간당 $0.169 (워싱턴 $0.128) |
+| 함수 메모리 | GB-시간당 $0.014 (기본 2GB) |
+| 함수 호출 | 100만 번에 $0.60 |
+| Fast Origin Transfer | GB당 $0.24 |
+| ISR 읽기 / 쓰기 | 100만 단위에 $0.52 / $5.20 |
+| 배포 보관(결과, 함수 각각) | GB-월당 $0.10 |
+| Observability Plus | 이벤트 100만 개에 $1.20. 2026-04-03 뒤에 Pro가 된 팀은 `enabled by default` |
+
+- 지출 한도: `Setting a budget does not stop usage on its own.` 멈추려면 `Pause production deployments`를 켠다. 몇 분마다 보므로 그 사이의 것은 더 나온다. 팀 한도는 **크레딧을 넘은 뒤의 돈만** 센다. 자리(seat)와 추가 기능은 세지 않는다. 걸리면 방문자는 `503 DEPLOYMENT_PAUSED`를 보고, 한도를 올려도 저절로 풀리지 않아 `resume each project manually`다. 멈춘 동안에도 보관료는 나온다(`V/spend-management`).
+- 새 팀에는 $200의 **알림**이 걸려 있다(`V/plans/pro-plan`). 멈춤이 아니다.
+- 값은 달러이고 세금은 따로다. `Sales tax and VAT are only charged in jurisdictions where Vercel is registered to collect tax.` 2026-04-01부터 해외에서도 걷는다(`V/pricing/taxes`).
+- 카드로만, 달마다 낸다. 갱신 결제가 14일 안에 되지 않으면 모든 배포가 멈춘다. 새 구독의 첫 결제는 24시간 안이다(`V/plans/pro-plan/billing`).
+- 환불: `All fees are non-refundable, except as expressly stated otherwise in this Agreement or required by applicable law.` 자동으로 갱신된다(`https://vercel.com/legal/terms` 18.1, 요약).
+- 14일 시험 기간이 있다. 결제 수단을 넣어 두면 끝나자마자 청구가 시작된다(`V/plans/pro-plan/trials`).
+- 막힌 공격은 돈을 받지 않지만, 공격으로 보지 않은 봇의 요청은 받는다(`V/plans/pro-plan/billing`).
+
+**해석** 잠긴 쪽 100만 번을 그리는 값은 CPU 약 $4.0(M-1a의 86ms), 호출 $0.6, 메모리 약 $0.8(요청이 0.1초라고 칠 때)로 크레딧 안이다. 전송과 ISR은 셈에 넣지 않았다. 처음의 위험은 정상 방문이 아니라 봇과 켜진 추가 기능이다.
+
+**확인 못 함** 한국 주소에 부가세가 붙는지(문서에 나라 목록이 없다). CDN의 단이 오르는 돈이 지출 한도에 세어지는지. `--prebuilt` 배포에 빌드 시간이 얼마나 청구되는지(청구 시간은 `build and post-build time`이라고만 적는다).
+
+### ⑤ 함수의 지역
+
+**문서** `New projects default to Washington, D.C., USA (iad1)`. 정하는 법은 셋이다: 프로젝트 설정의 Function Regions, `vercel.json`의 `"regions": ["icn1"]`, `vercel deploy --regions icn1`. Pro는 셋까지 된다(`V/functions/configuring-functions/region`). `vercel.json`이 프로젝트 설정을 이긴다(`V/project-configuration/vercel-json`, 요약). 굳은 쪽은 지역과 상관없이 CDN에서 나간다(같은 쪽).
+
+**해석** `vercel.json`에 적는다. 저장소에 남고 사람이 화면에서 빠뜨리지 않는다. 배포한 뒤 `x-vercel-id` 응답 머리글이나 배포 요약에서 `icn1`을 본다. **확인 못 함** `--prebuilt`에서 `vercel.json`의 지역이 먹는지를 따로 적은 문장(빌드 결과의 함수 설정에 `regions` 칸은 있다).
+
+### ⑥ 도메인, `www`, 임시 주소
+
+**문서**
+- 프로젝트의 Settings > Domains에서 더하면 넣을 값을 보여 준다. 맨 도메인은 `A`, `www`는 프로젝트마다 다른 `CNAME`이다. 네임서버를 옮기지 않아도 된다(`V/domains/working-with-domains/add-a-domain`). 인증서는 DNS가 확인되면 저절로 나온다(`V/domains/set-up-custom-domain`).
+- 도메인을 이으면 `automatically applied to your latest production deployment`다. 한쪽에서 다른 쪽으로 넘기는 것은 도메인의 Edit > `Redirect to`에서 한다. Vercel은 `www`를 주된 주소로 권한다. 맨 도메인도 된다(`V/domains/working-with-domains/deploying-and-redirecting`).
+- `x-robots-tag: noindex`는 미리 보기, 고유 주소, `<프로젝트>-<팀>.vercel.app`에 붙는다. `the default project domain, such as my-app.vercel.app, or a custom domain`에는 붙지 않는다(`V/headers/response-headers`).
+- 두 주소가 같은 쪽을 내면: `Duplicate URLs don't automatically incur a search penalty, but they can split signals and make search engines choose a different canonical URL.` 그 호스트만 308로 넘기는 `vercel.json` 예가 있다(`V/routing/redirects`).
+- 새 프로젝트는 Standard Protection으로 시작한다. 정식 도메인은 열려 있고 나머지는 Vercel 로그인을 묻는다. 모든 주소를 막는 `All Deployments`도 Vercel 로그인 방식이면 추가 요금이 없다(`V/deployment-protection`).
+
+**해석** 우리 쪽은 canonical이 이미 `SITE_URL`을 가리켜 큰 해는 없다. 공개할 때 `<프로젝트>.vercel.app`을 도메인으로 308로 넘기면 깨끗하다. 주된 주소를 `www`로 할지는 `SITE_URL`을 넣기 **전에** 정한다. 공개 뒤에 바꾸면 canonical과 sitemap이 모두 바뀐다.
+
+### ⑦ 봇 차단과 `Yeti`
+
+**문서** `Bot Protection defaults to Off.` AI 봇 규칙도 `inactive by default`다. 켜더라도 `The ruleset excludes verified bots`이고, 확인된 봇의 목록에 `naverbot`(`also known as Yeti`)이 있다(`V/bot-management`, `V/vercel-firewall/vercel-waf/managed-rulesets`).
+
+**해석** 아무것도 켜지 않으면 막히지 않는다. 이름만 `Yeti`로 바꾼 `curl`은 확인된 봇이 아니다. 그 시험은 "이름으로 막는 규칙이 없다"까지만 보여 준다. `Attack Mode`는 모든 방문자를 시험하므로 평소에 켜지 않는다.
+
+### ⑧ 되돌리기
+
+**문서**
+- 화면의 Instant Rollback이나 `vercel rollback <배포>`로 한다. Pro는 정식 도메인을 가졌던 배포면 어느 것이든 된다. 다시 빌드하지 않고 도메인만 옮긴다(`V/instant-rollback`, `V/cli/rollback`).
+- 되돌리면 `Vercel turns off auto-assignment of production domains`다. 풀려면 `vercel promote <배포>`를 한다(`V/instant-rollback`).
+- 환경 변수도 그 배포의 옛값이다(같은 쪽). 정식 배포의 보관은 기본 30일이고, 최근 정식 배포 20개는 지나도 남는다(`V/deployment-retention`).
+
+**해석** ⓐ 되돌린 뒤 고친 판을 `--prod`로 올려도 도메인이 옮겨 가지 않을 수 있다. `vercel promote`까지 해야 끝이다. ⓑ **차례 6의 배포(`SITE_URL` 없음)로 되돌리면 모든 쪽이 `noindex`가 된다.** 되돌릴 자리는 `SITE_URL`이 있는 배포여야 한다. 첫 공개에는 그런 배포가 아직 없으므로, 그때 탈이 나면 고쳐서 다시 올린다.
+
+### ⑨ 검색에 올리는 소유 확인
+
+**문서** 구글: DNS 기록으로 할 수 있고, 도메인 속성은 DNS가 `the only way`다. `To stay verified, don't remove the DNS record from your provider, even after verification succeeds.` (`https://support.google.com/webmasters/answer/9008080`, 요약) 코드를 고치지 않아도 된다.
+
+**확인 못 함** 네이버: `searchadvisor.naver.com`은 이 도구로 열리지 않았다(`unable to fetch`). 다른 길로 돌아가지 않았다. 남이 쓴 안내(Wix, inblog)는 홈의 `<head>`에 넣는 태그를 말한다. **해석** 태그나 파일만 된다면 코드에 값을 넣고 다시 배포해야 한다. 사용자가 서치어드바이저에서 고를 수 있는 방법을 보고 알려 준다.
+
+### 등록자 정보 숨김
+
+**확인 못 함** 등록 기관마다 다르고, 도메인 조회를 하지 않기로 해 보지 않았다. **문서** Pro에 드는 첫해 무료 도메인은 16가지 끝(`.app`, `.co`, `.dev`, `.site` 등)뿐이고 `.com`과 `.kr`은 없다. 한 번 고르면 바꿀 수 없다(`V/domains/free-domain-with-pro`).
+
+### 권하는 명령(돌려 보지 않았다)
+
+```sh
+export VERCEL_TELEMETRY_DISABLED=1
+# 차례 6. .gitignore에 .vercel/이 있는 것을 먼저 본다. 이름은 vercel.app 주소에 보인다
+vercel link --yes --project <이름>
+vercel pull --yes --environment=production
+vercel build --prod
+vercel deploy --prebuilt --prod            # 첫 배포는 어차피 정식 배포다
+# 차례 10. SITE_URL은 Config로 넣는다(기본값 Secret이면 이 기기로 값이 오지 않을 수 있다)
+vercel env add SITE_URL --environment production --type config --value "https://<도메인>" --yes
+vercel pull --yes --environment=production
+vercel build --prod
+vercel deploy --prebuilt --prod --skip-domain   # 도메인은 아직 앞 배포를 가리킨다
+vercel curl <고유 주소>/                          # 고유 주소는 로그인으로 막혀 있다
+vercel promote <고유 주소>
+# 되돌리기
+vercel rollback <앞 배포>
+```
+
+`vercel curl`은 `V/deployments/environments`가 보호된 배포를 여는 길로 든 것이다. 고유 주소에는 Vercel이 `noindex` 머리글을 붙이므로, 색인 설정은 본문의 메타와 canonical로 본다.
+
+## 오류 신고 링크를 만들기 전에 확인한 것 (W-6 분석)
+
+(확인 2026-12-25~26. backlog W-6의 다섯 질문에 대한 답이다. **문서**(원문이나 소스를 읽음), **확인**(이 기기에서 돌려 봄), **해석**, **확인 못 함**을 가른다. 메일을 보내거나 가입하지 않았다. 실제 폰에서는 하나도 보지 않았다. 이 절은 법률 자문이 아니다.)
+
+### 먼저 알릴 것(예상과 달랐던 것)
+
+1. **안드로이드 크롬은 `mailto:`를 받을 앱이 없으면 화면에 아무것도 보이지 않는다.** 개발자 도구의 콘솔에만 경고가 남는다. 주소를 글로도 보여야 한다.
+2. **Google Play는 개인정보를 다루지 않는 앱에도 처리방침을 요구한다.** W-6을 만들지 않아도 A-1 전에는 처리방침 쪽이 있어야 한다.
+3. **개발자 도구는 `mailto:`를 누른 것도 요청으로 센다.** 기준 5의 "요청 0건"은 `mailto:`를 빼고 세야 한다.
+4. **지금 적힌 `REPORT_EMAIL` 검사는 `a#b@c.d`, `a%0Ab@c.d`, `@b`, `<a@b.c>`를 통과시킨다.** `#` 뒤가 잘리거나 주소가 깨진다.
+5. **다시 보기는 저장하지 않는 상태다**(`player.tsx`의 `Review`). 메일을 쓰는 동안 폰이 탭을 버리면 보던 문항이 아니라 결과 화면으로 열린다.
+
+### 질문 1. 메일 앱이 없을 때
+
+| 곳 | 보이는 것 | 근거 |
+|---|---|---|
+| 안드로이드 크롬, 받을 앱이 없음 | 아무것도 없다. 쪽은 그대로다 | **문서** 크로뮴 `main`의 소스. `ExternalNavigationHandler.handleUnresolvableIntent`가 `forNoOverride()`를 돌려주고, `InterceptNavigationDelegateImpl`이 `shouldBlockUnhandledExternalProtocolNavigation()`(크롬은 `true`)이면 `logBlockedNavigationToDevToolsConsole`만 부르고 이동을 버린다 |
+| iOS, Mail 앱이 없음 | 경고 글 | **문서** 애플 `If the Mail app is not installed, clicking a mailto URL displays an appropriate warning message to the user.`(2017-09-19에 고친 보관 문서다. 지금의 iOS에서 같은지는 확인 못 함) |
+| 앱은 있고 계정이 없음 | 확인 못 함 | 앱마다 다를 수 있다 |
+
+- **권고: 링크 옆에 주소를 고를 수 있는 글로 보인다. 복사 단추는 두지 않는다.** 까닭(**해석**): 글은 길게 눌러 복사할 수 있고 자바스크립트가 꺼져도 된다. 단추를 두면 자바스크립트, 실패했을 때의 글, 알림이 더 든다.
+- 주소만 복사한 사람의 메일에는 문항 이름이 없다. "문항 이름을 함께 적어 주세요"를 붙인다. 문항 이름은 문항 쪽의 제목에 있다.
+- **확인** 폭 200px에 글자 32px이면 긴 주소가 폭을 넘는다(620 > 200). 주소에는 아무 데서나 줄을 바꾸는 스타일(`wrap-anywhere`)이 필요하다.
+
+### 질문 2. TWA
+
+- **문서(소스)** 넘어간다고 읽힌다. TWA의 `CustomTabNavigationDelegate`가 바깥 앱으로 보내지 않는 것은 확인된 범위 안의 주소뿐이고(`isUrlInVerifiedScope`), `shouldDisableAllExternalIntents()`는 `false`다. 그 뒤는 크롬과 같은 `ExternalNavigationHandler`를 탄다. `mailto:`는 그 범위의 주소가 아니다(**해석**).
+- 손으로 눌러야 한다. 소스는 손짓 없이 시작한 이동을 묻는 쪽으로 보낸다(`REQUIRES_PROMPT`). 그냥 `<a href>`면 된다.
+- 받을 앱이 없으면 TWA에서도 아무것도 보이지 않는다(같은 길이다).
+- TWA의 공식 안내에는 `mailto:`에 관한 말이 없다(`developer.chrome.com/docs/android/trusted-web-activity/integration-guide`). 실제 기기는 A-1에서 본다.
+
+### 질문 3. 적는 법과 길이
+
+RFC 6068(`https://www.rfc-editor.org/rfc/rfc6068.txt`)의 원문:
+
+- 5절 `line breaks in the body of a message MUST be encoded with "%0D%0A"`. 제목 같은 다른 칸에는 `SHOULD NOT be used`.
+- 5절 `all spaces SHOULD be encoded as %20`. `+`는 빈칸과 가릴 수 없다고 적는다.
+- 2절 한글은 UTF-8로 바꾼 뒤 바이트마다 `%`로 적는다. HTML 안의 `&`는 `&amp;`로 적는다(React가 해 준다. **확인**).
+- 4절 만든 쪽은 `cannot expect the resolver of a URI to understand more than the "subject" header field and "body"`. 제목과 본문은 받는 쪽이 만들 수 있어야 한다(`MUST`).
+- 길이의 한도는 적혀 있지 않다.
+
+**확인** `encodeURIComponent`로 2026년 200문항의 주소를 만들었다: 639~642자, 200개 모두 되읽은 제목과 본문이 같고 ASCII만 있다. `URLSearchParams`는 빈칸을 `+`로 적으므로 쓰지 않는다. `encodeURI`는 `&`와 `#`을 남기므로 쓰지 않는다.
+
+길이:
+
+- **문서** 윈도의 옛 한도는 2,083자다(`INTERNET_MAX_URL_LENGTH`, `learn.microsoft.com/en-us/archive/blogs/ieinternals/url-length-limits`). Outlook의 링크 한도는 2,084자였다가 16116.10000판부터 8,192자다(`support.microsoft.com/office/…9346c0cd-06c8-4491-b5bf-0b91909c377d`. 메일 안의 링크에 관한 글이고 `mailto:`를 말한 것은 아니다). 크로뮴의 한도는 2MiB다(`url/url_constants.h`의 `kMaxURLChars`).
+- **권고** 2,000자를 넘지 않게 테스트로 막는다. 지금 꼴의 세 배가 넘는 여유다.
+
+본문을 버리는 앱: **확인 못 함.** 지금 판이 본문을 버린다고 적은 공식 문서는 찾지 못했다. 포럼에는 옛 Gmail 앱이 앱에서 부른 메일의 제목과 본문을 빠뜨렸다는 글과, iOS 14.6의 Mail이 `%0D%0A`를 `<BR>` 글자로 보였다는 글이 있다(검색 결과로만 봤다. 애플 포럼은 막혀 원문을 읽지 못했다). **그래서 문항 이름은 제목에도 본문에도 넣는다.** 줄바꿈이 깨져도 읽히게 줄마다 `문항:`·`식별자:`·`주소:`를 앞에 적는다.
+
+### 질문 4. 개인정보 처리방침
+
+**법 (해석. 확실하지 않다)**
+
+- **문서** 개인정보 보호법[시행 2026. 9. 11., 법률 제21445호] 제2조제5호: 개인정보처리자는 `업무를 목적으로 개인정보파일을 운용하기 위하여 스스로 또는 다른 사람을 통하여 개인정보를 처리하는 공공기관, 법인, 단체 및 개인 등`. 제4호: 개인정보파일은 `개인정보를 쉽게 검색할 수 있도록 일정한 규칙에 따라 체계적으로 배열하거나 구성한 개인정보의 집합물`.
+- **문서** 제30조제1항·제2항: 개인정보처리자는 처리방침을 정하고 공개해야 한다. 어기면 1천만원 이하의 과태료다(제75조제4항제8호). 제30조에는 규모가 작으면 뺀다는 말이 없다.
+- **해석** 개인도 처리자가 될 수 있고, 수익을 내려는 서비스의 제보를 받는 일은 업무다. 갈리는 곳은 메일함이 `개인정보파일`인가다. 보낸 사람으로 찾을 수 있으니 그렇다고 볼 여지가 크다. 메일함을 두고 답한 위원회의 해석은 찾지 못했다. **필요하다고 보고 준비하는 쪽이 안전하다.**
+- **해석** 답장에 쓰는 데 따로 동의를 받을 필요는 없어 보인다(제15조제1항제4호 `정보주체의 요청에 따른 조치`, 제6호 정당한 이익). 다 쓴 메일은 `지체 없이` 지워야 한다(제21조제1항).
+
+**적을 것** (제30조제1항, 시행령 제31조제1항[시행 2026. 11. 10.])
+
+| 칸 | 이 서비스에서 |
+|---|---|
+| 처리 목적 | 오류 제보의 확인과 답장 |
+| 처리하는 항목 | 메일 주소, 보낸 사람 이름, 메일에 적은 내용 |
+| 처리 및 보유 기간 | **사용자가 정한다** |
+| 파기절차와 방법 | 메일함과 휴지통에서 지운다 |
+| 정보주체의 권리와 행사방법 | 같은 메일로 열람·삭제를 요청 |
+| 보호책임자의 성명, 또는 부서의 명칭과 연락처 | **사용자가 정한다.** 소상공인은 따로 지정하지 않아도 되고 그때는 사업주가 책임자가 된다(법 제31조제1항·제2항, 시행령 제32조제1항) |
+| 안전성 확보 조치 | 메일 계정의 2단계 인증 등 실제로 하는 것만 |
+| 위탁, 국외 이전 | 메일 서비스가 정해져야 적는다. 법 제28조의8은 국외 `보관`도 이전으로 본다 |
+| 자동 수집 장치 | 해당할 때만. 광고 쿠키를 쓰면 적는다. 브라우저에만 두는 풀이 기록을 어떻게 적을지는 처리방침을 쓸 때 정한다 |
+
+공개하는 법: 홈페이지에 `지속적으로 게재`(시행령 제31조제2항).
+
+**스토어와 광고 (문서)**
+
+- **Google Play: 필요하다.** `All apps must post a privacy policy link in the designated field within Play Console, and a privacy policy link or text within the app itself.` `Apps that do not access any personal and sensitive user data must still submit a privacy policy.` 들어갈 것: 개발자 정보와 문의할 곳, 다루는 자료와 나눠 받는 곳, 안전한 처리, 보관과 삭제, `privacy policy`라는 이름, 스토어에 적힌 개발자나 앱의 이름. 누구나 여는 주소여야 하고 PDF는 안 된다(`https://support.google.com/googleplay/android-developer/answer/10144311?hl=en`).
+- **AdSense: 필요하다.** `Your privacy policy should include the following information`: 구글을 포함한 제3자가 쿠키로 광고를 낸다는 것, 광고 쿠키의 쓰임, 맞춤 광고를 끄는 곳(`https://support.google.com/adsense/answer/1348695?hl=en`). W-6만으로는 해당하지 않는다.
+
+**화면에 둘 한 줄**: `메일을 보내면 보낸 사람의 메일 주소가 이 사이트의 운영자에게 전해집니다.` 이 줄은 사실만 말한다. 처리방침을 대신하지 않는다.
+
+### 질문 5. 주소 수집을 줄이는 법
+
+- **문서** 개인이 덫 주소로 센 자료가 있다(`https://spencermortensen.com/articles/email-obfuscation/`, 2026-11-12에 고침). 누르는 링크에서 막은 비율(수집한 스패머 979): 그대로 0%, HTML 엔티티 99%, 퍼센트 인코딩 97%. 글로 적은 주소(스패머 1,042): 그대로 0%, 엔티티 96%, HTML 주석 99%, `display: none` 글자 끼우기 100%. 한 사람의 자료이고 되풀이해 확인한 것은 아니다.
+- **확인** 엔티티(`report&#64;example.test`)는 접근성 트리에 `report@example.test`로 나온다. 자바스크립트가 필요 없다.
+- **확인** React는 `@`를 그대로 내보낸다. 엔티티로 내려면 `dangerouslySetInnerHTML`이 필요하다. **해석** 푸는 화면은 주소를 브라우저 조각에 넘겨야 하므로 쪽 안의 스크립트 자료에 그대로 남는다. 문항 쪽만 가려도 효과가 작다.
+- **권고: 가리지 않는다.** 이 서비스만 쓰는 주소이고, 메일 서비스의 스팸 거름을 쓰고, 스팸이 많아지면 `REPORT_EMAIL`을 바꿔 다시 빌드한다. `[at]`으로 바꿔 적거나 그림으로 내는 길은 쓰지 않는다(손으로 고쳐 적어야 하거나 낭독기가 읽지 못한다).
+
+### 개발에 주는 뜻
+
+- 링크는 Next의 `Link`가 아니라 `<a href="mailto:…">`다. `target`을 두지 않는다.
+- **확인** 헤드리스 크로뮴에서 누르면 쪽의 주소가 그대로이고 서버에 온 요청은 0건이다. `beforeunload`는 울린다. 지금 `app/`과 `lib/`에는 그것을 듣는 코드가 없다. 앞으로 "나갈까요?"를 `beforeunload`로 만들면 이 링크에서도 뜬다.
+- 푸는 화면은 문항마다 링크를 서버에서 그려 넣지 않는다. 640자씩 80개면 약 51KB다. 받는 곳과 이름의 앞부분을 넘기고 보고 있는 번호로 하나만 만든다.
+- 문항 식별자의 번호에는 0을 붙이지 않는다(`gongin-2026-1-1-12`, `questionId`).
+- `REPORT_EMAIL`은 이 꼴만 받는다: `/^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/`. **확인** 위 4번의 네 값과 `a;b@c.d`, `한글@example.test`를 모두 거절한다.
+
+### 확인하지 못한 것
+
+- 실제 안드로이드·iOS·TWA·삼성 인터넷·카카오톡 안의 브라우저에서 누른 결과. 메일 앱에 계정이 없을 때의 화면.
+- Gmail·네이버 메일·iOS Mail의 지금 판이 제목, 본문, 줄바꿈을 그대로 채우는지.
+- 메일함이 `개인정보파일`인지에 관한 개인정보보호위원회의 해석. 위원회의 「개인정보 처리방침 작성지침」(2026년 4월 개정)은 기사 검색으로만 알았고 원문을 찾지 못했다.
+- 크로뮴의 소스는 `main`이다. 사용자의 크롬 판과 다를 수 있다.
+
+### 돌린 명령
+
+```sh
+# 문서: curl로 받아 태그만 지우고 읽었다. 크로뮴 소스는 아래 꼴로 받았다
+curl -s "https://chromium.googlesource.com/chromium/src/+/refs/heads/main/<경로>?format=TEXT" | base64 -d
+#  components/external_intents/android/java/src/org/chromium/components/external_intents/{ExternalNavigationHandler,InterceptNavigationDelegateImpl}.java
+#  chrome/android/java/src/org/chromium/chrome/browser/customtabs/CustomTabDelegateFactory.java
+#  chrome/android/java/src/org/chromium/chrome/browser/tab/InterceptNavigationDelegateClientImpl.java
+# 법: https://www.law.go.kr/LSW/lsInfoR.do?lsiSeq=283839&efYd=20260911&chrClsCd=010202&ancYnChk=0 (법), lsiSeq=291731&efYd=20261110 (시행령)
+node mailto.mjs    # 200문항의 주소 만들기, 길이, 되읽기, 주소 검사
+node react.mjs     # React가 href와 @를 내보내는 꼴
+node browser.mjs   # chromium_headless_shell-1255로 링크를 눌러 봄, 접근성 트리
+```

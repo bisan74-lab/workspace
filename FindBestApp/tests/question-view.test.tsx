@@ -102,6 +102,34 @@ describe("지어낸 예(render-cases.json)", () => {
     ]);
   });
 
+  test("이름표 열을 넘어 걸친 칸은 이름표가 아니고, 머리 행이나 이름표 열 안에서 합친 칸은 이름표다(C-2n)", () => {
+    const rows = [
+      [{ text: "제목", colSpan: 4 }],
+      [{ text: "가", colSpan: 2 }, { text: "1" }, { text: "2" }],
+      [{ text: "나" }, { text: "다" }, { text: "3" }, { text: "4" }],
+      [{ text: "라" }, { text: "이어진 값", colSpan: 3 }],
+      [{ text: "모두에 걸친 글", colSpan: 4 }],
+    ];
+    const article = show(made({ blocks: [{ type: "table", headerRows: 1, headerCols: 2, rows }] }));
+    const cells = Array.from(article.querySelectorAll("th, td"), (cell) => [
+      cell.textContent,
+      cell.tagName === "TH" ? cell.getAttribute("scope") : "td",
+    ]);
+    expect(cells).toEqual([
+      ["제목", "col"],
+      ["가", "row"],
+      ["1", "td"],
+      ["2", "td"],
+      ["나", "row"],
+      ["다", "row"],
+      ["3", "td"],
+      ["4", "td"],
+      ["라", "row"],
+      ["이어진 값", "td"],
+      ["모두에 걸친 글", "td"],
+    ]);
+  });
+
   test("머리 행 0·머리 열 0인 표에는 머리 칸이 없고, 8열 표는 열이 여덟이다", () => {
     const [plain, wide] = Array.from(show(byNumber(4)).querySelectorAll("table"));
     expect(plain.querySelectorAll("th")).toHaveLength(0);
