@@ -180,11 +180,12 @@ describe("SITE_URL", () => {
 });
 
 describe("색인 여부와 canonical", () => {
-  test("스위치의 기본값은 닫힘이다", () => {
-    expect(site.INDEX_QUESTION_PAGES).toBe(false);
+  test("스위치의 실제 값은 열림이다", () => {
+    expect(site.INDEX_QUESTION_PAGES).toBe(true);
   });
 
   test("닫힘: 여섯 쪽은 자기 주소가 canonical이고, 문항 쪽·푸는 화면·잠긴 회차 쪽·기록 쪽은 noindex이며 canonical이 없다", async () => {
+    flags.open = false;
     for (const address of SIX) expect([address, await seen(address)]).toEqual([address, INDEXED(address)]);
     const questions = questionPaths();
     expect(questions).toHaveLength(200);
@@ -214,6 +215,7 @@ describe("색인 여부와 canonical", () => {
 
 describe("sitemap과 robots", () => {
   test("닫힘: 여섯 주소뿐이고 canonical과 글자까지 같다. 주소 말고는 적지 않는다", async () => {
+    flags.open = false;
     expect(sitemap()).toEqual(SIX.map((address) => ({ url: `${U}${address}` })));
     for (const address of SIX) expect(sitemapUrls()).toContain((await seen(address)).canonical);
   });
@@ -275,6 +277,7 @@ describe("위치 표시와 구조화 데이터", () => {
   });
 
   test("색인되지 않는 쪽에는 위치 표시만 있다", async () => {
+    flags.open = false;
     for (const address of [`${SESSIONS[0]}/12`, "/gongin/2025", "/gongin/record"]) {
       expect([address, await trail(address)]).toMatchObject([address, { navs: 1, data: [] }]);
     }
@@ -318,6 +321,7 @@ test("제목과 설명: 색인되는 여섯 쪽과 문항 쪽 200개가 저마�
 });
 
 test("교시 이름을 쓰지 않는 해: 주소가 다섯이고 위치 표시와 구조화 데이터에 `1교시`가 없다", async () => {
+  flags.open = false;
   setExamsDir(makeInventedRound(path.join(root, "2016")));
   const paths = ["/", `/${EXAM_ID}`, "/gongin/2016", "/gongin/2016/1-1", "/gongin/2016/2-1"];
   expect(indexedPaths()).toEqual(paths);

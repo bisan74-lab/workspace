@@ -3847,3 +3847,176 @@ node mailto.mjs    # 200문항의 주소 만들기, 길이, 되읽기, 주소 �
 node react.mjs     # React가 href와 @를 내보내는 꼴
 node browser.mjs   # chromium_headless_shell-1255로 링크를 눌러 봄, 접근성 트리
 ```
+
+## 설치와 오프라인을 만들기 전에 확인한 것 (W-7 분석)
+
+(2026-12-26. 저장소 커밋 `f20a772`, Next 16.5.3. 줄마다 **문서**(공식 문서를 읽음), **소스**(크로뮴·Bubblewrap의 `main`을 읽음), **확인**(돌려 봄), **해석**, **확인 못 함**을 가른다. 주소는 모두 2026-12-26에 읽었다. 실제 휴대폰은 쓰지 않았다.)
+
+### 먼저 알릴 것(예상과 달랐던 것)
+
+1. **서비스 워커는 설치에는 필요 없지만 TWA에는 사실상 필요하다.** 크롬 문서는 TWA 안에서 끊긴 채 쪽을 열지 못하거나 404·5xx가 나면 안드로이드 앱이 죽는다고 적는다. W-7b를 A-1 **뒤로** 미루면 안 된다. A-1 **앞**까지는 미뤄도 된다.
+2. **TWA에서는 404도 앱을 죽인다(문서).** 잠긴 주소를 404로 두지 않고 200의 안내로 바꾸는 M-2가 A-1에도 필요하다.
+3. **이 기기의 헤드리스 크롬으로는 설치되는지 볼 수 없다.** CDP `Page.getInstallabilityErrors`가 manifest가 없는 쪽에서도 빈 배열을 냈다(**확인**). 빈 배열을 통과의 근거로 쓰지 않는다.
+4. **아이폰에서 홈 화면에 더한 앱은 사파리와 저장이 갈린다(문서).** 사파리에서 푼 기록은 앱에서 보이지 않는다.
+5. **`Cache-Control: no-store`는 서비스 워커의 캐시를 막지 못한다(문서, 확인).** 잠긴 쪽을 검사 없이 저장하니 잠긴 글이 캐시에 남았다.
+6. **되돌리기 배포로는 서비스 워커가 사라지지 않는다(문서, 확인).** `/sw.js`가 404가 되어도 앞의 워커가 계속 산다.
+
+### 질문 1. 설치되는 조건
+
+| | manifest | 아이콘 | 서비스 워커 |
+|---|---|---|---|
+| 크롬 데스크톱 | `name`이나 `short_name`, `start_url`, `display`(`standalone` 등), `prefer_related_applications`가 없거나 `false` | 192px와 512px | 필요 없다 |
+| 크롬 안드로이드 | 위와 같다(문서). 소스는 더 느슨하다 | 위와 같다 | 필요 없다 |
+| iOS 사파리 | 없어도 된다. 있으면 쓴다 | `apple-touch-icon` | 필요 없다 |
+| TWA(A-1) | 있어야 한다 | 512px 이상. maskable은 선택 | 끊김을 받아 낼 것이 있어야 한다 |
+
+- **문서** `https://web.dev/articles/install-criteria`(2024-09-19 갱신): `icons - must include a 192px and a 512px icon`. HTTPS, 한 번 이상 누르기, 30초 이상 보기도 든다. 서비스 워커는 조건에 없다. MDN(`…/Progressive_web_apps/Guides/Making_PWAs_installable`)도 같은 칸을 들고 서비스 워커는 `not a requirement`라고 적는다.
+- **문서** `https://developer.chrome.com/blog/update-install-criteria`(2023-12-05 갱신): `we have removed the requirement to have a service worker that implements the fetch() method for installation from the menu, since version 108 on mobile and 112 on Desktop.` 같은 글은 설치를 권하는 창에는 `still requires the presence of a fetch() handler`라고 적는다.
+- **소스** 지금의 크로뮴은 다르다. `components/webapps/browser/`의 `installable/installable_evaluator.cc`, `installable/installable_logging.cc`, `banners/app_banner_manager.cc`에 서비스 워커를 보는 코드도 오류 이름도 없다. **해석** 위 2023년의 예외도 지금은 없는 것으로 읽힌다. 실제 기기로는 보지 않았다.
+- **소스** 아이콘의 실제 하한은 `purpose`가 `any`인 144px다(`kMinimumPrimaryIconSizeInPx`). 안드로이드는 `kImplicitManifestFieldsHTML`, 데스크톱은 `kValidManifestWithIcons`로 본다. 문서의 192·512를 따른다.
+- **문서** maskable(`https://web.dev/articles/maskable-icon`): 중요한 것은 가운데 원 안에 둔다. 원의 반지름은 아이콘 너비의 40%다. `any maskable`을 한 파일에 함께 적는 것은 권하지 않는다. 파일을 따로 만든다.
+- **문서** iOS·iPadOS 26(`https://webkit.org/blog/17333/webkit-features-in-safari-26-0/`): `By default, every website added to the Home Screen opens as a web app.` `Home Screen web apps on iOS and iPadOS never required Service Workers`. 26 전에는 manifest의 `display`나 meta가 있어야 앱처럼 열렸다.
+- **문서** iOS의 저장(`https://webkit.org/tracking-prevention/`): `the website data of home screen web applications is kept isolated from Safari`. 7일 삭제에서는 빠진다. **해석** 이용권 쿠키와 로그인도 앱에서 다시 해야 할 수 있다(M-3에서 본다).
+- **문서** 끊긴 때 크롬 안드로이드의 설치된 앱은 109부터 기본 안내 쪽을 스스로 보인다(`https://developer.chrome.com/blog/default-offline`).
+
+**TWA가 더 요구하는 것**
+- **문서** `https://developer.chrome.com/docs/android/trusted-web-activity/whats-new`: 앱이 죽지 않으려면 셋을 다루라고 한다. `Failure to verify digital asset links at application launch`, `Failure to return HTTP 200 for an offline network resource request`, `Return of an HTTP 404 or 5xx error in the application.` 뒤의 둘은 서비스 워커로 다룰 수 있다고 적는다.
+- **문서** `https://blog.chromium.org/2020/06/changes-to-quality-criteria-for-pwas.html`: 대상은 `the main document`의 요청이다. 설치 조건을 채우고, 시작 주소의 Lighthouse 성능 점수가 80이어야 한다고도 적는다.
+- **소스** 앱 쪽 도움 라이브러리(android-browser-helper)의 `QualityEnforcer.java`는 브라우저가 알리면 `RuntimeException`을 던지고, `LauncherActivity`가 지금도 그것을 쓴다. **확인 못 함** 그 알림을 보내는 크롬 쪽 코드는 짐작한 자리 넷에 없었다. 지금의 크롬이 실제로 앱을 죽이는지는 기기로 봐야 안다. 문서대로 준비한다.
+- **문서** 처음 켤 때 끊겨 있으면 서비스 워커가 아직 없어 도움이 되지 않는다. 앱 쪽 안내 화면이 따로 필요하다(`…/trusted-web-activity/offline-first`). A-1의 일이다.
+- **소스** Bubblewrap은 512px 이상의 아이콘을 찾고(`MIN_ICON_SIZE = 512`), 앱 이름은 `short_name`을 쓴다. `short_name`이 없으면 `name`의 앞 12자다. `기출한판`은 4자다.
+
+### 질문 2. 아이콘을 만드는 길
+
+**확인** 새 의존성 없이 된다. `node_modules/sharp`(0.35.6, Apache-2.0)가 Next의 선택 의존성으로 이미 있고, SVG의 한글도 그린다. 이 기기에 `rsvg-convert`, ImageMagick, Inkscape는 없다. 192·512·maskable 512·apple 180·`favicon.ico`(16·32·48)를 만들어 눈으로 봤다. PNG는 2~7KB다. ICO는 PNG를 담는 꼴이라 머리만 직접 적으면 된다.
+
+- maskable의 글자에서 가운데로부터 가장 먼 점은 164px이고 안전한 원의 반지름은 204.8px다(512 기준).
+- 두 글자 `기출`은 32px까지 읽히고 16px에서는 뭉갠다. 작은 크기는 `기` 한 글자가 낫다(**해석**).
+- **해석** 만든 그림을 커밋하고, 빌드할 때 그리지 않는다. 글꼴이 없는 기기에서는 다른 글꼴로 조용히 바뀐다. `sharp`는 `package.json`에 없으므로 저장소의 코드가 가져다 쓰지 않는다.
+- **글꼴의 조건.** 쓴 것은 Noto Sans KR이다. **확인** 파일의 이름표에 `licensed under the SIL Open Font License, Version 1.1`이 있다. **문서** OFL FAQ 1.1(`https://openfontlicense.org/ofl-faq/`): 로고 등 그림에 써도 되고 `No additional license or permission is required`. 1.1.1: 그림에 조건이 이어지지 않는다. 1.1.2: 표시도 필요 없다. 글꼴 파일을 싣는 것은 다른 조건이다. 이 기기의 나눔고딕 파일에는 이용 허락이 적혀 있지 않아 쓰지 않았다.
+- **문서** 구글 검색의 파비콘은 정사각형이고 48x48px보다 큰 것을 권하며, 주소가 자주 바뀌지 않아야 한다(`https://developers.google.com/search/docs/appearance/favicon-in-search`). 그래서 ICO에 96px도 넣는다(96은 만들어 보지 않았다).
+- **문서** Next: `app/favicon.ico`, `app/apple-icon.png`, `app/manifest.ts`를 두면 `<head>`의 태그가 저절로 붙는다. `favicon`은 코드로 만들 수 없다. manifest가 가리킬 그림은 주소가 바뀌지 않게 `public/`에 둔다(**해석**).
+
+### 질문 3. 오프라인
+
+**가장 작은 꼴(확인. 시제품을 이미 빌드된 사본 `int14`에서 돌렸다).** 두 부분이다. `public/sw.js`(1.6KB)는 **아무 문항도 저장하지 않고** 꺼내기만 한다. 저장은 쪽의 "받아 두기" 단추가 한다.
+
+| 요청 | 워커가 하는 일 |
+|---|---|
+| 쪽을 여는 요청(`mode: "navigate"`) | 늘 서버에 먼저 묻는다. 끊겼으면 받아 둔 쪽, 없으면 안내 쪽 |
+| `/_next/static/…` | 받아 둔 것이 있으면 그것, 없으면 서버 |
+| 그 밖(RSC, `answers.json`, POST) | 건드리지 않는다 |
+
+받아 두기: 쪽의 HTML을 쿠키 없이 받고, 그 안의 `/_next/static/` 주소를 모두 모아, 교시마다 하나인 묶음(`saved:<주소>`)에 함께 둔다.
+
+**확인한 것**(헤드리스 크롬, 앞에 둔 중계 서버가 연결을 끊음)
+- 끊긴 채 받은 교시를 열어 시작하고 답을 골랐다. 새로 고쳐도 이어졌다. 콘솔 오류 0건.
+- 받지 않은 쪽과, 받은 쪽에서 링크로 간 교시 쪽은 안내 쪽이 됐다.
+- 저장 공간은 1차 1교시 하나에 1,618,762바이트였다. HTML은 세 교시가 974,898 / 958,667 / 523,271바이트다. **해석** 셋이면 약 4.4MB다. 한도는 크롬과 사파리가 디스크의 약 60%라 문제가 되지 않는다(**문서**, MDN `Storage_quotas_and_eviction_criteria`).
+- **채점.** 끊긴 채 제출하면 지금 있는 글 "정답을 받지 못해 채점하지 못했습니다…"가 나왔다. 연결한 뒤 "다시 채점"을 누르니 채점됐다. 정답은 캐시에 없다. **그래서 정답을 미리 받지 않아도 되고 W-3a 기준 3이 그대로다.**
+- **새 배포.** 연결돼 있으면 새 HTML이 왔다. 끊기면 옛 HTML과 옛 조각이 짝으로 열렸다. 한 묶음에 함께 두므로 섞이지 않는다. 새 배포가 옛 조각을 지운 것처럼 해도(404) 열렸다.
+- 서버가 503이면 받아 둔 쪽이 열렸고 묶음도 남았다.
+
+**해석** 옛 묶음을 새것으로 바꾸는 때는 연결된 채 그 쪽을 연 때다. 문항을 고친 뒤에도 받은 사람은 다시 열기 전까지 옛 글을 본다. 받은 날을 화면에 적는다.
+
+**지워지는 때.** 단추로 지우기(`caches.delete`), 브라우저의 사이트 자료 지우기. **문서** 사파리는 7일 규칙에 `Service Worker registrations and cache`를 넣는다(홈 화면 앱은 빼 준다). "받아 둠"은 늘 캐시를 보고 말한다.
+
+**직접 쓰기와 라이브러리**
+
+| | 더해지는 것 | 견줌 |
+|---|---|---|
+| 직접 쓰기(권고) | 0개, 1.6KB | 저장하는 것이 한 곳뿐이라 잠긴 글이 남지 않음을 읽어서 안다 |
+| Serwist(Next 문서가 드는 예) | `@serwist/turbopack` 9.6.0의 의존성 9개(`@swc/core`, `zod` 등)와 `esbuild` | 미리 받기와 저장 규칙이 많다. 우리는 거의 쓰지 않는다 |
+| Workbox | `workbox-build` 7.4.1의 의존성 약 40개(`rollup`, `@babel/core` 등) | 위와 같다 |
+
+의존성은 `registry.npmjs.org/<이름>/latest`에서 봤다. 설치하지 않았다. **문서** Next의 `experimental.useOffline`은 새로 고침을 돕지 못한다: `A full page reload while offline still fails`(`guides/offline-support.md`).
+
+**문서** Next 16.3부터 Turbopack이 워커를 묶어 준다(`guides/migrating/turbopack.md`). 그러면 주소가 `/_next/static/service-worker/…`가 된다. **해석** 끄는 워커를 같은 주소에 올려야 하므로 고정 주소 `public/sw.js`를 쓴다. `next start`는 이 파일을 `Cache-Control: public, max-age=0`으로 냈다(**확인**).
+
+### 질문 4. 잠긴 회차가 캐시에 남지 않게 하는 법
+
+**문서** MDN `Cache`: `The caching API doesn't honor HTTP caching headers.` 그래서 `no-store`만으로는 막지 못한다. 주소도 무료 회차와 같은 꼴이라 주소로 가르면 2027년에 어긋난다. 막는 것을 겹으로 둔다.
+
+1. **워커에 저장하는 코드가 없다.** 본 것이 저절로 남는 길이 없다. **확인** 이용권 쿠키로 잠긴 쪽을 본 뒤 캐시에 그 글이 0건이다.
+2. **받아 두기는 쿠키 없이 받는다**(`credentials: "omit"`). 이용권이 있는 사람이 눌러도 서버는 모르는 사람으로 보고 거절한다. **확인** 404가 와서 저장하지 않았다.
+3. **응답을 보고 거른다.** 200이 아니거나, 다른 주소로 넘어갔거나, `Cache-Control`에 `no-store`·`private`가 있으면 저장하지 않는다. M-2 뒤에는 거절이 200의 안내라 이것이 필요하다. **확인** 200의 안내도 거절됐다.
+4. **무료였다가 잠긴 회차.** 연결된 채 그 주소를 새로 열었을 때 404·410이거나 `no-store`이면 묶음을 지운다. **확인** 지워졌다. 링크로 옮겨 간 때(RSC 요청)는 워커가 보지 않으므로 지워지지 않는다.
+
+**확인(대조군)** 2와 3을 빼고 저장하니 잠긴 글이 캐시에 남았다. 검사기가 헛돌지 않는다. 잠긴 응답은 실제 M-1c가 아니라 같은 머리글을 내는 흉내다. M-1c 뒤에 실제로 다시 본다.
+
+**문서** Vercel은 굳은 쪽을 `public, max-age=0, must-revalidate`로 바꿔 보낸다(`https://vercel.com/docs/caching/cache-control-headers`). `private`·`no-store`가 없어 거르기에 걸리지 않는다. 배포해서는 보지 않았다.
+
+### 질문 5. 부딪치는 점
+
+- **검색 색인.** 문항은 서버가 그린 HTML에 있고 워커는 그것을 바꾸지 않는다. **해석** 영향이 없다. **확인 못 함** 구글 봇이 워커를 돌리는지 지금의 공식 문서에서 문장을 찾지 못했다. 안내 쪽(`/offline.html`)에는 `noindex`를 적고 sitemap에 넣지 않는다.
+- **뒤로 가기 층(W-2c).** **확인** 끊긴 채에서도 층이 쌓였고, 뒤로 한 번은 같은 문서에서 "계속 풀기"가 나왔고, 앞으로 가면 푸는 화면이 이어졌다. 워커는 기록을 건드리지 않는다. **지킬 것:** 새 워커가 왔다고 쪽을 다시 읽히지 않는다(`clients.navigate`, `controllerchange` 뒤 `reload`). 푸는 중인 화면이 끊긴다.
+- **되돌리기 배포.** **문서** 새 워커의 응답이 404이면 `the new worker is thrown away, but the current one remains active`(`https://web.dev/articles/service-worker-lifecycle`). **확인** `/sw.js`가 404여도 앞의 워커가 `activated`로 남았다. 늘 서버에 먼저 물으므로 되돌린 판이 그대로 보인다.
+- **끄는 법.** **문서** 아무것도 받지 않는 워커를 **같은 주소에** 올린다(`https://developer.chrome.com/docs/workbox/remove-buggy-service-workers`). **확인** 켜질 때 캐시도 모두 지우게 한 빈 워커로 바꾸니 캐시가 0개가 되고 워커가 없는 것처럼 됐다. 파일을 지우는 것은 끄는 법이 아니다.
+- **`deploymentId`.** 켜면 자원 주소에 `?dpl=`이 붙는다(**문서**, `deploymentId.md`). 지금은 켜지 않았다. 켜면 받아 두기의 주소 모으기를 고쳐야 한다.
+
+### 확인하지 못한 것
+
+- 실제 안드로이드·아이폰·데스크톱 크롬에서의 설치와 아이콘의 모습. 이 기기에는 헤드리스 크롬만 있다.
+- 지금의 크롬이 TWA에서 404와 끊김에 정말 앱을 죽이는지.
+- 사파리와 파이어폭스에서의 워커. 삼성 인터넷.
+- Vercel에서의 `sw.js`와 쪽의 머리글.
+- 안드로이드에서 설치한 앱과 크롬이 `localStorage`를 나눠 쓰는지(같다고 **추정**).
+
+### 돌린 명령
+
+스크래치 `w7-an/`에서 돌렸고 저장소에는 넣지 않았다. `int14`의 `.next` 사본에 `public/`만 더해 띄웠다. 빌드는 하지 않았다.
+
+```sh
+nice -n 10 node scripts/icon.mjs <받을 폴더>            # 아이콘
+bash scripts/run.sh  <w7-an의 경로>                    # next start -p 5960 + 중계 5961 + test.mjs(받기, 잠긴 쪽, 끊김, 뒤로, 되돌리기, 끄기)
+bash scripts/run2.sh <w7-an의 경로>                    # test2.mjs(설치 검사가 헛도는지, 새 배포, 503, 채점)
+```
+
+아이콘 스크립트의 알맹이(ICO는 PNG를 담는다):
+
+```js
+const png = (svg, size) => sharp(Buffer.from(svg)).resize(size, size).png({ compressionLevel: 9 }).toBuffer();
+const head = Buffer.alloc(6 + 16 * n); head.writeUInt16LE(1, 2); head.writeUInt16LE(n, 4);
+// 그림마다 16바이트: 너비, 높이, 0, 0, u16 1, u16 32, u32 길이, u32 시작 자리. 그 뒤에 PNG를 차례로 붙인다
+```
+
+시제품 `sw.js`의 알맹이:
+
+```js
+// 시제품. 이 파일은 문항을 저장하지 않는다. 저장은 쪽의 "받아 두기"만 한다.
+const OFFLINE = "offline-1";
+self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(OFFLINE).then((c) => c.add("/offline.html"))); });
+self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("offline-") && k !== OFFLINE).map((k) => caches.delete(k))))));
+self.addEventListener("fetch", (e) => {
+  const { request } = e; const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== location.origin) return;
+  if (request.mode === "navigate") e.respondWith(page(request, url.pathname));
+  else if (url.pathname.startsWith("/_next/static/")) e.respondWith(caches.match(request).then((r) => r ?? fetch(request)));
+});
+async function page(request, path) {
+  const saved = `saved:${path}`;
+  let response;
+  try { response = await fetch(request); }
+  catch { return (await (await caches.has(saved)) ? await (await caches.open(saved)).match(path) : undefined) ?? (await caches.match("/offline.html")) ?? Response.error(); }
+  const kept = (await caches.has(saved)) ? await (await caches.open(saved)).match(path) : undefined;
+  if (response.status >= 500 && kept) return kept; // 서버가 잠깐 아플 때
+  // 닫힌 회차가 됐다. 없어졌거나(404·410) 저장하지 말라는 응답이면 받은 것을 지운다.
+  if ([404, 410].includes(response.status) || (response.ok && /no-store|private/.test(response.headers.get("cache-control") ?? ""))) await caches.delete(saved);
+  return response;
+}
+```
+
+받아 두기:
+
+```js
+async (path) => {
+  const response = await fetch(path, { credentials: "omit", cache: "no-cache" });
+  const cc = response.headers.get("cache-control") ?? "";
+  if ((!response.ok || response.redirected || /no-store|private/.test(cc))) return "거절 " + response.status + " " + cc;
+  const html = await response.clone().text();
+  const assets = [...new Set([...html.matchAll(/static\/(?:chunks|media)\/[\w.~-]+/g)].map((m) => "/_next/" + m[0]))];
+  const cache = await caches.open("saved:" + path);
+  await cache.addAll(assets); await cache.put(path, response);
+  return "저장 " + assets.length + "개, " + cc;
+}
+```
