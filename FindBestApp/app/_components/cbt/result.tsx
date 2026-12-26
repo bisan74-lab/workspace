@@ -62,6 +62,11 @@ function keep(log: LogStore, store: ProgressStore, own: Attempt, key: AnswerKey 
   if (log.getSnapshot().some(({ at }) => at === own.at)) store.dropLeftover();
 }
 
+/** 전항 정답인데 답하지 않은 문항이 점수에 어떻게 들었는지 알리는 글. */
+function voidNote(count: number): string {
+  return `전항 정답인 문항 ${count}개에 답하지 않아 틀린 것으로 셈했습니다. 실제 채점과 다를 수 있습니다.`;
+}
+
 /** 다른 탭에서 채점한 것과, 뒤로 가기 캐시에 있는 동안 바뀐 것을 듣는다. */
 function subscribe(look: () => void): () => void {
   window.addEventListener("storage", look);
@@ -189,7 +194,7 @@ export function ResultView({
         <p>{`답한 문항 ${answered}개, 답하지 않은 문항 ${total - answered}개`}</p>
         <p>{elapsedText(run)}</p>
         {scores !== null && run.result !== undefined && run.result.voidUnanswered > 0 ? (
-          <p>{`전항 정답인 문항 ${run.result.voidUnanswered}개에 답하지 않아 틀린 것으로 셈했습니다. 실제 채점과 다를 수 있습니다.`}</p>
+          <p>{voidNote(run.result.voidUnanswered)}</p>
         ) : null}
       </div>
       <p role="status" className="leading-relaxed font-semibold empty:hidden">
@@ -294,7 +299,8 @@ function StageJudgement({
   );
   const ownPeriod = stage.sessions.find((session) => session.storageKey === storageKey)?.period ?? 0;
   const sessions = stage.sessions.map((session, i) => {
-    if (session.storageKey === storageKey) return { period: session.period, submitted: true, scores: own };
+    // 지금 보는 교시의 `voidNote`는 결과 화면이 적는다. 여기서는 다른 교시의 것만 센다.
+    if (session.storageKey === storageKey) return { period: session.period, submitted: true, scores: own, voidUnanswered: 0 };
     const count = session.subjects.reduce((last, { to }) => Math.max(last, to), 0);
     const run = parseProgress(texts[i], count, session.minutes * 60_000)?.run;
     const result = run?.state === "submitted" ? run.result : undefined;
@@ -302,6 +308,7 @@ function StageJudgement({
       period: session.period,
       submitted: run?.state === "submitted",
       scores: result === undefined ? null : scoreSubjects(session.subjects, result, stage.passing),
+      voidUnanswered: result?.voidUnanswered ?? 0,
     };
   });
   const missing = sessions.filter(({ scores }) => scores === null);
@@ -317,6 +324,9 @@ function StageJudgement({
           <p className="text-lg font-bold">{passed ? "합격 기준을 넘었습니다." : "합격 기준을 넘지 못했습니다."}</p>
           <p>{`${stage.stage}차 ${all.length}과목 평균 ${numberLabel(average)}점`}</p>
           {failed.length === 0 ? null : <p>{`과락 과목: ${failed.join(", ")}`}</p>}
+          {sessions.map(({ period, voidUnanswered }) =>
+            voidUnanswered === 0 ? null : <p key={period}>{`${period}교시에서 ${voidNote(voidUnanswered)}`}</p>,
+          )}
         </>
       ) : !saved ? (
         // 다른 교시를 풀어도 그 결과를 여기서 읽을 수 없다. 풀면 볼 수 있다고 말하지 않는다.

@@ -15,7 +15,7 @@ import {
 import type { Passing } from "@/lib/content";
 import { BUTTON } from "./button";
 import { ConfirmButton } from "./dialog";
-import { AttemptItem, dateLabel } from "./history";
+import { AttemptItem, dateLabel, VoidUnanswered } from "./history";
 import { useKeepFocus } from "./keep-focus";
 import { NoteSession } from "./note";
 
@@ -260,10 +260,11 @@ function History({ record, passing }: { record: ExamRecord; passing: Passing }) 
             <h3 className="font-semibold">{title}</h3>
             <p className="text-sm leading-relaxed">지금 목록에 없는 회차라 맞은 문항의 수만 보이고, 정답률에는 넣지 않습니다.</p>
             <ol className="flex flex-col gap-2">
-              {attempts.map(({ at, correct }) => (
+              {attempts.map(({ at, correct, voidUnanswered }) => (
                 <li key={at} className="flex flex-col gap-1 rounded-xl border border-neutral-300 p-3 leading-snug dark:border-neutral-700">
                   <p className="font-semibold">{dateLabel(at)}</p>
                   <p>{correct === null ? "채점하지 못함" : `맞은 문항 ${correct}개`}</p>
+                  <VoidUnanswered count={voidUnanswered} />
                 </li>
               ))}
             </ol>

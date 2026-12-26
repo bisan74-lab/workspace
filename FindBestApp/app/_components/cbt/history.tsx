@@ -12,6 +12,11 @@ export function dateLabel(at: number): string {
   return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`;
 }
 
+/** 점수 아래의 짧은 글: 전항 정답인데 답하지 않은 문항이 있는 풀이에만 있다. */
+export function VoidUnanswered({ count }: { count: number }) {
+  return count === 0 ? null : <p className="text-sm">{`전항 정답 ${count}개에 답하지 않아 틀린 것으로 셈함`}</p>;
+}
+
 /** 지난 풀이(W-5a). 새것부터 다섯 개까지 보인다. `current`면 지금 보고 있는 풀이가 목록에 없다. */
 export function PastAttempts({
   attempts,
@@ -60,6 +65,7 @@ export function AttemptItem({ attempt, subjects, passing }: { attempt: Attempt; 
           </p>
         ))
       )}
+      {scores === null ? null : <VoidUnanswered count={attempt.result?.voidUnanswered ?? 0} />}
       <p className="text-sm text-neutral-600 dark:text-neutral-400">{elapsedText(attempt)}</p>
     </li>
   );

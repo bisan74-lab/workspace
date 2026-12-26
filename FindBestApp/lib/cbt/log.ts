@@ -91,16 +91,22 @@ export interface AttemptTotal {
   at: number;
   /** 맞은 문항 수의 합. 채점하지 못했으면 null이다. */
   correct: number | null;
+  /** 전항 정답인데 답하지 않아 틀린 것으로 센 문항 수. 채점하지 못했거나 읽을 수 없으면 0이다. */
+  voidUnanswered: number;
 }
 
-/** 목록에서 사라져 과목과 문항 수를 모르는 교시의 풀이들. 제출한 때와 맞은 수의 합만 읽는다. 새것부터다. */
+/** 목록에서 사라져 과목과 문항 수를 모르는 교시의 풀이들. 제출한 때, 맞은 수의 합, 답하지 않은 전항 정답의 수만 읽는다. 새것부터다. */
 export function parseTotals(text: string | null): AttemptTotal[] {
   const found = new Map<number, AttemptTotal>();
   for (const entry of entriesOf(text) ?? []) {
     if (!isRecord(entry) || !isMs(entry.at, LAST_DATE) || found.has(entry.at)) continue;
-    const counts: unknown = isRecord(entry.result) ? entry.result.correct : null;
+    const { correct: counts, voidUnanswered }: Record<string, unknown> = isRecord(entry.result) ? entry.result : {};
     const graded = Array.isArray(counts) && counts.length > 0 && counts.every((count) => isMs(count));
-    found.set(entry.at, { at: entry.at, correct: graded ? counts.reduce((sum, count) => sum + count, 0) : null });
+    found.set(entry.at, {
+      at: entry.at,
+      correct: graded ? counts.reduce((sum, count) => sum + count, 0) : null,
+      voidUnanswered: graded && isMs(voidUnanswered) ? voidUnanswered : 0,
+    });
   }
   return Array.from(found.values()).sort((a, b) => b.at - a.at);
 }

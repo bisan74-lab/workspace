@@ -4020,3 +4020,100 @@ async (path) => {
   return "저장 " + assets.length + "개, " + cc;
 }
 ```
+
+## 브라우저로 밟는 시험(E2E)을 만들기 전에 확인한 것 (W-8 분석)
+
+(2026-12-26. 저장소 커밋 `bcee2c9`, Next 16.5.3, Node 22.23.2. 줄마다 **문서**, **소스**(설치된 Playwright 1.65.2나 npm의 파일을 읽음), **확인**(돌려 봄), **해석**, **확인 못 함**을 가른다. 주소는 모두 2026-12-26에 읽었다. 새로 빌드하지 않았다. 이미 빌드된 두 사본(모든 회차, 공개 묶음)으로 돌렸다. 두 사본 모두 M-1c-2의 코드라 M-2의 안내는 없다. Playwright는 설치하지 않고, 이 기기의 다른 프로젝트(`HWP_PDF`)에 깔린 1.65.2를 읽어 와 돌렸다. 컴퓨터의 부하는 16~22, 코어는 4개였다.)
+
+### 먼저 알릴 것(예상과 달랐던 것)
+
+1. **새로 빌드하지 않아도 지어낸 잠긴 회차로 시험할 수 있다(확인).** 평소의 빌드를 띄울 때만 `CONTENT_EXAMS_DIR`를 준다. 공개 묶음의 빌드에서도 `/pass/gongin/2025/…`가 지어낸 2025년을 읽는다.
+2. **이 기기의 브라우저는 `HWP_PDF`의 것이다(확인).** `~/.cache/ms-playwright/.links/`에 적힌 주인이 그 프로젝트 하나다. 그쪽이 Playwright를 올리고 브라우저를 다시 받으면 1255는 지워진다(소스).
+3. **`tests/exams/helpers.ts`는 Playwright에서 부를 수 없다(확인).** `Cannot use 'import.meta' outside a module`로 멈춘다. `package.json`에 `"type": "module"`이 없어 Playwright가 `.ts`를 CommonJS로 읽는다. `lib/entitlement.ts`의 `signPass`는 불린다(확인).
+4. **`npm test`가 E2E 파일을 집는다(확인).** `e2e/a.spec.ts`가 `vitest list`에 나왔다. `vitest.config.mts`의 `exclude`에 `e2e/**`를 더해야 한다.
+5. **`RSC: 1`만 붙인 요청은 307을 먼저 받는다(확인).** 따라가야 본문이 나온다. 정답 주소도 같고, 따라가면 404다.
+
+### 질문 1. 브라우저와 맞는 판
+
+판마다의 `browsers.json`(`cdn.jsdelivr.net/npm/playwright-core@<판>/browsers.json`, 소스):
+
+| Playwright | headless shell | 브라우저 판 |
+|---|---|---|
+| 1.65.0 | 1254 | 158.0.8127.18 |
+| **1.65.1, 1.65.2** | **1255** | **159.0.8154.6** |
+| 1.66.0 | 1259 | 160.0.8195.19 |
+| 1.66.1 (지금의 `latest`) | 1260 | 161.0.8219.4 |
+
+- **맞는 판은 1.65.1과 1.65.2다. 1.65.2를 쓴다.** `latest`를 깔면 브라우저를 새로 받아야 한다. 문서(`playwright.dev/docs/browsers`): "Each version of Playwright needs specific versions of browser binaries to operate."
+- **1.65.2는 있는 브라우저로 돈다(확인).** 내려받지 않고 시험이 통과했다. Playwright는 `--no-sandbox`를 따로 주지 않아도 떴다.
+- Next 16.5.3이 받는 판은 `@playwright/test` `^1.51.1`이다(선택 의존성. 소스).
+- **지워지는 때(문서).** "When there are no more clients that require a particular version of the browser, that version is deleted from the system." 소스로는 `playwright install`을 돌릴 때마다 `.links/`에 적힌 프로젝트들의 판을 모으고 나머지를 지운다. 우리 프로젝트는 `playwright install`을 돌려야 거기 적힌다. `npm install`만으로는 적히지 않는다(설치 스크립트가 없다. 소스).
+- **없을 때(확인).** 빈 폴더를 가리키니 `Executable doesn't exist at …`과 `npx playwright install`을 하라는 글이 나오고 실패했다. 조용히 건너뛰지 않는다.
+- **되살리는 길 둘.**
+  - ㉮ `npx playwright install --only-shell chromium`. 저장소 밖(`~/.cache`)에 쓰고, `.links/`에 우리 것이 적히며, 아무도 쓰지 않는 다른 판을 지운다. `--no-remove`를 붙이면 지우지 않는다(문서).
+  - ㉯ `PLAYWRIGHT_BROWSERS_PATH=0`을 앞에 붙인다. `node_modules/playwright-core/.local-browsers`에 받는다(문서). 저장소 밖을 건드리지 않지만 `node_modules`를 지우면 같이 사라진다. 시험을 돌릴 때도 같은 변수를 줘야 한다(해석).
+- 크기: 내려받는 zip이 131,851,262바이트(응답 머리), 풀린 폴더가 282 MB다(확인).
+
+### 질문 2. Playwright와 `cdp.mjs`
+
+| | `@playwright/test` 1.65.2 | `cdp.mjs`를 다듬기 |
+|---|---|---|
+| 더하는 의존성 | 개발용 3개(`@playwright/test`, `playwright`, `playwright-core`). 풀린 크기 합 19,065,899바이트(npm). 지금은 530개, 791 MB다 | 0개 |
+| 앱에 실리는가 | 아니다(개발용) | 아니다 |
+| 설치 스크립트 | 없다 | |
+| 알려진 취약점 | 0건(npm의 advisories, 2026-12-26) | |
+| 면허 | Apache-2.0 | 우리 것 |
+| 기다리기 | 누를 수 있을 때까지, 글이 나올 때까지 스스로 기다린다 | `sleep(80)`·`sleep(300)`처럼 정한 시간을 쉰다. 느린 컴퓨터에서 흔들릴 자리다 |
+| 실패할 때 | 어느 줄, 무엇을 기다렸나, 그때의 화면, `trace.zip` | 던진 오류 한 줄 |
+| 서버 띄우고 끄기 | 있다 | 따로 짜야 한다 |
+| 받은 사람이 돌리기 | 문서에 적힌 명령 하나로 브라우저를 받는다. 리눅스·맥·윈도 | 브라우저의 자리를 손으로 줘야 한다. 자리가 리눅스 꼴로 적혀 있다 |
+| 유지 | 판을 올릴 때 브라우저도 받는다 | 172줄(빈 줄 빼고)과 시험 틀을 우리가 맡는다 |
+
+**Playwright를 권한다(해석).** 가장 큰 까닭은 기다리기와 실패의 글이다. `cdp.mjs`는 검증 담당이 그때그때 쓰는 도구로 남긴다.
+
+### 질문 3. 명령, 띄우고 끄기, 흔들리지 않기
+
+- **포트는 0으로 준다(확인).** `next start -p 0`이면 운영체제가 빈 포트를 준다. Next가 찍는 `Local: http://127.0.0.1:<포트>`를 `webServer.wait.stdout`의 정규식으로 받는다. 이름 붙인 묶음 `e2e_url`이 `process.env.E2E_URL`이 되고, 시험의 `baseURL`로 들어갔다.
+  - 남의 서버에 붙을 수 없다. 주소가 내가 띄운 프로세스의 출력에서 온다. 포트가 비었는지, PID가 맞는지 따로 볼 일이 없다.
+  - 정한 포트를 쓰면 다른 프로그램이 있을 때 `EADDRINUSE`로 실패한다(확인).
+- **끄기(확인).** `gracefulShutdown: { signal: "SIGTERM", timeout: 5000 }`으로 끝낸 뒤 남은 프로세스가 0개였다(통과·실패 모두). 정하지 않으면 묶음째 `SIGKILL`이다(문서).
+- `Ctrl+C`로 끊을 때 임시 폴더가 지워지는지는 **확인 못 함**.
+- **빌드가 없으면(확인)** Next가 `Ready`를 찍은 뒤에 죽어서 시험이 `ERR_CONNECTION_REFUSED`로 실패한다. 까닭은 `[WebServer]` 줄에 나온다. 설정 파일이 `.next/BUILD_ID`를 먼저 보고 멈추는 편이 낫다(해석).
+- **흔들림(확인).** 앞의 두 길을 여섯 번씩, 부하 약 19에서 되풀이해 12번 모두 통과했다. 쓴 값: 일꾼 1개, 다시 하기 0번, 시험 하나 120초, 기다리기 30초. 기본은 30초와 5초다(문서 `playwright.dev/docs/test-timeouts`).
+- **TypeScript(확인).** `target`이 ES2017이라 `/(?<이름>…)/`를 적으면 `TS1503`이 난다. `new RegExp("…")`로 적으면 통과한다. 시제품의 설정과 시험 파일은 `tsc`와 ESLint를 통과했다.
+- Next의 문서도 빌드한 앱으로 돌리라고 한다(`nextjs.org/docs/app/guides/testing/playwright`): "We recommend running your tests against your production code".
+
+### 질문 4. 지어낸 회차와 이용권
+
+- **폴더**: 실제 2026년의 사본 + 모두 지어낸 2025년. 2026년이 있어야 한다. 없으면 2025년이 가장 최근이라 무료가 된다. 2025년은 열린 회차 목록에 있어 이용권으로 열린다. `content:check` 오류 0건.
+- **두 빌드에서 본 것(확인).**
+
+| 빌드 | `/gongin/2025/…` | `/pass/gongin/2025/…` |
+|---|---|---|
+| 모든 회차 | 지어낸 것이 나온다(이용권이 있을 때) | 막힌다(이용권 없이) |
+| 공개 묶음(2026년만) | 넘기는 줄이 빌드에 없다(M-1c-2 기준 9) | 지어낸 것이 나온다(이용권이 있을 때) |
+
+- 그래서 뿌리를 둘로 둔다: `/pass`는 늘, 그대로의 주소는 `.next/routes-manifest.json`의 `beforeFiles`에 2025년이 있을 때만.
+- **지어낸 폴더로 따로 빌드하지 않는다(해석).** `.next`를 덮어써서, 지어낸 회차가 든 빌드가 배포에 쓰일 수 있다.
+- **열쇠(확인).** 설정 파일이 `local-` 열쇠를 메모리에서 만들어 `webServer.env`로만 준다. 일꾼은 설정을 다시 읽으므로 `process.env.E2E_KEY`가 없을 때만 만든다. 이용권은 시험이 `signPass`로 만든다. 파일에 적지 않는다.
+- 실패할 때 남는 `trace.zip`에는 쿠키가 들어갈 수 있다(해석). 그 열쇠는 그 서버가 꺼지면 쓸모없다. `test-results/`는 이미 `.gitignore`에 있다.
+
+### 질문 5. 세 길의 시간
+
+| 길 | 걸린 시간(확인) |
+|---|---|
+| 풀이 → 채점 → 틀린 문항 → 기록 쪽(2차 2교시, 두 문항만 답함) | 3.2~6.6초 |
+| 새로 고쳐 이어 풀기 | 2.3~4.5초 |
+| 잠긴 주소, 공개 묶음(뿌리 하나, 269번 요청) | 28.4초 |
+| 잠긴 주소, 모든 회차(뿌리 둘, 538번 요청) | 38.8초 |
+| 셋을 합쳐 서버를 띄우고 끄기까지 | 50초, 57초 |
+
+- 셋째는 지어낸 2025년의 교시 셋에서 읽기·`cbt`·`answers.json`·문항 200개다. 이용권 없음과 기한 지남으로 보냈다. 새는 글은 0건이었다. 같은 검사기가 이용권을 준 네 주소에서는 글을 찾았다.
+- **M-2 뒤의 단언(해석).** 상태 코드로 가리지 않고 본문으로 가린다. 안내에 과목 이름이 나올 수 있으므로 표식은 `지어낸`이 아니라 `지어낸 1차 물음`·`지어낸 보기`처럼 문항의 글로 좁힌다. `answers.json`만 404와 빈 본문을 본다.
+
+### 확인 못 함
+
+- `npm install`로 이 저장소에 넣었을 때의 `package-lock.json`과 설치된 수. 설치하지 않았다.
+- M-2의 안내 화면에서의 셋째 길. 아직 없다.
+- 맥과 윈도, 크롬이 아닌 브라우저, `Ctrl+C`로 끊은 때.
+- `HWP_PDF`가 실제로 판을 올렸을 때 지워지는 것(소스로만 읽었다).

@@ -252,6 +252,45 @@ describe("2차의 판정", () => {
     expect(judgement()).toContain("2차의 합격 기준은 1교시도 풀어야 볼 수 있습니다.");
   });
 
+  test("다른 교시에서 전항 정답에 답하지 않았으면 판정 옆에 어느 교시의 것인지 적고, 교시마다 한 번만 적는다", async () => {
+    const note = (count: number) => `전항 정답인 문항 ${count}개에 답하지 않아 틀린 것으로 셈했습니다. 실제 채점과 다를 수 있습니다.`;
+    const times = (container: HTMLElement) => panel(container).match(/전항/g)?.length ?? 0;
+    // 1교시는 1번과 2번, 2교시는 1번이 전항 정답이다.
+    respond = async (url) => {
+      const place = url.includes("/2-1/") ? "2020/2-1" : "2020/2-2";
+      return Response.json({ answers: keyOf(place).map((key, i) => (i < (place === "2020/2-1" ? 2 : 1) ? VOID : key)) });
+    };
+    // 다른 교시를 풀지 않아 판정이 없으면 지금 보는 교시의 글뿐이다.
+    submitted("2-2", {});
+    let container = await open("2-2");
+    expect([times(container), panel(container).includes(note(1))]).toEqual([1, true]);
+    expect(judgement()).not.toContain("전항");
+
+    submitted("2-1", answersFor(40, 40));
+    container = await open("2-1");
+    expect(judgement()).toContain(`과락 과목: 지어낸 과목 마2교시에서 ${note(1)}`);
+    expect(times(container)).toBe(1);
+    container = await open("2-2");
+    expect(judgement()).not.toContain("전항");
+    expect(times(container)).toBe(1);
+
+    submitted("2-1", {});
+    container = await open("2-1");
+    expect(judgement()).toContain(`2교시에서 ${note(1)}`);
+    expect(panel(container)).toContain(note(2));
+    expect(times(container)).toBe(2);
+    container = await open("2-2");
+    expect(judgement()).toContain(`1교시에서 ${note(2)}`);
+    expect(times(container)).toBe(2);
+
+    submitted("2-2", { 1: 3 });
+    await open("2-2");
+    submitted("2-1", { 1: 4, 2: 5 });
+    container = await open("2-1");
+    expect(judgement()).toContain("합격 기준을 넘지 못했습니다.");
+    expect(times(container)).toBe(0);
+  });
+
   test("다른 교시를 제출만 하고 채점하지 못했으면 그렇다고 적는다", async () => {
     submitted("2-1", answersFor(40, 40));
     submitted("2-2", answersFor(40));

@@ -445,6 +445,28 @@ describe("이력", () => {
   });
 });
 
+test("답하지 않은 전항 정답이 있는 풀이에만 점수 아래 짧은 글이 있다. 목록에 없는 회차도 같다", async () => {
+  const withVoid = (attempt: ReturnType<typeof graded>, voidUnanswered: number) => ({
+    ...attempt,
+    result: { ...attempt.result, voidUnanswered },
+  });
+  save("2020-2-2", withVoid(graded(START, 20), 0), withVoid(graded(START + DAY, 20), 2));
+  save("2016-2-1", withVoid(graded(START, 38, 40, 40), 1));
+  save("1999-2-1", withVoid(graded(START, 10), 3), withVoid(graded(START - DAY, 10), 0));
+  const container = await open();
+  const time = "걸린 시간 1분 30초";
+  expect(texts("2020년 제31회 2차 2교시 지난 풀이")).toEqual([
+    `2026년 1월 3일${NAMES[4]} 50점전항 정답 2개에 답하지 않아 틀린 것으로 셈함${time}`,
+    `2026년 1월 2일${NAMES[4]} 50점${time}`,
+  ]);
+  expect(texts("2016년 제27회 2차 지난 풀이")[0]).toContain("100점전항 정답 1개에 답하지 않아 틀린 것으로 셈함걸린");
+  expect(texts("1999년 2차 1교시 지난 풀이")).toEqual([
+    "2026년 1월 2일맞은 문항 10개전항 정답 3개에 답하지 않아 틀린 것으로 셈함",
+    "2026년 1월 1일맞은 문항 10개",
+  ]);
+  expect(container.textContent?.match(/전항/g)).toHaveLength(3);
+});
+
 describe("열 수 없는 회차", () => {
   test("잠긴 회차는 점수가 보이고 번호는 링크가 아니다. 저장 값은 그대로다", async () => {
     save("2016-2-1", graded(START, 38, 40, 40));

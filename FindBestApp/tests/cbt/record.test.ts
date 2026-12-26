@@ -72,10 +72,23 @@ describe("목록에 없는 교시", () => {
     };
     const found = readRecord(texts, EXAM, [session(2026, [0, 1])]);
     expect(found.unlisted).toEqual([
-      { year: 2001, stage: 1, period: 1, attempts: [{ at: 1, correct: 1 }] },
-      { year: 1999, stage: 2, period: 1, attempts: [{ at: 2, correct: null }, { at: 1, correct: 12 }] },
+      { year: 2001, stage: 1, period: 1, attempts: [{ at: 1, correct: 1, voidUnanswered: 0 }] },
+      { year: 1999, stage: 2, period: 1, attempts: [{ at: 2, correct: null, voidUnanswered: 0 }, { at: 1, correct: 12, voidUnanswered: 0 }] },
     ]);
     expect(found.sessions).toHaveLength(1);
+  });
+
+  test("답하지 않은 전항 정답의 수를 읽는다. 채점하지 못했거나 읽을 수 없으면 0이다", () => {
+    const results = [
+      { correct: [3], voidUnanswered: 2 },
+      { correct: [3] },
+      { correct: [3], voidUnanswered: "2" },
+      { correct: [3], voidUnanswered: -1 },
+      { voidUnanswered: 2 },
+      undefined,
+    ];
+    const text = JSON.stringify({ v: 1, attempts: results.map((result, i) => ({ at: 9 - i, result })) });
+    expect(parseTotals(text).map(({ voidUnanswered }) => voidUnanswered)).toEqual([2, 0, 0, 0, 0, 0]);
   });
 
   test.each([null, "", "3", '{"v":2,"attempts":[{"at":1}]}', '{"v":1,"attempts":3}'])("읽을 수 없는 값은 비어 있다: %s", (text) => {

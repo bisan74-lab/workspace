@@ -247,6 +247,30 @@ describe("목록", () => {
     expect(items()).toHaveLength(5);
   });
 
+  test("답하지 않은 전항 정답이 있는 풀이에만 점수 아래 짧은 글이 있다. 전에 저장된 풀이도 같다", async () => {
+    const missed = Array.from({ length: 80 }, (_, i) => i + 1);
+    const attempt = (day: number, result?: object) => ({ at: START - day * DAY, elapsed: null, late: false, answers: {}, result });
+    const attempts = [
+      attempt(1, { correct: [0, 0], voidUnanswered: 2, missed }),
+      attempt(2, { correct: [0, 0], voidUnanswered: 0, missed }),
+      attempt(3, { correct: [0, 0], voidUnanswered: 1 }),
+      attempt(4),
+    ];
+    window.localStorage.setItem(logKey(), JSON.stringify({ v: 1, attempts }));
+    const container = await open();
+    const scores = "지어낸 과목 가 0점지어낸 과목 나 0점";
+    const seen = [
+      `2026년 1월 1일${scores}전항 정답 2개에 답하지 않아 틀린 것으로 셈함시간 없이 풀었습니다.`,
+      `2025년 12월 31일${scores}시간 없이 풀었습니다.`,
+      `2025년 12월 30일${scores}전항 정답 1개에 답하지 않아 틀린 것으로 셈함시간 없이 풀었습니다.`,
+      "2025년 12월 29일채점하지 못함시간 없이 풀었습니다.",
+    ];
+    expect(items()).toEqual(seen);
+    online = false;
+    await solve(container, {});
+    expect(items()).toEqual(seen);
+  });
+
   test("지난 풀이가 없으면 제목도 없다", async () => {
     const container = await open();
     expect(container.textContent).not.toContain("지난 풀이");
