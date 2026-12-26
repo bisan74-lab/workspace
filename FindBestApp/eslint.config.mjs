@@ -13,6 +13,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // 이 저장소에서 더한 것: 테스트 보고서와 Python 가상환경 자리
     "coverage/**",
+    "test-results/**",
     ".venv/**",
   ]),
 ]);

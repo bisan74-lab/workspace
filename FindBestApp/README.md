@@ -18,6 +18,7 @@ npm ci
 | `npm run lint` | 타입 검사(`npm run typecheck`)를 한 뒤 ESLint를 돌린다. 경고도 실패로 친다. |
 | `npm run typecheck` | 경로 타입과 `next-env.d.ts`를 만든 뒤 `tsc --noEmit`을 돌린다. 빌드하기 전에도 돈다. |
 | `npm test` | Vitest를 한 번 돌리고 끝낸다(감시 모드 아님). |
+| `npm run e2e` | 빌드해 둔 결과를 띄워 브라우저로 밟는다(Playwright). 먼저 `npm run build`를 돌린다. 아래 "브라우저로 밟는 시험". |
 | `npm run build` | 프로덕션 빌드를 만든다. 빌드도 타입 검사를 한다. |
 | `npm start` | 빌드한 결과를 띄운다. 포트는 `npm start -- -p 3100`처럼 준다. |
 | `npm run content:check` | 문항 데이터가 형식과 글 규칙(`docs/content-format.md`)에 맞는지 검사한다. 파일에 적힌 `kind`로 갈라 교시 파일(`"session"`), 정답 파일(`"answers"`), 종목 정의(`"exam"`)의 형식으로 본다. 인자가 없으면 `content/exams/` 아래의 모든 `.json`을 보고 폴더 교차 검사(파일의 자리, 종목 정의, 교시 파일과 정답 파일의 짝)까지 한다. `npm run content:check -- <파일…>`이면 준 파일의 형식만 본다. `-- --dir <폴더>`는 폴더 검사를 다른 폴더에 한다. 어긋나면 종료 코드 1이고 오류마다 `<파일 경로>: <path>: <메시지>`를 한 줄씩 찍는다. 옮기는 중인 회차(정답 파일이 없거나 교시 파일이 일부만 있다)는 오류가 아니고 `알림: …` 줄로 알린다. |
@@ -240,6 +241,7 @@ writeFileSync(path.join(out, "favicon.ico"), Buffer.concat([head, ...icons.map((
 - `lib/content/`: 문항 데이터 형식. 형식의 원본은 `types.ts`의 타입이고(JSON Schema를 따로 두지 않는다), `validateSessionFile`(검증기: 구조와 글 규칙. 글 규칙의 낱낱은 `text-rules.ts`), `parseRichText`(글 문법), `questionId`(문항 식별자)를 내보낸다. 콘텐츠 명령이 쓰는 모듈도 여기 있다: `structure.ts`(구조 요약과 견주기), `diff.ts`(두 옮김 견주기), `merge.ts`(부분 파일 합치기). 정답 파일과 종목 정의의 것도 여기 있다: `validateAnswersFile`과 정답 견주기·합치기(`answers.ts`), `validateExamDefinition`(`exam-definition.ts`), 폴더 교차 검사(`folder.ts`).
 - `scripts/`: Node로 바로 실행하는 TypeScript 스크립트. 아래 "스크립트를 쓸 때"를 지킨다.
 - `scripts/py/`: 원본 PDF(문제지 zip 안의 PDF, zip이 아닌 최종정답 PDF)를 그림으로 그리고(`render_pages.py`), 쪽별 구조를 세고(`page_structure.py`), 확대 그림에서 글자 사이의 빈 폭을 재는(`measure_gaps.py`) Python 도구. 이 저장소에는 커밋하지만 공개 저장소에는 없다(`.gitattributes`의 `export-ignore`. 이용 허락 확인 대기, `docs/backlog.md` L-1).
+- `e2e/`, `playwright.config.ts`: 브라우저로 밟는 시험(Playwright). 아래 "브라우저로 밟는 시험"을 본다. `npm test`는 이 폴더를 보지 않는다.
 - `tests/`: Vitest 테스트. `@/`는 저장소 루트를 가리킨다(`tsconfig.json`의 `paths`).
 - `tests/fixtures/content/`: 검증기 시험용 파일. `gongin-2026-1-1.sample.json`은 V-4 표본을 정식 형식으로 바꾸고 글 규칙대로 고친 교시 파일, `*.structures.json`은 구조만 본뜬 예, `answers.sample.json`은 지어낸 정답 파일이다(실제 시험의 정답이 아니다). `render-cases.json`은 화면 시험용으로 지어낸 문항들이다(실제 자료에 없거나 드문 꼴). 콘텐츠가 아니다.
 - `content/`: 문항 데이터. 파일은 세 가지다. 교시 파일(교시 하나가 파일 하나) `content/exams/<종목>/<연도>/<차수>-<교시>.json`, 정답 파일(최종정답 PDF 하나가 파일 하나) `content/exams/<종목>/<연도>/answers.json`, 종목 정의(교시 구성, 시험 시간, 합격 기준) `content/exams/<종목>/exam.json`. `npm test`도 이 자리의 모든 `.json`을 검사하고 폴더 교차 검사를 한다. 교시 파일과 정답 파일은 `npm run content:merge`로만 쓴다(손으로 고치지 않는다). 종목 정의는 사람이 적는다. `content/pilot/`은 측정 기록이라 고치지 않는다. `content/raw/`(원본)는 커밋하지 않는다.
@@ -248,6 +250,35 @@ writeFileSync(path.join(out, "favicon.ico"), Buffer.concat([head, ...icons.map((
 - `content/work/`: 옮기는 동안의 작업물. 원본을 그린 그림과 쪽 묶음의 부분 파일(`part-p<AA>-<BB>.json`, `recheck-p<AA>-<BB>.json`), 정답표를 옮긴 파일(`answers/answers-part.json`, `answers/answers-recheck.json`)을 둔다. 커밋하지 않는다(`.gitignore`).
 - `docs/transcription.md`: 그림 문제지를 옮기는 순서와 작업 규칙(쪽 묶음, 독립 대조, 부분 파일 합치기, 정답표 옮기기).
 - `.venv/`: Python 도구의 가상환경 자리. ESLint·TypeScript·Vitest·Tailwind가 건드리지 않는다.
+
+## 브라우저로 밟는 시험 (`e2e/`)
+
+```bash
+npm run build
+npm run e2e
+```
+
+빌드한 결과(`.next`)를 띄워 세 길을 본다. 스스로 빌드하지 않으므로 코드를 고쳤으면 다시 빌드한다. 빌드한 결과가 없으면 빌드하라고 말하고 멈춘다.
+
+| 길 | 파일 |
+| --- | --- |
+| 2026년 2차 2교시를 풀고, 채점하고, 틀린 문항을 다시 보고, 기록 쪽에서 찾는다 | `e2e/solve.spec.ts` |
+| 시간을 재며 풀다가 새로 고쳐 이어 푼다 | `e2e/solve.spec.ts` |
+| 이용권 없이(또는 기한이 지난 이용권으로) 잠긴 회차의 모든 주소를 요청해 문항과 정답이 나오지 않는 것을 본다 | `e2e/locked.spec.ts` |
+
+- **잠긴 회차는 지어낸 것이다.** 저장소의 2026년에 지어낸 2025년을 더한 임시 폴더(`e2e/fake-exams.ts`)를 서버를 띄울 때만 `CONTENT_EXAMS_DIR`로 준다. 이 폴더로 빌드하지 않는다. 끝나면 지운다.
+- 공개 묶음(2026년만)의 빌드에는 2025년의 주소를 넘기는 줄이 없어 `/pass/gongin/2025/…`만 본다. 어느 주소를 몇 번 요청했는지는 출력의 `잠긴 주소: …` 줄에 있다.
+- 포트는 운영체제가 주는 빈 것을 쓴다. 이용권 열쇠는 돌릴 때마다 새로 만들어 서버에만 준다. 켜 둔 서버나 `PASS_SECRET`이 필요 없다.
+- 일부만 돌리기: `npm run e2e -- solve`(파일), `npm run e2e -- -g "이어 풀기"`(이름), 되풀이하기: `npm run e2e -- solve --repeat-each=10`.
+
+**브라우저가 없을 때.** `Executable doesn't exist at …`으로 실패하면 브라우저를 받는다. 길은 둘이다.
+
+- `npx playwright install --only-shell chromium`: `~/.cache/ms-playwright`(리눅스)에 받는다. 이 컴퓨터의 다른 프로젝트와 함께 쓰는 자리다. 아무 프로젝트도 쓰지 않는 다른 판은 이때 지워진다(`--no-remove`를 붙이면 지우지 않는다).
+- `PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install --only-shell chromium`: 저장소의 `node_modules` 안에만 받는다. 시험을 돌릴 때도 `PLAYWRIGHT_BROWSERS_PATH=0 npm run e2e`로 같은 변수를 준다. `node_modules`를 지우면 같이 사라진다.
+
+**실패했을 때.** 출력에 실패한 줄과 기다리던 것이 나온다. `test-results/<시험>/trace.zip`에는 걸음마다의 화면과 요청이 남는다. `npx playwright show-trace test-results/<시험>/trace.zip`으로 연다. `test-results/`는 커밋하지 않고, 다음에 돌릴 때 비워진다.
+
+**Playwright의 판을 올리면 브라우저도 새로 받아야 한다.** 판마다 쓰는 브라우저가 정해져 있다(1.65.2는 `chromium_headless_shell-1255`).
 
 ## 스크립트를 쓸 때
 

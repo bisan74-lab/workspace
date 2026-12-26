@@ -12,6 +12,7 @@
     "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && tsc --noEmit",
     "lint": "npm run typecheck && eslint . --max-warnings 0",
     "test": "vitest run",
+    "e2e": "playwright test",
     "content:structure": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/content-structure.ts",
     "content:diff": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/content-diff.ts",
     "content:merge": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/content-merge.ts",
@@ -24,6 +25,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@tailwindcss/turbopack": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
