@@ -60,7 +60,7 @@ npm ci
 - **채점한 문항 다시 보기**는 정답을 받은 때만 된다. 결과 화면의 번호를 누르면 그 문항이 열리고, 고른 보기와 정답인 보기에 `내 답`·`정답`이 붙는다(라디오의 이름에도). 라디오는 막힌다. 정답과 보던 자리는 저장하지 않으므로 새로 고치면 결과 화면부터 연다.
 - 그리지 못하는 글이나 수식이 있으면 빌드가 실패하고 출력에 `2026년 제37회 공인중개사 1차 1교시 19번: …`처럼 자리가 찍힌다(`content:check`는 수식의 명령 이름을 보지 않는다).
 - **공개 회차**만 화면에 나온다: 종목 정의의 교시마다 교시 파일이 있고, 그 파일이 모두 `complete: true`이고, 모든 문항이 `verification: "independent"`이고, `answers.json`이 있고 그것도 `"independent"`인 연도 폴더다. 옮기는 중인 회차는 목록에도 주소에도 없다(빌드는 성공하고, 빌드 출력에 `알림: …: 화면에 내지 않는 회차입니다(…)` 줄이 남는다).
-- **무료 회차**는 종목마다 공개 회차 가운데 연도가 가장 큰 하나다. 나머지는 잠긴 회차(`이용권` 표시)다. 사용자가 이용권을 가졌는지는 아직 다루지 않는다.
+- **무료 회차**는 종목마다 공개 회차 가운데 연도가 가장 큰 하나다. 나머지는 잠긴 회차(`이용권` 표시)다. 이용권을 읽고 판정하는 코드는 있지만(아래 "이용권") 아직 어느 화면도 쓰지 않는다. 그래서 지금은 이용권이 있어도 잠긴 회차가 열리지 않는다.
 - 형식 검사나 폴더 교차 검사에 걸리는 폴더(`npm run content:check`가 오류를 내는 폴더)로는 빌드가 실패한다. 빌드 출력에 검사 명령과 같은 오류 줄(`<파일 경로>: <path>: <메시지>`)이 찍힌다.
 - 꼬리말은 `app/layout.tsx`에 있어 모든 쪽과 404 화면에 나온다.
 
@@ -76,6 +76,27 @@ npm start -- -H 127.0.0.1 -p 4100
 - 폴더의 꼴은 `content/exams/`와 같다(`<종목>/exam.json`, `<종목>/<연도>/…`). `npm run content:check -- --dir <폴더>`로 먼저 본다.
 - 준 폴더가 없으면 빌드가 실패한다. 빈 폴더는 종목이 없는 사이트가 된다.
 - 테스트(`tests/exams/`, 화면 테스트)도 같은 변수로 임시 폴더의 지어낸 회차를 읽는다. 저장소의 `content/exams/`를 고쳐 가며 시험하지 않는다.
+
+## 이용권 (`PASS_SECRET`)
+
+잠긴 회차는 셋이 모두 맞을 때만 열린다: 열린 회차 목록(`lib/open-rounds.ts`)에 있고, 그 종목의 이용권이 있고, 기한 전이다. 정하는 곳은 `lib/entitlement.ts`의 `canOpen` 하나다. 무료 회차는 이용권과 상관없이 열린다.
+
+이용권은 서명한 쿠키 `pass`다. 담는 것은 판, 종목, 기한뿐이다. **`PASS_SECRET`은 그 서명을 확인하는 열쇠다.** 읽는 곳은 `lib/read-grants.ts` 하나다. 이 값을 아는 사람은 이용권을 만들 수 있다.
+
+- **없으면 잠긴 회차가 모두 닫힌다.** 32바이트보다 짧아도 같다. 무료 회차는 그대로다.
+- **`.env` 파일에 두지 않고 서버를 띄울 때만 환경 변수로 준다.** 빌드에는 필요 없다. standalone 빌드는 `.env`와 `.env.production`을 산출물에 복사하므로(Next.js 16.5.3의 `dist/build/index.js`에서 봄) 거기 두면 열쇠가 산출물에 딸려 간다.
+- **배포용은 `local-`로 시작하지 않는 새 열쇠를 쓴다**(예: `openssl rand -base64 48`). `local-`로 시작하는 것은 아래 명령이 만드는 그 기기용 열쇠다. 열쇠를 저장소, 문서, 로그에 적지 않는다.
+- 열쇠를 바꾸면 그전에 준 이용권이 모두 닫힌다.
+
+그 기기에서 시험할 이용권은 스크립트로 만든다. 판정 코드에는 시험용 갈래가 없다.
+
+```bash
+export PASS_SECRET="$(node scripts/pass-cookie.ts --new-key)"            # 이 터미널에서만 쓰는 열쇠
+node scripts/pass-cookie.ts --exam gongin --minutes 60                   # 쿠키 pass의 값. -1이면 기한이 지난 것
+npm start -- -H 127.0.0.1 -p 4100                                        # 같은 터미널에서 띄워야 열쇠가 같다
+```
+
+스크립트는 열쇠가 `local-`로 시작하지 않으면 서명하지 않는다(종료 코드 1). 열쇠를 인자로 받지 않는다.
 
 ## 배포
 
@@ -99,6 +120,9 @@ SITE_URL=https://example.test npm run build   # 실제 도메인으로 바꾼다
 - `app/_components/cbt/`: 푸는 화면, 문항 쪽, 기록 쪽의 브라우저 조각. `"use client"`는 `player.tsx`(푸는 화면), `question-check.tsx`(문항 쪽), `record.tsx`(기록 쪽. 오답노트의 교시 하나는 `note.tsx`)에만 있다. 서버에서 그린 문항을 요소로 받아 하나씩 보이고 고른 값만 듣는다. 푸는 화면의 뒤로 가기는 `back-layer.ts`가 맡는다: 푸는 중이거나 채점한 문항을 볼 때만, 누른 때에 `history.pushState`로 기록 하나를 쌓고, 그 밖의 화면이 되면 내려온다. 초점이 있던 것이 다른 탭의 일이나 시간 때문에 사라질 때 초점을 옮기는 일은 `keep-focus.ts`가 맡는다. 채점한 문항의 표시(`review.tsx`)는 서버에서 그린 보기에 붙였다가 되돌린다. 문항을 그리는 코드와 읽기 계층을 여기서 가져오지 않는다(`tests/exams/boundaries.test.ts`가 끌려 들어가는 모듈의 목록을 지킨다).
 - `lib/cbt/`: 풀이의 저장. `progress.ts`가 저장 값의 꼴과 검사, `run.ts`가 시계와 제출의 셈(지금 시각을 받는 순수 함수), `grade.ts`가 채점의 셈(맞은 수, 과목 점수, 과락, 합격 기준, 문항마다 맞음·틀림·답 없음), `store.ts`가 진행 중인 풀이의 `localStorage`와 다른 탭의 변화를, `log.ts`가 지난 풀이의 꼴과 검사와 저장을, `record.ts`가 기록 쪽의 셈(정답률, 오답노트)과 뺀 표시와 지우기를 맡는다. 브라우저에서 돈다.
 - `lib/exams/`: 콘텐츠 읽기 계층. 회차 폴더를 읽어 종목, 공개 회차, 교시(시험 시간, 문항 수, 과목), 무료 여부를 낸다(`listExams`, `findExam`, `findRound`, `loadCatalog`)와 무료 회차의 한 교시 문항(`findFreeSession`), 문항 하나(`findFreeQuestion`)와 정답(`findFreeAnswers`), 무료 회차의 교시와 문항의 주소 목록(`freeSessionParams`, `freeQuestionParams`). 화면은 회차 폴더를 직접 읽지 않고 이 계층만 부른다. 잠긴 회차의 문항과 정답은 내보내지 않는다. `read-folder.ts`가 폴더를 읽어 `lib/content/`의 검증기와 폴더 교차 검사에 넘기고, `catalog.ts`가 공개 회차와 무료 회차를 정하며, `labels.ts`가 화면에 찍는 짧은 글(`2026년 제37회`, `200문항`)을 한 문자열로 만든다. `search.ts`가 검색에 내는 쪽의 목록(`indexedPaths`), 쪽의 메타데이터(`pageMetadata`), 위치 표시의 칸을 만든다. `subjects.ts`가 해마다 조금 다른 과목 이름을 묶는다. 새 쪽은 `pageMetadata`로 메타데이터를 만들고, 목록에 넣지 않으면 저절로 `noindex`다. 값과 낱말을 화면 조각에서 따로 넣으면 미리 만든 HTML에 `<!-- -->`가 끼어 글자열이 이어지지 않는다.
+- `lib/entitlement.ts`: 이용권 판정. 쿠키 값과 열쇠에서 이용권을 읽고(`grantsFromPass`) 회차를 여는지 정한다(`canOpen`). 순수 함수이고 `next/*`를 가져오지 않는다. 쿠키에 서명하는 `signPass`는 `scripts/pass-cookie.ts`만 쓴다.
+- `lib/open-rounds.ts`: 이용권으로 여는 회차의 목록과 회차를 더하는 조건.
+- `lib/read-grants.ts`: 요청의 쿠키와 `PASS_SECRET`을 읽어 이용권을 낸다(`readGrants`). 이용권의 출처가 바뀌면 이 파일만 바꾼다.
 - `lib/attribution.ts`: 출처 표시(회차 쪽과 교시 쪽), 문항마다 붙는 출처 한 줄, 결과 화면과 문항 쪽의 글(공단의 채점이 아니라는 말, 정답의 출처), 꼬리말의 글. 이 글은 여기 한 곳에만 둔다. 무엇을 적고 무엇을 적지 않는지는 `docs/facts.md` "화면을 만들기 전에 확인한 것 (W-1 분석)"의 두 목록을 따른다. 작성자(`인문교육출제부`)와 자료실 이름은 종목 정의에 칸이 생길 때까지 이 파일에 종목별로 적는다.
 - `lib/content/`: 문항 데이터 형식. 형식의 원본은 `types.ts`의 타입이고(JSON Schema를 따로 두지 않는다), `validateSessionFile`(검증기: 구조와 글 규칙. 글 규칙의 낱낱은 `text-rules.ts`), `parseRichText`(글 문법), `questionId`(문항 식별자)를 내보낸다. 콘텐츠 명령이 쓰는 모듈도 여기 있다: `structure.ts`(구조 요약과 견주기), `diff.ts`(두 옮김 견주기), `merge.ts`(부분 파일 합치기). 정답 파일과 종목 정의의 것도 여기 있다: `validateAnswersFile`과 정답 견주기·합치기(`answers.ts`), `validateExamDefinition`(`exam-definition.ts`), 폴더 교차 검사(`folder.ts`).
 - `scripts/`: Node로 바로 실행하는 TypeScript 스크립트. 아래 "스크립트를 쓸 때"를 지킨다.

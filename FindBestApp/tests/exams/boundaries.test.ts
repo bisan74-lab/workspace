@@ -54,9 +54,9 @@ test("읽기 계층과 화면은 scripts/의 모듈을 가져오지 않는다(�
   expect(shown(grep(["lib/exams", "app"], /scripts\//))).toEqual([]);
 });
 
-test("종목 이름·회차·과목 이름은 코드에 박혀 있지 않다(주석, 사이트 설명, 출처의 글 파일만 예외)", () => {
+test("종목 이름·회차·과목 이름은 코드에 박혀 있지 않다(주석, 사이트 설명, 출처의 글 파일, 이용권으로 여는 회차의 목록만 예외)", () => {
   const hits = grep(["app", "lib"], /공인중개사|gongin|제37회|부동산학개론/).filter(
-    (hit) => !inComment(hit) && hit.file !== "lib/site.ts" && hit.file !== "lib/attribution.ts",
+    (hit) => !inComment(hit) && !["lib/site.ts", "lib/attribution.ts", "lib/open-rounds.ts"].includes(hit.file),
   );
   expect(shown(hits)).toEqual([]);
 });
@@ -190,4 +190,34 @@ test("모든 쪽이 메타데이터를 만드는 함수 하나를 쓰고, `robot
   const using = new Set(grep(["app"], /return pageMetadata\(/).map((hit) => hit.file));
   expect(pages.filter((file) => !using.has(file))).toEqual([]);
   expect(shown(grep(["app"], /robots:|alternates|canonical|metadataBase/))).toEqual([]);
+});
+
+const ENTITLEMENT_FILES = ["lib/entitlement.ts", "lib/open-rounds.ts", "lib/read-grants.ts"];
+
+test("이용권의 열쇠와 요청의 쿠키를 읽는 곳은 lib/read-grants.ts 하나다", () => {
+  const secret = grep(["app", "lib"], /PASS_SECRET/);
+  expect(secret.map((hit) => `${hit.file}: ${hit.text.trim()}`)).toEqual([
+    "lib/read-grants.ts: return grantsFromPass(pass, process.env.PASS_SECRET);",
+  ]);
+  expect(grep(["app", "lib"], /["']next\/headers["']/).map((hit) => hit.file)).toEqual(["lib/read-grants.ts"]);
+  expect(readFileSync(path.join(ROOT, "next.config.ts"), "utf8")).not.toMatch(/PASS_SECRET|next\/headers/);
+});
+
+test("이용권을 보고 여는지 정하는 곳은 lib/entitlement.ts 하나이고, 사이트의 코드는 이용권에 서명하지 않는다", () => {
+  const files = (pattern: RegExp) => Array.from(new Set(grep(["app", "lib"], pattern).filter((hit) => !inComment(hit)).map((hit) => hit.file)));
+  expect(files(/expiresAt/)).toEqual(["lib/entitlement.ts"]);
+  expect(files(/OPEN_ROUNDS/)).toEqual(["lib/entitlement.ts", "lib/open-rounds.ts"]);
+  expect(files(/signPass/)).toEqual(["lib/entitlement.ts"]);
+});
+
+test("판정 코드는 next/*를 가져오지 않고, 시험용 갈래나 다른 환경 변수가 없다", () => {
+  const hits = grep(["lib"], /.*/).filter((hit) => ENTITLEMENT_FILES.includes(hit.file));
+  expect(Array.from(new Set(hits.map((hit) => hit.file)))).toEqual(ENTITLEMENT_FILES);
+  expect(shown(hits.filter((hit) => /NODE_ENV|시험|테스트|개발|\b(local|dev|test|debug|mock)|console\./i.test(hit.text)))).toEqual([]);
+  expect(hits.filter((hit) => hit.text.includes("process.env"))).toHaveLength(1);
+  expect(shown(hits.filter((hit) => /["']next\//.test(hit.text) && hit.file !== "lib/read-grants.ts"))).toEqual([]);
+});
+
+test("lib/과 app/은 scripts/의 모듈을 가져오지 않는다", () => {
+  expect(shown(grep(["app", "lib"], /(from|import|require)\b.*["'][^"']*scripts\//))).toEqual([]);
 });
