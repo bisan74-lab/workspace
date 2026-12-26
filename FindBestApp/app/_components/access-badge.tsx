@@ -3,8 +3,9 @@ import { type Access, accessLabel, accessOf, type PublicRound } from "@/lib/exam
 const STYLES: Record<Access, string> = {
   free: "bg-emerald-700 text-white dark:bg-emerald-400 dark:text-neutral-950",
   pass: "border border-neutral-500 bg-transparent text-neutral-700 dark:border-neutral-400 dark:text-neutral-200",
+  // 글이 길어 글자를 크게 키우면 카드보다 넓어진다. 그때는 두 줄이 된다.
   unopened:
-    "border border-dashed border-neutral-500 bg-transparent text-neutral-700 dark:border-neutral-400 dark:text-neutral-200",
+    "max-w-full border border-dashed border-neutral-500 bg-transparent text-neutral-700 dark:border-neutral-400 dark:text-neutral-200",
 };
 
 /**

@@ -1,15 +1,20 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import ExamPage from "@/app/[exam]/page";
 import HomePage from "@/app/page";
 import { SITE_NAME } from "@/lib/site";
 import {
+  DIVIDED_SESSIONS,
+  EXAM_ID,
   FORBIDDEN_EXPRESSIONS,
+  makeInventedRound,
   makeOneRound,
   makeTempRoot,
   makeTwoRounds,
+  pageProps,
   remove,
   removeDir,
   setExamsDir,
@@ -47,6 +52,34 @@ test("실제 content/exams/: h1이 하나이고 사이트 이름이다. 종목 �
   expect(links.map((link) => link.getAttribute("href"))).toEqual(["/gongin"]);
   expect(links[0].textContent).toContain("공인중개사");
   expect(container.textContent).not.toMatch(/준비 중/);
+});
+
+/** 종목 홈의 회차 가운데 표시가 `아직 열지 않음`이 아닌 것의 수와 모든 회차의 수. */
+async function countOnExamPage(): Promise<{ open: number; all: number }> {
+  render(await ExamPage(pageProps({ exam: EXAM_ID })));
+  const list = within(screen.getByRole("region", { name: "회차" })).getByRole("list");
+  const items = within(list).getAllByRole("listitem").map((item) => item.textContent ?? "");
+  cleanup();
+  for (const text of items) expect(text).toMatch(/(무료|이용권|아직 열지 않음)$/);
+  return { open: items.filter((text) => !text.endsWith("아직 열지 않음")).length, all: items.length };
+}
+
+describe("회차의 수는 아직 열지 않은 회차를 빼고 센다(W-12)", () => {
+  test("실제 content/exams/: 종목 홈의 표시 가운데 `아직 열지 않음`이 아닌 것의 수와 같다", async () => {
+    const { open } = await countOnExamPage();
+    expect(renderToString(<HomePage />)).toContain(`>${open}개 회차<`);
+  });
+
+  test("지어낸 폴더: 2026·2025년은 세고 열지 않은 2018·2017년은 세지 않는다", async () => {
+    const dir = makeOneRound(path.join(root, "mixed"));
+    for (const year of [2025, 2018, 2017]) makeInventedRound(dir, year, DIVIDED_SESSIONS);
+    setExamsDir(dir);
+
+    expect(await countOnExamPage()).toEqual({ open: 2, all: 4 });
+    const html = renderToString(<HomePage />);
+    expect(html).toContain(">2개 회차<");
+    expect(html).not.toContain("4개 회차");
+  });
 });
 
 describe("한 회차 폴더(종목 정의와 2026년 제37회)", () => {

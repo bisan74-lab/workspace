@@ -1,14 +1,16 @@
-@import "tailwindcss";
-
-/* 코드가 아닌 폴더는 클래스 이름을 찾는 대상에서 뺀다(문항 JSON과 문서가 늘어도 빌드가 느려지지 않게). */
-@source not "../content";
-@source not "../docs";
+/* 클래스 이름은 app/에서만 찾는다. 다른 폴더에서도 찾으면 시험이나 문서의 낱말이 클래스로 읽혀 CSS가 바뀐다. */
+@import "tailwindcss" source("../app");
 
 @theme {
   /* 글꼴은 기기에 있는 것을 쓴다. 웹 글꼴을 내려받지 않는다. */
   --font-sans:
     system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic",
     "Noto Sans KR", sans-serif;
+}
+
+/* 한 줄에 들어가지 않는 긴 낱말은 끊는다. `break-keep`인 쪽에서 글자를 크게 키우면 낱말 하나가 상자보다 넓어진다. */
+body {
+  overflow-wrap: break-word;
 }
 
 /*
@@ -145,13 +147,18 @@ mi {
 }
 
 /*
- * 회차 쪽의 과목 줄(이름과 번호 범위). 글자를 크게 키워 나란히 들어가지 않으면 번호가 다음 줄로 간다.
- * 쪽 파일의 클래스가 아니라 여기에 두어 무료 회차 쪽의 HTML은 그대로다(M-2 수용 기준 6).
+ * 회차 쪽과 교시 쪽의 과목 줄(이름과 번호 범위). 글자를 크게 키워 나란히 들어가지 않으면 번호가 다음 줄로 간다.
+ * 쪽 파일의 클래스가 아니라 여기에 두어 무료 회차 쪽의 HTML은 그대로다(M-2 수용 기준 6, W-12 수용 기준 7).
  */
-[aria-labelledby="sessions-heading"] ul > li {
+:is([aria-labelledby="sessions-heading"] ul > li, nav[aria-label="과목"] a) {
   flex-wrap: wrap;
 
   & > :first-child {
     flex: 1 1 8rem;
   }
+}
+
+/* 문항 쪽 아래의 링크. 글이 두 줄로 꺾여도 가운데 놓는다. */
+nav[aria-label="문항 이동"] > a {
+  text-align: center;
 }

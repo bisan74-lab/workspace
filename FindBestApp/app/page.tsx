@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { examPath, listExams, pageMetadata, roundCountLabel } from "@/lib/exams";
+import { accessOf, examPath, listExams, pageMetadata, type PublicExam, roundCountLabel } from "@/lib/exams";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 
 export function generateMetadata(): Metadata {
   return pageMetadata("/", { title: { absolute: SITE_NAME }, description: SITE_DESCRIPTION });
+}
+
+/** 풀 수 있는 회차의 수(무료와 이용권). 이용권이 있어도 열리지 않는 회차를 세면 부풀린 말이 된다. */
+function openCount(exam: PublicExam): number {
+  return exam.rounds.filter((round) => accessOf(round) !== "unopened").length;
 }
 
 export default function HomePage() {
@@ -36,11 +41,11 @@ export default function HomePage() {
             <li key={exam.id}>
               <Link
                 href={examPath(exam.id)}
-                className="flex min-h-16 items-center justify-between gap-3 rounded-xl border border-neutral-300 px-4 py-3 active:bg-neutral-100 dark:border-neutral-700 dark:active:bg-neutral-900"
+                className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-neutral-300 px-4 py-3 active:bg-neutral-100 dark:border-neutral-700 dark:active:bg-neutral-900"
               >
                 <span className="text-lg font-semibold">{exam.name}</span>
                 <span className="shrink-0 text-sm text-neutral-600 dark:text-neutral-400">
-                  {roundCountLabel(exam.rounds.length)}
+                  {roundCountLabel(openCount(exam))}
                 </span>
               </Link>
             </li>
