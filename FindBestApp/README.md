@@ -32,7 +32,7 @@ npm ci
 
 ## 화면과 주소
 
-화면 일곱과 정답 파일, `sitemap.xml`, `robots.txt`는 모두 빌드할 때 미리 만든다. 목록에 없는 주소는 한글 404 화면이다(쪽 파일 여섯과 `answers.json/route.ts`의 `dynamicParams = false`). 잠긴 회차의 교시·문항·푸는 화면(열 수 없으면 그 자리의 안내)과 정답 파일만 요청할 때마다 그린다(아래 "잠긴 회차의 주소").
+화면 일곱과 정답 파일, `sitemap.xml`, `robots.txt`, `manifest.webmanifest`는 모두 빌드할 때 미리 만든다. 목록에 없는 주소는 한글 404 화면이다(쪽 파일 여섯과 `answers.json/route.ts`의 `dynamicParams = false`). 잠긴 회차의 교시·문항·푸는 화면(열 수 없으면 그 자리의 안내)과 정답 파일만 요청할 때마다 그린다(아래 "잠긴 회차의 주소").
 
 | 주소 | 화면 | 파일 |
 | --- | --- | --- |
@@ -45,6 +45,7 @@ npm ci
 | `/<종목>/<연도>/<차수>-<교시>/cbt` (예: `/gongin/2026/1-1/cbt`) | 푸는 화면. 무료 회차는 미리 만들고, **잠긴 회차는 이용권이 있을 때만 열린다.** 시간을 재거나 재지 않고 시작한다. 한 번에 한 문항을 보이고 답 고르기, 이전·다음, 답안 표, 이어 풀기, 멈추기, 제출이 된다. 제출하면 채점해 과목별 점수와 합격 기준을 넘었는지를 보이고, 틀린 문항을 정답과 함께 다시 볼 수 있다. 푸는 중에 뒤로 가면 나갈지 먼저 묻고, 채점한 문항에서 뒤로 가면 결과로 간다. 글이 교시 쪽과 같아 `noindex`다 | `app/[exam]/[year]/[session]/cbt/page.tsx` |
 | `/<종목>/<연도>/<차수>-<교시>/answers.json` (예: `/gongin/2026/1-1/answers.json`) | 정답 파일(화면이 아니다). 무료 회차는 미리 만들고, **잠긴 회차는 이용권이 있을 때만 열린다.** `{"answers":[[2],[4],…]}` 꼴로 문항 번호 순이다. 푸는 화면이 제출한 뒤에만 받는다(문항 쪽은 받지 않는다). `X-Robots-Tag: noindex`가 붙는다 | `app/[exam]/[year]/[session]/answers.json/route.ts` |
 | `/sitemap.xml`, `/robots.txt` | 검색 엔진이 읽는 파일(화면이 아니다). 앞의 것은 검색에 내는 쪽의 주소 목록이고, 뒤의 것은 아무것도 막지 않는다 | `app/sitemap.ts`, `app/robots.ts` |
+| `/manifest.webmanifest`, `/favicon.ico`, `/apple-icon.png`, `/icon-192.png`, `/icon-512.png`, `/icon-maskable-512.png` | 홈 화면에 더할 때와 탭에 쓰는 이름과 그림(화면이 아니다). 아래 "아이콘" | `app/manifest.ts`, `app/favicon.ico`, `app/apple-icon.png`, `public/` |
 
 - 종목 홈, 회차, 교시, 문항 쪽의 맨 위에는 위치 표시(`사이트 이름 › 종목 › 회차 › 교시 › 번호`)가 있다.
 - 종목과 연도는 회차 폴더의 이름 그대로다. 교시 마디는 교시 파일의 이름(`1-1`)과 같다.
@@ -134,10 +135,84 @@ SITE_URL=https://example.test npm run build   # 실제 도메인으로 바꾼다
 - 검색에 내는 쪽은 홈, 종목 홈, 무료 회차, 그 교시들, 문항 쪽 200개다(지금 모두 206개). 이 쪽들은 자기 주소를 canonical로 하고 `sitemap.xml`에 든다. 푸는 화면, 기록 쪽, 잠긴 회차 쪽은 늘 `noindex`다.
 - **문항 쪽만 검색에서 빼려면** `lib/site.ts`의 `INDEX_QUESTION_PAGES`(지금 `true`)를 `false`로 바꾸고 다시 빌드한다. 문항 쪽이 `noindex`가 되고 `sitemap.xml`의 주소는 6개가 된다. 스위치가 열려 있어도 `SITE_URL`이 없는 빌드는 색인되지 않는다. 열 때 받아들인 위험은 그 값 옆의 주석에 있다.
 
+## 아이콘
+
+남색(`#1e3a8a`) 바탕에 흰 글자 `기출`이다. 파비콘의 16·32px는 두 글자를 넣으면 읽기 어려워 `기` 한 글자다. 공단의 표지와 닮은 모양은 쓰지 않는다. 이름은 그림에 없으므로 `lib/site.ts`의 이름을 바꿔도 그림은 그대로 쓴다.
+
+| 파일 | 크기 | 쓰는 곳 |
+| --- | --- | --- |
+| `public/icon-192.png`, `public/icon-512.png` | 192, 512 | manifest(`any`) |
+| `public/icon-maskable-512.png` | 512 | manifest(`maskable`). 기기가 둥글게 잘라도 글자가 남게 가운데 원(반지름은 너비의 40%) 안에 그린다 |
+| `app/apple-icon.png` | 180 | 아이폰의 홈 화면 |
+| `app/favicon.ico` | 16, 32, 48, 96 | 탭, 검색 결과 |
+
+**글꼴은 Noto Sans KR(굵기 700)이다.** 라이선스는 SIL Open Font License 1.1이고, 글꼴 파일의 이름표에 적혀 있다. 이 라이선스는 글꼴로 만든 그림에는 이어지지 않아서 그림을 배포하는 데 조건도 표시할 의무도 없다(OFL FAQ 1.1, `docs/facts.md` "설치와 오프라인을 만들기 전에 확인한 것"의 질문 2). 글꼴 파일은 저장소에 넣지 않는다. 넣으면 라이선스 글을 함께 두어야 한다.
+
+**그림은 커밋해 두고, 빌드할 때 그리지 않는다.** 다시 만들 때는 아래를 저장소 밖에 `draw.mjs`로 두고, 저장소 루트에서 `node <draw.mjs의 경로> <받을 폴더>`로 돌린 뒤 위 표의 자리로 옮긴다. Noto Sans KR과 `fc-match`(fontconfig)가 있어야 한다. `sharp`는 `package.json`에 없고 Next.js의 선택 의존성으로 설치된 것이라, 저장소의 코드는 이것을 가져다 쓰지 않는다. 그린 뒤 `npm test`가 크기, 투명하지 않은지, maskable의 글자 자리를 본다(`tests/install.test.ts`).
+
+```js
+// 쓰는 법(저장소 루트에서): node <이 파일> <받을 폴더>
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+
+const out = process.argv[2];
+const sharp = createRequire(path.resolve("package.json"))("sharp"); // Next.js가 딸려 설치하는 것
+const FONT = "Noto Sans KR";
+// 글꼴이 없으면 다른 글꼴로 조용히 그려지므로 먼저 본다.
+if (!execFileSync("fc-match", ["-f", "%{family}", FONT], { encoding: "utf8" }).split(",").includes(FONT)) {
+  throw new Error(`글꼴 ${FONT}이 없습니다`);
+}
+
+/** 512 기준의 그림. size는 글자 크기, x·y는 글자 밑줄의 가운데 자리다. */
+const art = (text, size, x, y) =>
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="#1e3a8a"/>` +
+      `<text x="${x}" y="${y}" font-family="${FONT}" font-weight="700" font-size="${size}" text-anchor="middle" fill="#fff">${text}</text></svg>`,
+  );
+const png = (svg, px) => sharp(svg).resize(px, px).png({ compressionLevel: 9 });
+
+const wide = art("기출", 236, 256, 344);
+const safe = art("기출", 180, 256, 323); // maskable: 글자가 가운데 원(반지름은 너비의 40%) 안에 든다
+const small = art("기", 416, 270, 411); // 16·32px: 두 글자는 읽기 어렵다
+
+// 바탕이 비치지 않게 알파를 뺀다.
+for (const [name, svg, px] of [
+  ["icon-192.png", wide, 192],
+  ["icon-512.png", wide, 512],
+  ["icon-maskable-512.png", safe, 512],
+  ["apple-icon.png", wide, 180],
+]) {
+  writeFileSync(path.join(out, name), await png(svg, px).removeAlpha().toBuffer());
+}
+
+// favicon.ico: 머리 6바이트, 그림마다 16바이트, 그 뒤에 PNG(RGBA)를 차례로 붙인다.
+const icons = [];
+for (const [px, svg] of [[16, small], [32, small], [48, wide], [96, wide]]) {
+  icons.push({ px, data: await png(svg, px).ensureAlpha().toBuffer() });
+}
+const head = Buffer.alloc(6 + 16 * icons.length);
+head.writeUInt16LE(1, 2);
+head.writeUInt16LE(icons.length, 4);
+let offset = head.length;
+icons.forEach(({ px, data }, i) => {
+  const at = 6 + 16 * i;
+  head[at] = px;
+  head[at + 1] = px;
+  head.writeUInt16LE(1, at + 4);
+  head.writeUInt16LE(32, at + 6);
+  head.writeUInt32LE(data.length, at + 8);
+  head.writeUInt32LE(offset, at + 12);
+  offset += data.length;
+});
+writeFileSync(path.join(out, "favicon.ico"), Buffer.concat([head, ...icons.map((icon) => icon.data)]));
+```
+
 ## 구조
 
 - `app/`: 화면(App Router). 저장소 루트에 두고 `src/`는 쓰지 않는다.
-- `lib/site.ts`: 사이트 이름과 설명, 사이트의 주소(`SITE_URL`을 읽는 곳은 여기뿐이다), 문항 쪽을 검색에 낼지 정하는 스위치. 이 값은 여기 한 곳에서만 고친다.
+- `lib/site.ts`: 사이트 이름과 짧은 이름(홈 화면의 아이콘 밑)과 설명, 사이트의 주소(`SITE_URL`을 읽는 곳은 여기뿐이다), 문항 쪽을 검색에 낼지 정하는 스위치. 이 값은 여기 한 곳에서만 고친다.
 - `app/_components/`: 화면 조각(회차를 셋으로 가르는 표시, 이용권 안내, 위치 표시와 구조화 데이터, 꼬리말, 출처 표시). 밑줄로 시작하는 폴더라 주소가 되지 않는다.
 - `app/_components/question/`: 문항 하나를 그리는 조각(`QuestionView`). 모두 서버에서 그린다. 보기는 읽는 화면에서는 `choices-view.tsx`가, 푸는 화면과 문항 쪽에서는 라디오로 `choice-picker.tsx`가 그린다. 라디오의 이름(`aria-label`)은 `spoken-text.ts`가 만들고 수식은 말로 푼다. 글은 `rich-text.tsx`가 `parseRichText`의 마디로 그리고(HTML로 넣지 않는다), 수식은 `math-text.tsx`가 MathML로 그린다. 받는 수식은 `math-parser.ts` 머리에 적힌 것뿐이고 그 밖은 던진다. 넓은 표와 긴 수식은 `scroll-area.tsx`의 칸 안에서만 가로로 밀린다.
 - `app/_components/cbt/`: 푸는 화면, 문항 쪽, 기록 쪽의 브라우저 조각. `"use client"`는 `player.tsx`(푸는 화면), `question-check.tsx`(문항 쪽), `record.tsx`(기록 쪽. 오답노트의 교시 하나는 `note.tsx`)에만 있다. 서버에서 그린 문항을 요소로 받아 하나씩 보이고 고른 값만 듣는다. 푸는 화면의 뒤로 가기는 `back-layer.ts`가 맡는다: 푸는 중이거나 채점한 문항을 볼 때만, 누른 때에 `history.pushState`로 기록 하나를 쌓고, 그 밖의 화면이 되면 내려온다. 초점이 있던 것이 다른 탭의 일이나 시간 때문에 사라질 때 초점을 옮기는 일은 `keep-focus.ts`가 맡는다. 채점한 문항의 표시(`review.tsx`)는 서버에서 그린 보기에 붙였다가 되돌린다. 문항을 그리는 코드와 읽기 계층을 여기서 가져오지 않는다(`tests/exams/boundaries.test.ts`가 끌려 들어가는 모듈의 목록을 지킨다).
