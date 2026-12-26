@@ -38,10 +38,11 @@ type Submitted = Extract<Run, { state: "submitted" }>;
 /** 이보다 오래 걸리면 받지 못한 것으로 친다. */
 const FETCH_TIMEOUT = 15_000;
 
-/** 정답을 받는다. 요청이 실패하거나 온 것이 그 교시의 정답이 아니면 null이다(없는 주소는 404에 HTML이 온다). */
-async function fetchAnswerKey(path: string, questionCount: number): Promise<AnswerKey | null> {
+/** 정답을 받는다. 404면 "refused"이고, 그 밖에 요청이 실패하거나 온 것이 그 교시의 정답이 아니면 null이다. */
+async function fetchAnswerKey(path: string, questionCount: number): Promise<AnswerKey | "refused" | null> {
   try {
     const response = await fetch(path, { signal: AbortSignal.timeout(FETCH_TIMEOUT) });
+    if (response.status === 404) return "refused";
     return response.ok ? parseAnswerKey(await response.json(), questionCount) : null;
   } catch {
     return null;
@@ -86,6 +87,7 @@ export function ResultView({
   past,
   recorded,
   answersPath,
+  refused,
   storageKey,
   subjects,
   stage,
@@ -105,6 +107,8 @@ export function ResultView({
   recorded: Recorded;
   /** 정답 파일의 주소. */
   answersPath: string;
+  /** 정답 파일이 404일 때의 글. 없으면 다른 실패와 같은 글을 보인다. */
+  refused?: string;
   storageKey: string;
   subjects: readonly Subject[];
   stage: Stage;
@@ -117,7 +121,7 @@ export function ResultView({
   /** 채점한 문항을 연다. */
   onReview: (key: AnswerKey, number: number) => void;
 }) {
-  const [grading, setGrading] = useState<"loading" | "failed" | "done">("loading");
+  const [grading, setGrading] = useState<"loading" | "failed" | "refused" | "done">("loading");
   const [attempt, setAttempt] = useState(0);
   const [answerKey, setAnswerKey] = useState<AnswerKey | null>(null);
 
@@ -135,14 +139,15 @@ export function ResultView({
 
   useEffect(() => {
     let live = true;
-    void fetchAnswerKey(answersPath, total).then((key) => {
+    void fetchAnswerKey(answersPath, total).then((answer) => {
       if (!live) return;
+      const key = answer === "refused" ? null : answer;
       if (key !== null) {
         keep(log, store, own, key);
         store.record((picked) => gradeAnswers(subjects, picked, key));
       }
       setAnswerKey(key);
-      setGrading(key === null ? "failed" : "done");
+      setGrading(answer === null ? "failed" : answer === "refused" ? answer : "done");
     });
     return () => {
       live = false;
@@ -151,12 +156,14 @@ export function ResultView({
 
   const scores = run.result === undefined ? null : scoreSubjects(subjects, run.result, stage.passing);
   const answered = Object.keys(answers).length;
+  const failed =
+    scores === null
+      ? "정답을 받지 못해 채점하지 못했습니다. 고른 답은 그대로 있습니다. 인터넷 연결을 확인하고 다시 채점해 주세요."
+      : "정답을 다시 받지 못해 지난번에 채점한 점수를 보입니다.";
   const message = {
     loading: scores === null ? "채점하는 중입니다." : "",
-    failed:
-      scores === null
-        ? "정답을 받지 못해 채점하지 못했습니다. 고른 답은 그대로 있습니다. 인터넷 연결을 확인하고 다시 채점해 주세요."
-        : "정답을 다시 받지 못해 지난번에 채점한 점수를 보입니다.",
+    failed,
+    refused: (scores === null ? refused : undefined) ?? failed,
     done: "채점했습니다.",
   }[grading];
 
@@ -166,7 +173,7 @@ export function ResultView({
       <p role="status" className={grading === "done" ? "sr-only" : "leading-relaxed font-semibold empty:hidden"}>
         {message}
       </p>
-      {grading === "failed" ? (
+      {grading === "failed" || grading === "refused" ? (
         <button
           type="button"
           onClick={() =>

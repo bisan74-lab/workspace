@@ -33,6 +33,10 @@ export function cbtTexts(found: OpenedSession): { title: string; description: st
   return { title, description: `${title}. ${questionCountLabel(found.questions.length)}의 답을 고르고 이어서 풉니다.` };
 }
 
+/** 잠긴 회차의 정답 요청이 거절됐을 때(푸는 도중에 기한이 지난 때 등) 결과 화면이 보이는 글. */
+const REFUSED =
+  "정답을 받지 못해 채점하지 못했습니다. 고른 답은 그대로 있습니다. 인터넷 연결이 아니라 이용권 때문일 수 있습니다. 이용권이 없거나 기한이 지났으면 정답을 받을 수 없습니다. 이용권이 있을 때 다시 채점해 주세요.";
+
 /** 시작 화면에 놓는 시험 시간·문항 수·과목과 시계의 안내. */
 function Intro({ minutes, questionCount, subjects }: OpenedSession["session"]) {
   return (
@@ -89,6 +93,7 @@ export function CbtContent({ round, session, questions, passing }: OpenedSession
         subjects={session.subjects}
         intro={<Intro {...session} />}
         answersPath={answersPath(round, session)}
+        {...(round.free ? {} : { refused: REFUSED })}
         stage={{
           stage: session.stage,
           passing,

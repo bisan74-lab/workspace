@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessBadge } from "@/app/_components/access-badge";
 import { Breadcrumb } from "@/app/_components/breadcrumb";
+import { NOT_SOLD } from "@/app/_components/pass-guide";
 import {
   examPath,
   examTrail,
@@ -10,6 +11,7 @@ import {
   listExams,
   pageMetadata,
   passingLabel,
+  passRounds,
   questionCountLabel,
   recordPath,
   roundPath,
@@ -61,12 +63,13 @@ export default async function ExamPage(props: PageProps<"/[exam]">) {
         >
           회차
         </h2>
+        {passRounds(exam).length === 0 ? null : <p className="text-sm leading-relaxed">{NOT_SOLD}</p>}
         <ol className="flex flex-col gap-3">
           {exam.rounds.map((round) => (
             <li key={round.year}>
               <Link
                 href={roundPath(round)}
-                className="flex min-h-16 items-center justify-between gap-3 rounded-xl border border-neutral-300 px-4 py-3 active:bg-neutral-100 dark:border-neutral-700 dark:active:bg-neutral-900"
+                className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-neutral-300 px-4 py-3 active:bg-neutral-100 dark:border-neutral-700 dark:active:bg-neutral-900"
               >
                 <span className="flex flex-col gap-0.5">
                   <span className="text-lg font-semibold">{roundTitle(round)}</span>

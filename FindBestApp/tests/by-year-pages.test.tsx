@@ -148,7 +148,11 @@ describe("실제 2026년과 같이 든 폴더", () => {
     setExamsDir(both);
     const old = render(await RoundPage(roundProps("2016")));
     expect(sessionCards(old.container).map(({ name }) => name)).toEqual(["1차", "2차"]);
-    expect(within(old.container).queryAllByRole("link", { name: /문제 읽기/ })).toEqual([]);
+    const links = within(old.container).queryAllByRole("link", { name: /문제 읽기/ });
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["1차 문제 읽기", "/gongin/2016/1-1"],
+      ["2차 문제 읽기", "/gongin/2016/2-1"],
+    ]);
     old.unmount();
     const now = render(await RoundPage(roundProps("2026")));
     expect(sessionCards(now.container).map(({ name }) => name)).toEqual(["1차 1교시", "2차 1교시", "2차 2교시"]);

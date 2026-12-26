@@ -143,3 +143,15 @@ mi {
     --cue-shade: rgb(255 255 255 / 0.45);
   }
 }
+
+/*
+ * 회차 쪽의 과목 줄(이름과 번호 범위). 글자를 크게 키워 나란히 들어가지 않으면 번호가 다음 줄로 간다.
+ * 쪽 파일의 클래스가 아니라 여기에 두어 무료 회차 쪽의 HTML은 그대로다(M-2 수용 기준 6).
+ */
+[aria-labelledby="sessions-heading"] ul > li {
+  flex-wrap: wrap;
+
+  & > :first-child {
+    flex: 1 1 8rem;
+  }
+}

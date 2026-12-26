@@ -18,7 +18,7 @@ import {
   setExamsDir,
 } from "./exams/helpers";
 
-// 기록 쪽 `/<종목>/record`(W-5b). 회차와 정답은 지어낸 것이다: 2020년이 무료, 2016년이 잠긴 회차이고 정답은 ①②③④⑤가 되풀이된다.
+// 기록 쪽 `/<종목>/record`(W-5b, M-2). 회차와 정답은 지어낸 것이다: 2020년이 무료, 2016년이 이용권으로 여는 회차, 2018년이 아직 열지 않은 회차이고 정답은 ①②③④⑤가 되풀이된다.
 // 셈과 저장의 꼴은 `cbt/record.test.ts`가, 과목 묶기는 `exams/subjects.test.ts`가 본다.
 
 const DAY = 86_400_000;
@@ -29,10 +29,15 @@ const FIRST = "2020년 제31회 1차 1교시";
 
 let root = "";
 let both = "";
+/** `both`에 아직 열지 않은 2018년을 더한 것. */
+let three = "";
 
 beforeAll(() => {
   root = makeTempRoot("record-page");
   both = makeInventedRound(makeInventedRound(path.join(root, "both"), 2020, DIVIDED_SESSIONS));
+  three = path.join(root, "three");
+  for (const year of [2020, 2018]) makeInventedRound(three, year, DIVIDED_SESSIONS);
+  makeInventedRound(three, 2016);
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };
@@ -235,12 +240,15 @@ describe("오답노트", () => {
 
   test.each([
     ["무료 회차", "2020-1-1", "/gongin/2020/1-1/cbt"],
-    ["잠긴 회차", "2016-1-1", undefined],
+    ["이용권으로 여는 회차", "2016-1-1", "/gongin/2016/1-1/cbt"],
+    ["아직 열지 않은 회차", "2018-1-1", undefined],
   ])("번호 없는 점수(%s): 정답률과 이력에 들고, 틀린 문항이 없다고 하지 않는다", async (_, place, href) => {
+    setExamsDir(three);
     save(place, { ...base(START), result: { correct: [40, 30], voidUnanswered: 0 } });
+    const title = { "2020-1-1": FIRST, "2016-1-1": "2016년 제27회 1차", "2018-1-1": "2018년 제29회 1차 1교시" }[place];
     const container = await open();
     expect(texts("과목별 정답률")[1]).toContain("맞은 문항 30/40");
-    expect(texts(/^2020/.test(place) ? `${FIRST} 지난 풀이` : "2016년 제27회 1차 지난 풀이")[0]).toContain("75점");
+    expect(texts(`${title} 지난 풀이`)[0]).toContain("75점");
     const part = container.querySelector("[data-note]") as HTMLElement;
     expect(part.textContent).not.toMatch(/문항이 없습니다|번호만 보입니다/);
     expect(part.querySelector("a")?.getAttribute("href")).toBe(href);
@@ -468,16 +476,32 @@ test("답하지 않은 전항 정답이 있는 풀이에만 점수 아래 짧은
 });
 
 describe("열 수 없는 회차", () => {
-  test("잠긴 회차는 점수가 보이고 번호는 링크가 아니다. 저장 값은 그대로다", async () => {
+  test("이용권으로 여는 회차의 번호는 이용권이 없어도 링크이고, 이용권을 요구하는 글이 없다", async () => {
+    setExamsDir(three);
     save("2016-2-1", graded(START, 38, 40, 40));
     const before = JSON.stringify({ ...window.localStorage });
     const container = await open();
+    const links = Array.from(container.querySelectorAll("[data-note] a"), (link) => link.getAttribute("href"));
+    expect(links).toEqual(["/gongin/2016/2-1/2", "/gongin/2016/2-1/1"]);
+    expect(screen.getByRole("link", { name: "2016년 제27회 2차 2번" })).toBeTruthy();
+    expect(texts("과목별 정답률")[2]).toContain("정답률 95%");
+    expect(texts("2016년 제27회 2차 지난 풀이")[0]).toContain(`${NAMES[2]} 95점`);
+    expect(container.textContent).not.toMatch(/이용권|열 수 없는/);
+    expect(JSON.stringify({ ...window.localStorage })).toBe(before);
+  });
+
+  test("아직 열지 않은 회차는 점수가 보이고 번호는 링크가 아니다. 저장 값은 그대로다", async () => {
+    setExamsDir(three);
+    save("2018-2-1", graded(START, 38, 40));
+    const before = JSON.stringify({ ...window.localStorage });
+    const container = await open();
     const part = container.querySelector("[data-note]") as HTMLElement;
-    expect(note(container)).toEqual([["2016년 제27회 2차", [NAMES[2], "틀린 문항", [2]], [NAMES[2], "답하지 않은 문항", [1]]]]);
+    expect(note(container)).toEqual([["2018년 제29회 2차 1교시", [NAMES[2], "틀린 문항", [2]], [NAMES[2], "답하지 않은 문항", [1]]]]);
     expect(part.querySelectorAll("a")).toHaveLength(0);
     expect(part.textContent).toContain("지금은 문항을 열 수 없는 회차라 번호만 보입니다.");
-    expect(texts("2016년 제27회 2차 지난 풀이")[0]).toContain(`${NAMES[2]} 95점`);
-    expect(container.innerHTML).not.toMatch(/\/gongin\/2016/);
+    expect(texts("2018년 제29회 2차 1교시 지난 풀이")[0]).toContain(`${NAMES[2]} 95점`);
+    expect(container.textContent).not.toContain("이용권");
+    expect(container.innerHTML).not.toMatch(/\/gongin\/2018/);
     expect(JSON.stringify({ ...window.localStorage })).toBe(before);
   });
 

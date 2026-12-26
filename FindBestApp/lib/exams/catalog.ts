@@ -22,7 +22,7 @@ import { folderSignature, listJsonFiles, readExamsFolder } from "./read-folder.t
 // - `findFree…`: 무료 회차의 것만 낸다(판정은 `findFreePlace`). 미리 만드는 쪽이 쓴다. 미리 만든 쪽은 HTML과 RSC 자료 두 벌로
 //   나가므로 화면에서 가려서는 막지 못한다.
 // - `findLocked…`: 잠긴 회차의 것만 낸다(판정은 `findLockedPlace`). 이용권 목록과 지금 시각을 꼭 받는다. 요청 때 그리는 쪽이 쓴다.
-//   열 수 없는 회차와 없는 주소는 똑같이 null이라, 부르는 쪽도 둘을 가릴 수 없다.
+//   열 수 없는 회차와 없는 주소는 똑같이 null이다. 둘은 `findLockedAddress`가 가린다. 그 함수는 이용권도 문항도 보지 않는다.
 //
 // 읽는 폴더: 환경 변수 `CONTENT_EXAMS_DIR`가 있으면 그 폴더, 없으면 저장소의 회차 폴더.
 // 쪽은 빌드 때 미리 만들어지므로 뜻이 있는 것은 빌드에 준 값이다.
@@ -88,6 +88,13 @@ export interface OpenedQuestion {
   session: RoundSession;
   subjectName: string;
   question: Question;
+}
+
+/** 잠긴 회차의 주소가 가리키는 자리. 안내 화면이 쓴다. 문항의 글과 정답은 들어 있지 않다. */
+export interface LockedPlace {
+  exam: PublicExam;
+  round: PublicRound;
+  session: RoundSession;
 }
 
 /** 한 교시의 정답. 문항 번호 순이고, 문항마다 맞는 것으로 치는 보기 번호들이다(하나, 복수 정답, 전항 정답). */
@@ -481,6 +488,23 @@ export function findLockedAnswers(
   now: number,
 ): SessionAnswers | null {
   return answersAt(findLockedPlace(examId, year, segment, grants, now));
+}
+
+/**
+ * 잠긴 회차에 있는 주소인가. 있으면 안내 화면이 쓸 종목·회차·교시를 주고, 없는 교시와 번호이거나 무료 회차면 null이다.
+ * 이용권을 보지 않으므로 문항에 손대지 않는다. 번호는 종목 정의의 문항 수로만 본다.
+ */
+export function findLockedAddress(examId: string, year: string, segment: string, number?: string): LockedPlace | null {
+  const exam = findExam(examId);
+  const round = findRound(examId, year);
+  const place = round === null || round.free ? null : placeIn(round, segment);
+  if (exam === null || place === null) return null;
+  if (number !== undefined) {
+    const value = Number(number);
+    const exists = Number.isInteger(value) && value >= 1 && value <= place.session.questionCount;
+    if (!exists || String(value) !== number) return null;
+  }
+  return { exam, ...place };
 }
 
 /** 무료 회차의 문항마다 주소의 네 마디. 문항 쪽이 빌드 때 미리 만들 목록이다. */

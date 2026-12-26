@@ -3,9 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessBadge } from "@/app/_components/access-badge";
 import { Breadcrumb } from "@/app/_components/breadcrumb";
+import { accessLine, PassGuide } from "@/app/_components/pass-guide";
 import { SourceSection } from "@/app/_components/source-section";
 import {
+  accessOf,
   cbtPath,
+  findExam,
   findRound,
   listExams,
   minutesLabel,
@@ -42,7 +45,9 @@ export async function generateMetadata(props: PageProps<"/[exam]/[year]">): Prom
 export default async function RoundPage(props: PageProps<"/[exam]/[year]">) {
   const { exam: examId, year } = await props.params;
   const round = findRound(examId, year);
-  if (round === null) notFound();
+  const exam = findExam(examId);
+  if (exam === null || round === null) notFound();
+  const access = accessOf(round);
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-6 break-keep">
@@ -57,12 +62,11 @@ export default async function RoundPage(props: PageProps<"/[exam]/[year]">) {
             {questionCountLabel(round.questionCount)}
           </span>
         </div>
-        {round.free ? null : (
-          <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">
-            이용권이 있어야 풀 수 있는 회차입니다.
-          </p>
+        {access === "free" ? null : (
+          <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">{accessLine(access)}</p>
         )}
       </header>
+      {access === "pass" ? <PassGuide exam={exam} /> : null}
       <section aria-labelledby="sessions-heading" className="flex flex-col gap-3">
         <h2
           id="sessions-heading"
@@ -97,7 +101,8 @@ export default async function RoundPage(props: PageProps<"/[exam]/[year]">) {
                   </li>
                 ))}
               </ul>
-              {round.free ? (
+              {access === "unopened" ? null : (
+                // 누가 이용권을 가졌는지 모르는 쪽이라 링크는 누구에게나 보인다. 판정은 누른 뒤에 서버가 한다.
                 // 두 쪽 모두 문항의 글이 다 든 큰 쪽이라 누르기 전에 미리 받지 않는다.
                 <div className="flex flex-col gap-2">
                   <Link
@@ -115,7 +120,7 @@ export default async function RoundPage(props: PageProps<"/[exam]/[year]">) {
                     {`${sessionTitle(session)} 문제 읽기`}
                   </Link>
                 </div>
-              ) : null}
+              )}
             </li>
           ))}
         </ol>

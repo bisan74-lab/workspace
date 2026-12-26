@@ -268,14 +268,20 @@ describe("잠긴 회차: 두 회차 폴더 T의 /gongin/2025", () => {
     expect(links.map((link) => link.getAttribute("href"))).toEqual([SOURCE_URL]);
   });
 
-  test("값·파는 곳·결제 방법·출시 시기를 말하는 글과 그리로 가는 링크·버튼이 없다", async () => {
+  test("링크는 위치 표시와 교시마다의 둘과 큐넷뿐이고, 판매하지 않는다는 문장 말고 값·파는 곳·결제 방법·출시 시기를 말하는 글이 없다", async () => {
     setExamsDir(two);
     const { container } = render(await RoundPage(props("gongin", "2025")));
 
-    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/", "/gongin", SOURCE_URL]);
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/",
+      "/gongin",
+      ...["1-1", "2-1", "2-2"].flatMap((session) => [`/gongin/2025/${session}/cbt`, `/gongin/2025/${session}`]),
+      SOURCE_URL,
+    ]);
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(container.textContent).not.toMatch(FORBIDDEN_EXPRESSIONS);
-    expect(container.textContent).not.toMatch(/준비 중|가격|결제|구매|판매|출시|예정|[0-9]원/);
+    const rest = container.textContent?.replace("이용권은 아직 판매하지 않습니다.", "");
+    expect(rest).not.toMatch(/준비 중|가격|결제|구매|판매|출시|예정|[0-9]원/);
   });
 
   test("T의 /gongin/2026은 무료 회차로 그대로 나온다", async () => {

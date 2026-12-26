@@ -62,6 +62,7 @@ export function Player({
   intro,
   items,
   answersPath,
+  refused,
   stage,
   notes,
   children,
@@ -78,6 +79,8 @@ export function Player({
   items: readonly ReactNode[];
   /** 정답 파일의 주소. 제출한 뒤에만 받는다. */
   answersPath: string;
+  /** 정답 파일이 404일 때의 글. 이용권으로 연 회차에만 있다. */
+  refused?: string;
   /** 합격 기준을 함께 보는 차수. */
   stage: Stage;
   /** 결과 화면에 놓는 글(공단의 채점이 아니라는 말, 정답의 출처). */
@@ -237,6 +240,7 @@ export function Player({
             past={attempts.filter(({ at }) => at !== run.at)}
             recorded={recorded}
             answersPath={answersPath}
+            refused={refused}
             storageKey={storageKey}
             subjects={subjects}
             stage={stage}

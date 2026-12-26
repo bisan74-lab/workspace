@@ -182,16 +182,36 @@ test("잠긴 회차의 문항과 정답을 내는 함수는 app/pass/의 네 파
   ].sort());
 });
 
-test("이용권을 보고 여는지 정하는 `canOpen`은 읽기 계층의 판정 한 곳만 부르고, 받은 시각을 그대로 넘긴다", () => {
+test("이용권을 보고 여는지 정하는 `canOpen`은 읽기 계층의 판정 한 곳과 회차를 셋으로 가르는 한 곳만 부른다", () => {
   const calls = grep(["app", "lib"], /canOpen\(/).filter((hit) => !inComment(hit) && hit.file !== "lib/entitlement.ts");
-  expect(calls.map((hit) => hit.file)).toEqual(["lib/exams/catalog.ts"]);
-  expect(calls[0].text).toContain("!canOpen(round, grants, now)");
+  expect(calls.map((hit) => hit.file)).toEqual(["lib/exams/access.ts", "lib/exams/catalog.ts"]);
+  // 가르는 데 쓰는 이용권은 실제 시각으로는 이미 지난 것이고, 그 파일은 문항과 정답을 모른다.
+  expect(calls[0].text).toContain("canOpen(round, [{ examId: round.examId, expiresAt: 1 }], 0)");
+  expect(shown(grep(["lib/exams"], /findLocked|findFree|answers/i).filter((hit) => hit.file === "lib/exams/access.ts" && !inComment(hit)))).toEqual([]);
+  // 문항을 내는 판정은 받은 시각을 그대로 넘긴다.
+  expect(calls[1].text).toContain("!canOpen(round, grants, now)");
 });
 
 test("app/pass/는 요청 때마다 그린다: 미리 만들기, 저장하기, 먼저 보이는 화면이 없다", () => {
   expect(sourceFiles("app/pass")).toEqual(LOCKED_FILES);
   expect(grep(["app/pass"], /^export const dynamic = "force-dynamic";$/).map((hit) => hit.file)).toEqual(LOCKED_FILES);
   expect(shown(grep(["app/pass"], /generateStaticParams|use cache|unstable_cache|revalidate|force-static|dynamicParams|\bcache\(/))).toEqual([]);
+});
+
+test("안내 화면은 문항·정답을 내는 함수의 값을 받지 않는다: 자리를 찾는 함수의 값만 받는다", () => {
+  const guides = grep(["app"], /<GuideContent/).map((hit) => `${hit.file}: ${hit.text.trim()}`);
+  expect(guides).toEqual([
+    `${LOCKED_FILES[0]}: return <GuideContent {...address.place} at={address.number} />;`,
+    `${LOCKED_FILES[2]}: return <GuideContent {...place} at="cbt" />;`,
+    `${LOCKED_FILES[3]}: return <GuideContent {...place} at="read" />;`,
+  ]);
+  const files = Array.from(new Set(grep(["app"], /findLockedAddress/).map((hit) => hit.file)));
+  expect(files).toEqual(LOCKED_FILES.filter((file) => file.endsWith("page.tsx")));
+  expect(shown(grep(["app/_components"], /stem|choices|accepted/).filter((hit) => hit.file.endsWith("pass-guide.tsx")))).toEqual([]);
+});
+
+test("이용권을 판매하지 않는다는 문장은 코드 한 곳에만 있다", () => {
+  expect(grep(["app", "lib"], /판매하지 않습니다/).map((hit) => hit.file)).toEqual(["app/_components/pass-guide.tsx"]);
 });
 
 test("이용권의 서명은 걸린 시간으로 알아낼 수 없는 견주기로 본다", () => {
@@ -251,7 +271,7 @@ test("이용권의 열쇠와 요청의 쿠키를 읽는 곳은 lib/read-grants.t
 
 test("이용권을 보고 여는지 정하는 곳은 lib/entitlement.ts 하나이고, 사이트의 코드는 이용권에 서명하지 않는다", () => {
   const files = (pattern: RegExp) => Array.from(new Set(grep(["app", "lib"], pattern).filter((hit) => !inComment(hit)).map((hit) => hit.file)));
-  expect(files(/expiresAt/)).toEqual(["lib/entitlement.ts"]);
+  expect(files(/expiresAt/)).toEqual(["lib/entitlement.ts", "lib/exams/access.ts"]);
   expect(files(/OPEN_ROUNDS/)).toEqual(["lib/entitlement.ts", "lib/open-rounds.ts"]);
   expect(files(/signPass/)).toEqual(["lib/entitlement.ts"]);
 });

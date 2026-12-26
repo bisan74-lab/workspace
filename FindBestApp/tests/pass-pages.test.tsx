@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import FreeCbtPage from "@/app/[exam]/[year]/[session]/cbt/page";
 import * as answersRoute from "@/app/pass/[exam]/[year]/[session]/answers.json/route";
 import CbtPage, * as cbtPage from "@/app/pass/[exam]/[year]/[session]/cbt/page";
 import QuestionPage, * as questionPage from "@/app/pass/[exam]/[year]/[session]/[number]/page";
@@ -9,6 +11,7 @@ import SessionPage, * as sessionPage from "@/app/pass/[exam]/[year]/[session]/pa
 import type { SessionFile } from "@/lib/content";
 import { signPass } from "@/lib/entitlement";
 import {
+  DIVIDED_SESSIONS,
   EXAM_ID,
   LOCKED_MARK,
   makeInventedRound,
@@ -42,6 +45,7 @@ beforeAll(() => {
   root = makeTempRoot("pass-pages");
   locked = makeLockedRound(path.join(root, "locked"));
   makeInventedRound(locked, 2016);
+  makeInventedRound(locked, 2018, DIVIDED_SESSIONS);
 });
 
 afterAll(() => {
@@ -79,8 +83,29 @@ const PAGES = {
 const answersOf = (year: string, session: string) =>
   answersRoute.GET(new Request("http://localhost/"), { params: Promise.resolve({ exam: EXAM_ID, year, session }) });
 
-/** 네 주소가 모두 거절하고, 거절에 표식도 까닭도 없다. */
-async function expectAllRefused(year: string, session: string, number = "1") {
+/** 화면 셋이 안내를 내고(M-2) 정답은 404다. 안내에 표식도, 문항도, 거절한 까닭도 없다. 화면마다의 HTML을 낸다. */
+async function expectGuides(year: string, session: string, number = "1"): Promise<string[]> {
+  const seen: string[] = [];
+  for (const open of Object.values(PAGES)) {
+    const { body, metadata } = open(year, session, number);
+    const page = await body();
+    const html = renderToString(page);
+    const data = await metadata();
+    for (const text of [html, JSON.stringify(data), JSON.stringify(page)]) {
+      expect(text).not.toContain(LOCKED_MARK);
+      expect(text).not.toMatch(/<article|정답 [①②③④⑤]|"(stem|choices|answers|accepted)"/);
+      expect(text).not.toMatch(/서명|만료|기한|쿠키/);
+    }
+    expect(data).toMatchObject({ robots: { index: false } });
+    expect(data.alternates).toBeUndefined();
+    expect(html).not.toContain("application/ld+json");
+    seen.push(html);
+  }
+  await expectAnswersRefused(year, session);
+  return seen;
+}
+/** 없는 주소: 네 주소가 모두 404다. */
+async function expectAllMissing(year: string, session: string, number = "1") {
   for (const open of Object.values(PAGES)) {
     const { body, metadata } = open(year, session, number);
     await expect(body()).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
@@ -158,19 +183,27 @@ describe("이용권이 있으면", () => {
       expect(text).toContain("2016년 제27회 공인중개사 2차");
       expect(text).not.toContain("1교시");
     }
-    await expectAllRefused("2016", "2-2");
+    await expectAllMissing("2016", "2-2");
   });
 
   test("무료 회차, 없는 교시, 없는 번호는 404다", async () => {
-    await expectAllRefused("2026", "1-1");
-    await expectAllRefused("2025", "9-9");
+    await expectAllMissing("2026", "1-1");
+    await expectAllMissing("2025", "9-9");
+    await expectAllMissing("1999", "1-1");
     for (const number of ["0", "81", "01"]) {
       await expect(PAGES.문항("2025", "1-1", number).body()).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
     }
   });
 });
 
-describe("이용권이 통하지 않으면 네 주소가 모두 거절한다", () => {
+describe("이용권이 통하지 않으면 화면 셋은 안내를, 정답 파일은 404를 낸다", () => {
+  const TITLE = "2025년 제36회 공인중개사 1차 1교시";
+  const ends = (html: string) => {
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    return container;
+  };
+
   test.each([
     ["이용권 없음", () => undefined],
     ["1분 지남", () => pass(-1)],
@@ -178,17 +211,129 @@ describe("이용권이 통하지 않으면 네 주소가 모두 거절한다", (
     ["다른 열쇠로 서명", () => pass(60, EXAM_ID, "다른 열쇠 ".repeat(4))],
   ])("%s", async (_name, make) => {
     request.pass = make();
-    for (const session of ["1-1", "2-1", "2-2"]) await expectAllRefused("2025", session);
+    const guides = await Promise.all(["1-1", "2-1", "2-2"].map((session) => expectGuides("2025", session)));
+    request.pass = undefined;
+    expect(guides).toEqual(await Promise.all(["1-1", "2-1", "2-2"].map((session) => expectGuides("2025", session))));
+  });
+
+  test("안내의 제목은 하나이고 회차와 교시, 문항이면 번호까지 말한다. 회차 쪽과 무료 회차로 간다", async () => {
+    request.pass = undefined;
+    const guides = (await expectGuides("2025", "1-1", "12")).map(ends);
+    expect(guides.map((guide) => Array.from(guide.querySelectorAll("h1"), (h1) => h1.textContent))).toEqual([
+      [TITLE],
+      [`${TITLE} 풀기`],
+      [`${TITLE} 12번`],
+    ]);
+    for (const guide of guides) {
+      const links = Array.from(guide.querySelectorAll("main > div a"), (link) => link.getAttribute("href"));
+      expect(links).toEqual(["/gongin/2026", "/gongin/2025"]);
+      expect(guide.textContent).toContain("이용권이 있어야 풀 수 있는 회차입니다.");
+      expect(guide.querySelectorAll("button, input, form")).toHaveLength(0);
+    }
+  });
+
+  test("없는 교시와 번호는 안내가 아니라 404다", async () => {
+    request.pass = undefined;
+    await expectAllMissing("2025", "9-9");
+    for (const year of ["2025", "2018"]) {
+      for (const number of ["0", "81", "01", "1.0", "-1", "1e1", " 1", "", "cbt"]) {
+        const { body, metadata } = PAGES.문항(year, "1-1", number);
+        await expect(body()).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
+        expect(await metadata()).toEqual({});
+      }
+    }
   });
 
   test("서버에 열쇠가 없음", async () => {
     vi.stubEnv("PASS_SECRET", undefined);
-    await expectAllRefused("2025", "1-1");
+    await expectGuides("2025", "1-1");
   });
 
   test("연 바로 뒤에 이용권 없이 요청", async () => {
     expect((await answersOf("2025", "1-1")).status).toBe(200);
     request.pass = undefined;
-    await expectAllRefused("2025", "1-1");
+    await expectGuides("2025", "1-1");
+  });
+});
+
+test("아직 열지 않은 회차: 이용권이 있어도 없어도 같은 안내이고, 이용권을 말하지 않는다", async () => {
+  const withPass = await expectGuides("2018", "2-1", "80");
+  request.pass = undefined;
+  expect(await expectGuides("2018", "2-1", "80")).toEqual(withPass);
+  for (const html of withPass) {
+    expect(html).toContain("2018년 제29회 공인중개사 2차 1교시");
+    expect(html).toContain(">아직 열지 않음<");
+    expect(html).toContain("아직 풀 수 없는 회차입니다.");
+    expect(html).not.toMatch(/이용권|예정|곧|판매/);
+    expect(html).not.toMatch(/href="\/gongin\/2018\/2-1\/cbt"/);
+  }
+});
+
+describe("푸는 도중에 기한이 지난다", () => {
+  const REFUSED =
+    "정답을 받지 못해 채점하지 못했습니다. 고른 답은 그대로 있습니다. 인터넷 연결이 아니라 이용권 때문일 수 있습니다. 이용권이 없거나 기한이 지났으면 정답을 받을 수 없습니다. 이용권이 있을 때 다시 채점해 주세요.";
+  const OFFLINE =
+    "정답을 받지 못해 채점하지 못했습니다. 고른 답은 그대로 있습니다. 인터넷 연결을 확인하고 다시 채점해 주세요.";
+  const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+  const status = () => document.querySelector("[data-panel] [role=status]")?.textContent;
+  const stored = (key: string) => JSON.parse(window.localStorage.getItem(key) ?? "null");
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.history.pushState(null, "");
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+    };
+    Element.prototype.scrollIntoView = function () {};
+    // 실제 정답 파일의 코드에 묻는다. 그때의 쿠키로 판정한다.
+    vi.stubGlobal("fetch", async (url: string) => answersOf("2025", url.split("/")[3]));
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  async function solve(page: Promise<React.ReactElement>, fail: () => void) {
+    const element = await page;
+    const { container } = await act(async () => render(element));
+    await press("시간 없이 풀기");
+    fireEvent.click(container.querySelector('input[name="q-1"][value="3"]') as Element);
+    fail();
+    await press("제출");
+    await press("제출하기");
+    return container;
+  }
+
+  test("404면 이용권일 수 있다고 말하고, 답이 남고, 0점으로 적지 않는다. 이용권이 돌아오면 채점된다", async () => {
+    const container = await solve(PAGES.cbt("2025", "2-2").body(), () => (request.pass = undefined));
+    expect(status()).toBe(REFUSED);
+    expect(container.querySelector("[data-panel]")?.textContent).not.toMatch(/\d점|과락/);
+    expect(stored("cbt:gongin-2025-2-2")).toMatchObject({ answers: { 1: 3 }, run: { state: "submitted" } });
+    expect(stored("cbt:gongin-2025-2-2").run.result).toBeUndefined();
+    expect(stored("cbt-log:gongin-2025-2-2").attempts[0].result).toBeUndefined();
+    request.pass = pass(60);
+    await press("다시 채점");
+    expect(status()).toBe("채점했습니다.");
+    expect(stored("cbt:gongin-2025-2-2").run.result.correct).toHaveLength(1);
+  });
+
+  test.each([
+    ["연결이 끊김", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["서버 오류", async () => new Response(null, { status: 500 })],
+  ])("%s이면 전과 같은 글이다", async (_name, failure) => {
+    await solve(PAGES.cbt("2025", "2-2").body(), () => vi.stubGlobal("fetch", failure));
+    expect(status()).toBe(OFFLINE);
+  });
+
+  test("무료 회차는 404여도 전과 같은 글이고, 결과 화면에 이용권이라는 말이 없다", async () => {
+    const page = FreeCbtPage(pageProps({ exam: EXAM_ID, year: "2026", session: "2-2" }));
+    const container = await solve(page, () => vi.stubGlobal("fetch", async () => new Response(null, { status: 404 })));
+    expect(status()).toBe(OFFLINE);
+    expect(container.textContent).not.toContain("이용권");
+    expect(JSON.stringify(await FreeCbtPage(pageProps({ exam: EXAM_ID, year: "2026", session: "2-2" })))).not.toContain("이용권");
   });
 });

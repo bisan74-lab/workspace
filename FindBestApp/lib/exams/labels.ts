@@ -1,5 +1,6 @@
 import { periodLabel } from "../content/fields.ts";
 import { parseRichText, type Passing, type Question } from "../content/index.ts";
+import type { Access } from "./access.ts";
 
 // 화면에 찍는 짧은 글. 값과 낱말을 한 문자열로 만들어 준다.
 // 화면 조각에서 `{year}년 제{round}회`처럼 따로 넣으면 미리 만든 HTML에 `<!-- -->`가 끼어
@@ -76,9 +77,9 @@ export function passingLabel(passing: Passing): string {
   return `과목마다 ${passing.subjectFullScore}점 만점에 ${passing.subjectMin}점 이상, 전 과목 평균 ${passing.averageMin}점 이상`;
 }
 
-/** 무료 회차와 잠긴 회차를 가르는 표시의 글자. 색이 없어도 글자로 구분된다. */
-export function accessLabel(round: { free: boolean }): string {
-  return round.free ? "무료" : "이용권";
+/** 회차를 셋으로 가르는 표시의 글자. 색이 없어도 글자로 구분된다. */
+export function accessLabel(access: Access): string {
+  return { free: "무료", pass: "이용권", unopened: "아직 열지 않음" }[access];
 }
 
 /** 주소 `/<종목>`. */

@@ -4,6 +4,7 @@ import { Breadcrumb } from "@/app/_components/breadcrumb";
 import { RecordView } from "@/app/_components/cbt/record";
 import { gradingNotice } from "@/lib/attribution";
 import {
+  accessOf,
   cbtPath,
   findExam,
   groupSubjects,
@@ -73,9 +74,9 @@ export default async function RecordPage(props: PageProps<"/[exam]/record">) {
               ...subject,
               group: groups.findIndex(({ members }) => members.some((member) => member.subject === subject)),
             })),
-            // 열 수 없는 회차의 번호는 링크가 아니다.
-            sessionPath: round.free ? sessionPath(round, session) : null,
-            cbtPath: round.free ? cbtPath(round, session) : null,
+            // 아직 열지 않은 회차의 번호는 링크가 아니다. 이용권으로 여는 회차는 누른 뒤에 서버가 판정한다.
+            sessionPath: accessOf(round) === "unopened" ? null : sessionPath(round, session),
+            cbtPath: accessOf(round) === "unopened" ? null : cbtPath(round, session),
           })),
         )}
       />

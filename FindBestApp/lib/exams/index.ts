@@ -1,6 +1,7 @@
 // 콘텐츠 읽기 계층의 한 입구. 화면(app/)과 테스트는 `@/lib/exams`에서 가져온다.
 export type {
   ExamCatalog,
+  LockedPlace,
   OpenedQuestion,
   OpenedSession,
   PublicExam,
@@ -9,6 +10,7 @@ export type {
   SessionAnswers,
   UnpublishedRound,
 } from "./catalog.ts";
+export { type Access, accessOf, passRounds } from "./access.ts";
 export {
   EXAMS_DIR_ENV,
   ExamsFolderError,
@@ -17,6 +19,7 @@ export {
   findFreeQuestion,
   findFreeSession,
   findLockedAnswers,
+  findLockedAddress,
   findLockedQuestion,
   findLockedSession,
   findRound,
