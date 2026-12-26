@@ -17,6 +17,7 @@ import sitemap from "@/app/sitemap";
 import { indexedPaths } from "@/lib/exams";
 import * as site from "@/lib/site";
 import {
+  editJson,
   EXAM_ID,
   LOCKED_MARK,
   makeInventedRound,
@@ -50,6 +51,16 @@ let locked = "";
 beforeAll(() => {
   root = makeTempRoot("search");
   locked = makeLockedRound(path.join(root, "locked"));
+  // 설명에는 지문의 앞부분만 들어가고 80자에서 끊긴다. 새면 보이도록 잠긴 지문의 앞에도 표식을 붙인다.
+  for (const name of ["1-1", "2-1", "2-2"]) {
+    editJson(locked, `${EXAM_ID}/2025/${name}.json`, (draft) => {
+      for (const question of draft.questions) question.stem = `${LOCKED_MARK} ${question.stem}`;
+    });
+    // 무료 문항의 지문에 적힌 `2025`(사례 속의 날짜)는 잠긴 회차에서 샌 것과 가릴 수 없어 다른 해로 바꿔 둔다.
+    editJson(locked, `${EXAM_ID}/2026/${name}.json`, (draft) => {
+      for (const question of draft.questions) question.stem = question.stem.replaceAll("2025", "2024");
+    });
+  }
 });
 
 afterAll(() => {
@@ -289,9 +300,16 @@ describe("위치 표시와 구조화 데이터", () => {
 
   test("잠긴 회차의 글과 주소가 색인되는 쪽의 구조화 데이터와 메타데이터, sitemap에 없다", async () => {
     flags.open = true;
-    const out: unknown[] = [sitemap()];
-    for (const address of SIX) out.push(await open(address).metadata, (await trail(address)).data);
-    expect(JSON.stringify(out)).not.toMatch(new RegExp(`2025|${LOCKED_MARK}`));
+    const addresses = [...SIX, ...questionPaths()];
+    expect(addresses).toHaveLength(206);
+    expect(new Set(addresses)).toEqual(new Set(indexedPaths()));
+    const leaked = new RegExp(`2025|${LOCKED_MARK}`);
+    expect(JSON.stringify(sitemap())).not.toMatch(leaked);
+    for (const address of addresses) {
+      const { data } = await trail(address);
+      expect([address, data.length]).toEqual([address, address === "/" ? 0 : 1]);
+      expect(JSON.stringify([address, await open(address).metadata, data])).not.toMatch(leaked);
+    }
   });
 
   test("이름에 `</script>`가 들어도 태그가 닫히지 않고, 읽으면 원래 이름이다", () => {

@@ -146,6 +146,10 @@ test("문항을 내는 함수는 교시 쪽과 푸는 화면과 문항 쪽만 �
   ]);
 });
 
+test("화면 조각은 회차·문항·정답과 이용권을 스스로 읽지 않는다(쪽 파일이 읽어 넘긴다)", () => {
+  expect(shown(grep(["app/_components"], /\b(findFree\w*|findExam|findRound|listExams|loadCatalog|readGrants)\b/))).toEqual([]);
+});
+
 test("정답을 내는 함수는 정답 파일과 문항 쪽만 부른다", () => {
   const files = new Set(grep(["app"], /findFreeAnswers/).map((hit) => hit.file));
   expect(Array.from(files)).toEqual([
@@ -161,18 +165,18 @@ test("교시 쪽·푸는 화면·문항 쪽으로 가는 링크는 쪽을 미리
   });
   const big = links.filter(({ href }) => /sessionPath|cbtPath|readPath|questionPath|\{path\}/.test(href));
   expect(big.map(({ file, href }) => `${file}: ${href}`)).toEqual([
-    "app/[exam]/[year]/[session]/[number]/page.tsx: href={questionPath(round, session, number - 1)}",
-    "app/[exam]/[year]/[session]/[number]/page.tsx: href={questionPath(round, session, number + 1)}",
-    "app/[exam]/[year]/[session]/[number]/page.tsx: href={cbtPath(round, session)}",
-    "app/[exam]/[year]/[session]/[number]/page.tsx: href={`${sessionPath(round, session)}#q-${number}`}",
-    "app/[exam]/[year]/[session]/cbt/page.tsx: href={readPath}",
-    "app/[exam]/[year]/[session]/page.tsx: href={cbtPath(round, session)}",
-    "app/[exam]/[year]/[session]/page.tsx: href={questionPath(round, session, question.number)}",
     "app/[exam]/[year]/page.tsx: href={cbtPath(round, session)}",
     "app/[exam]/[year]/page.tsx: href={sessionPath(round, session)}",
     "app/_components/breadcrumb.tsx: href={path}",
+    "app/_components/cbt/cbt-content.tsx: href={readPath}",
     "app/_components/cbt/note.tsx: href={cbtPath}",
     "app/_components/cbt/note.tsx: href={`${sessionPath}/${number}`}",
+    "app/_components/question-content.tsx: href={questionPath(round, session, number - 1)}",
+    "app/_components/question-content.tsx: href={questionPath(round, session, number + 1)}",
+    "app/_components/question-content.tsx: href={cbtPath(round, session)}",
+    "app/_components/question-content.tsx: href={`${sessionPath(round, session)}#q-${number}`}",
+    "app/_components/session-content.tsx: href={cbtPath(round, session)}",
+    "app/_components/session-content.tsx: href={questionPath(round, session, question.number)}",
   ]);
   expect(big.map(({ next }) => next)).toEqual(big.map(() => "prefetch={false}"));
 });
