@@ -14,6 +14,7 @@ import {
 import { Breadcrumb } from "./breadcrumb";
 import { QuestionCheck } from "./cbt/question-check";
 import { QuestionView } from "./question/question-view";
+import { reportOf } from "./report";
 import { SourceSection } from "./source-section";
 
 // 문항 쪽의 글. 받은 문항과 정답을 그리기만 한다. 읽고 열어도 되는지 정하는 일은 쪽 파일이 한다.
@@ -43,6 +44,7 @@ export function QuestionContent({
   answers,
 }: OpenedQuestion & { answers: SessionAnswers }) {
   const { number } = question;
+  const report = reportOf(round, session);
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-3 py-4 break-keep">
@@ -56,6 +58,7 @@ export function QuestionContent({
         number={number}
         accepted={answers[number - 1]}
         source={answerSource(round)}
+        {...(report === null ? {} : { report })}
       >
         <QuestionView round={round} session={session} question={question} pick />
       </QuestionCheck>

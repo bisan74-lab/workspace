@@ -16,6 +16,7 @@ import {
 } from "@/lib/exams";
 import { NoticeText } from "../notice-text";
 import { QuestionView } from "../question/question-view";
+import { reportOf } from "../report";
 import { SourceSection } from "../source-section";
 import { Player } from "./player";
 
@@ -64,6 +65,7 @@ function Intro({ minutes, questionCount, subjects }: OpenedSession["session"]) {
 export function CbtContent({ round, session, questions, passing }: OpenedSession & Pick<PublicExam, "passing">) {
   const storageKey = progressKey({ ...round, ...session });
   const readPath = sessionPath(round, session);
+  const report = reportOf(round, session);
 
   return (
     // 높이가 화면 하나보다 작아지지 않아야 아래에 붙은 단추 줄이 짧은 문항에서도 같은 자리에 있다.
@@ -94,6 +96,7 @@ export function CbtContent({ round, session, questions, passing }: OpenedSession
         intro={<Intro {...session} />}
         answersPath={answersPath(round, session)}
         {...(round.free ? {} : { refused: REFUSED })}
+        {...(report === null ? {} : { report })}
         stage={{
           stage: session.stage,
           passing,

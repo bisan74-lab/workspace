@@ -128,6 +128,7 @@ test("브라우저로 가는 모듈에 문항을 그리는 코드와 읽기 계�
     "app/_components/cbt/review.tsx",
     "app/_components/cbt/submit.tsx",
     "app/_components/question/marks.ts",
+    "app/_components/report-section.tsx",
     "lib/cbt/grade.ts",
     "lib/cbt/log.ts",
     "lib/cbt/progress.ts",
@@ -248,6 +249,18 @@ test("사이트의 주소를 읽는 곳은 lib/site.ts 하나이고, 코드에 �
   expect(read.map((hit) => hit.file)).toEqual(["lib/site.ts"]);
   const hosts = grep(["app", "lib"], /https?:\/\/[^\s"'`)]*[a-z]/).map((hit) => /https?:\/\/([\w.-]+)/.exec(hit.text)?.[1]);
   expect(Array.from(new Set(hosts)).sort()).toEqual(["example.test", "schema.org", "www.q-net.or.kr"]);
+});
+
+test("신고를 받는 주소를 읽는 곳은 lib/site.ts 한 줄이고, 코드·테스트·README에 적힌 메일 주소는 모두 example.test다", () => {
+  expect(shown(grep(["app", "lib"], /env\.REPORT_EMAIL/)).map((hit) => hit.replace(/:\d+:/, ":"))).toEqual([
+    "lib/site.ts: const given = process.env.REPORT_EMAIL;",
+  ]);
+  const files = [...["app", "lib", "tests", "scripts"].flatMap(sourceFiles), "next.config.ts", "README.md"];
+  const domains = files.flatMap((file) =>
+    Array.from(readFileSync(path.join(ROOT, file), "utf8").matchAll(/[\w.+-]+@((?:[a-z0-9-]+\.)+[a-z]{2,})/gi), ([, domain]) => domain),
+  );
+  expect(domains.length).toBeGreaterThan(0);
+  expect(domains.filter((domain) => !/(^|\.)example\.test$/.test(domain))).toEqual([]);
 });
 
 test("모든 쪽이 메타데이터를 만드는 함수 하나를 쓰고, `robots`와 canonical을 스스로 적지 않는다", () => {

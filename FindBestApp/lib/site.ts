@@ -42,3 +42,30 @@ export function absoluteUrl(path: string): string | null {
   const url = siteUrl();
   return url === null ? null : `${url}${path}`;
 }
+
+/** 받는 메일 주소의 꼴. 링크를 깨거나 다른 칸을 더할 수 있는 글자(`?`, `&`, `,`, `#`, `%` 등)와 한글을 받지 않는다. */
+const EMAIL = /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
+
+/**
+ * 오류 신고를 받는 메일 주소. 환경 변수 `REPORT_EMAIL`로 받고, 읽는 곳은 여기뿐이다. 없거나 빈 값이면 null이고,
+ * 그때는 신고 링크도 신고에 관한 글도 내지 않는다. 어긋난 값이면 던진다. 받은 값은 오류 글에 되찍지 않는다.
+ */
+export function reportEmail(): string | null {
+  const given = process.env.REPORT_EMAIL;
+  if (given === undefined || given === "") return null;
+  if (!EMAIL.test(given)) {
+    throw new Error(
+      "환경 변수 REPORT_EMAIL이 잘못됐습니다. 메일 주소 하나여야 합니다(예: report@example.test). " +
+        "@ 앞에는 영문자, 숫자, 점, 밑줄, +, -만, 뒤에는 점이 하나 이상 있는 도메인만 받습니다. 한글 도메인은 xn-- 꼴로 적습니다.",
+    );
+  }
+  return given;
+}
+
+/**
+ * 빌드에 굳히는 값(`next.config.ts`의 `env`). 잠긴 회차의 쪽은 요청 때 그리므로, 굳히지 않으면 띄울 때의 값을 읽어
+ * 미리 만든 쪽과 달라진다. 없는 값은 빈 글자로 굳힌다. 빼면 띄울 때 준 값이 들어온다.
+ */
+export function buildEnv(): Record<string, string> {
+  return { SITE_URL: siteUrl() ?? "", REPORT_EMAIL: reportEmail() ?? "" };
+}

@@ -7,6 +7,7 @@ import { createLogStore, type Recorded } from "@/lib/cbt/log";
 import { clockLabel } from "@/lib/cbt/run";
 import { createProgressStore } from "@/lib/cbt/store";
 import type { Subject } from "@/lib/content";
+import { type Report, ReportSection } from "../report-section";
 import { AnswerSheet } from "./answer-sheet";
 import { useBackLayer } from "./back-layer";
 import { BUTTON } from "./button";
@@ -63,6 +64,7 @@ export function Player({
   items,
   answersPath,
   refused,
+  report,
   stage,
   notes,
   children,
@@ -81,6 +83,8 @@ export function Player({
   answersPath: string;
   /** 정답 파일이 404일 때의 글. 이용권으로 연 회차에만 있다. */
   refused?: string;
+  /** 채점한 문항에 놓는 오류 신고 링크. 받는 주소가 없는 빌드에는 없다. */
+  report?: Report;
   /** 합격 기준을 함께 보는 차수. */
   stage: Stage;
   /** 결과 화면에 놓는 글(공단의 채점이 아니라는 말, 정답의 출처). */
@@ -340,7 +344,15 @@ export function Player({
               </>
             )}
           </div>
-          {children}
+          {/* 칸을 따로 두지 않는다: 칸이 늘면 받는 주소가 없는 빌드의 HTML에서도 `useId`의 이름이 바뀐다. */}
+          {answerKey === null || report === undefined ? (
+            children
+          ) : (
+            <>
+              <ReportSection report={report} number={shown} />
+              {children}
+            </>
+          )}
           <div
             data-bottom-bar=""
             className="sticky bottom-0 -mx-3 mt-auto flex flex-col gap-1 border-t border-neutral-300 bg-white px-[12px] py-2 dark:border-neutral-700 dark:bg-neutral-950"

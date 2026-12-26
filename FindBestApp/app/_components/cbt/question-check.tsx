@@ -2,6 +2,7 @@
 
 import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
+import { type Report, ReportSection } from "../report-section";
 import { BUTTON } from "./button";
 import { pickRow } from "./pick-row";
 import { answerText, gradeText, useGradeMarks } from "./review";
@@ -16,6 +17,7 @@ export function QuestionCheck({
   number,
   accepted,
   source,
+  report,
   children,
 }: {
   number: number;
@@ -23,6 +25,8 @@ export function QuestionCheck({
   accepted: readonly number[];
   /** 정답 옆에 붙는 글(어디서 옮겨 적었는가). */
   source: string;
+  /** 오류 신고 링크. 받는 주소가 없는 빌드에는 없다. */
+  report?: Report;
   /** 서버에서 그린 문항(보기가 라디오다). */
   children: ReactNode;
 }) {
@@ -115,6 +119,7 @@ export function QuestionCheck({
           <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">{source}</p>
         </div>
       </details>
+      {report === undefined ? null : <ReportSection report={report} number={number} />}
     </div>
   );
 }
