@@ -147,7 +147,7 @@ test("문항을 내는 함수는 교시 쪽과 푸는 화면과 문항 쪽만 �
 });
 
 test("화면 조각은 회차·문항·정답과 이용권을 스스로 읽지 않는다(쪽 파일이 읽어 넘긴다)", () => {
-  expect(shown(grep(["app/_components"], /\b(findFree\w*|findExam|findRound|listExams|loadCatalog|readGrants)\b/))).toEqual([]);
+  expect(shown(grep(["app/_components"], /\b(findFree\w*|findLocked\w*|findExam|findRound|listExams|loadCatalog|readGrants)\b/))).toEqual([]);
 });
 
 test("정답을 내는 함수는 정답 파일과 문항 쪽만 부른다", () => {
@@ -156,6 +156,48 @@ test("정답을 내는 함수는 정답 파일과 문항 쪽만 부른다", () =
     "app/[exam]/[year]/[session]/[number]/page.tsx",
     "app/[exam]/[year]/[session]/answers.json/route.ts",
   ]);
+});
+
+const LOCKED_FILES = [
+  "app/pass/[exam]/[year]/[session]/[number]/page.tsx",
+  "app/pass/[exam]/[year]/[session]/answers.json/route.ts",
+  "app/pass/[exam]/[year]/[session]/cbt/page.tsx",
+  "app/pass/[exam]/[year]/[session]/page.tsx",
+];
+
+test("잠긴 회차의 문항과 정답을 내는 함수는 app/pass/의 네 파일만 부르고, 이용권과 지금 시각을 그 자리에서 읽어 넘긴다", () => {
+  const files = (pattern: RegExp) => Array.from(new Set(grep(["app"], pattern).map((hit) => hit.file)));
+  expect(files(/findLocked(Session|Question)/)).toEqual(LOCKED_FILES.filter((file) => file.endsWith("page.tsx")));
+  expect(files(/findLockedAnswers/)).toEqual(LOCKED_FILES.slice(0, 2));
+  expect(files(/readGrants/)).toEqual(LOCKED_FILES);
+  // 시각을 다른 단위로 바꾸거나 저장해 두지 않는다.
+  const clock = grep(["app/pass"], /Date|performance|\bnow\b/).map((hit) => hit.text.trim());
+  expect(clock.sort()).toEqual([
+    "const answers = findLockedAnswers(exam, year, session, grants, now);",
+    "const found = findLockedQuestion(exam, year, session, number, grants, now);",
+    "const now = Date.now();",
+    "const answers = findLockedAnswers(exam, year, session, await readGrants(), Date.now());",
+    "return findLockedSession(exam, year, session, await readGrants(), Date.now());",
+    "return findLockedSession(exam, year, session, await readGrants(), Date.now());",
+  ].sort());
+});
+
+test("이용권을 보고 여는지 정하는 `canOpen`은 읽기 계층의 판정 한 곳만 부르고, 받은 시각을 그대로 넘긴다", () => {
+  const calls = grep(["app", "lib"], /canOpen\(/).filter((hit) => !inComment(hit) && hit.file !== "lib/entitlement.ts");
+  expect(calls.map((hit) => hit.file)).toEqual(["lib/exams/catalog.ts"]);
+  expect(calls[0].text).toContain("!canOpen(round, grants, now)");
+});
+
+test("app/pass/는 요청 때마다 그린다: 미리 만들기, 저장하기, 먼저 보이는 화면이 없다", () => {
+  expect(sourceFiles("app/pass")).toEqual(LOCKED_FILES);
+  expect(grep(["app/pass"], /^export const dynamic = "force-dynamic";$/).map((hit) => hit.file)).toEqual(LOCKED_FILES);
+  expect(shown(grep(["app/pass"], /generateStaticParams|use cache|unstable_cache|revalidate|force-static|dynamicParams|\bcache\(/))).toEqual([]);
+});
+
+test("이용권의 서명은 걸린 시간으로 알아낼 수 없는 견주기로 본다", () => {
+  const text = readFileSync(path.join(ROOT, "lib/entitlement.ts"), "utf8");
+  expect(text).toContain("return a.length === b.length && timingSafeEqual(a, b);");
+  expect(text).toContain("if (!sameText(signature, signatureOf(body, secret))) return [];");
 });
 
 test("교시 쪽·푸는 화면·문항 쪽으로 가는 링크는 쪽을 미리 받지 않는다(글이 다 든 큰 쪽이거나, 한 쪽에 여든 개다)", () => {
@@ -190,7 +232,7 @@ test("사이트의 주소를 읽는 곳은 lib/site.ts 하나이고, 코드에 �
 
 test("모든 쪽이 메타데이터를 만드는 함수 하나를 쓰고, `robots`와 canonical을 스스로 적지 않는다", () => {
   const pages = sourceFiles("app").filter((file) => path.basename(file) === "page.tsx");
-  expect(pages).toHaveLength(7);
+  expect(pages).toHaveLength(10);
   const using = new Set(grep(["app"], /return pageMetadata\(/).map((hit) => hit.file));
   expect(pages.filter((file) => !using.has(file))).toEqual([]);
   expect(shown(grep(["app"], /robots:|alternates|canonical|metadataBase/))).toEqual([]);

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { answerSource, gradingNotice } from "@/lib/attribution";
 import {
   cbtPath,
-  type FreeQuestion,
+  type OpenedQuestion,
   questionDescription,
   questionPath,
   questionTitle,
@@ -20,7 +20,7 @@ import { SourceSection } from "./source-section";
 // 정답이 HTML 안에 접혀 있으므로, 부르는 쪽은 그 회차를 열어도 될 때만 부른다.
 
 /** 문항 쪽의 제목과 설명. */
-export function questionTexts({ round, session, subjectName, question }: FreeQuestion): {
+export function questionTexts({ round, session, subjectName, question }: OpenedQuestion): {
   title: { absolute: string };
   description: string;
 } {
@@ -41,7 +41,7 @@ export function QuestionContent({
   subjectName,
   question,
   answers,
-}: FreeQuestion & { answers: SessionAnswers }) {
+}: OpenedQuestion & { answers: SessionAnswers }) {
   const { number } = question;
 
   return (

@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+import { listExams } from "./lib/exams/catalog.ts";
+import { examRewrites } from "./lib/exams/rewrites.ts";
 
 const nextConfig: NextConfig = {
   // `next dev`가 저장소 루트에 AGENTS.md를 만들거나 고치지 않게 한다.
@@ -9,6 +11,8 @@ const nextConfig: NextConfig = {
     // 보안 권고는 `npm audit`으로 확인한다.
     agentUpgrade: false,
   },
+  // 잠긴 회차의 주소를 요청 때 그리는 `app/pass/`로 넘긴다. 미리 만든 쪽보다 먼저 봐야 하므로 `beforeFiles`다.
+  rewrites: async () => ({ beforeFiles: examRewrites(listExams()), afterFiles: [], fallback: [] }),
   turbopack: {
     rules: {
       "*.css": {

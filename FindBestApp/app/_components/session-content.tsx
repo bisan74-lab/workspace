@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
   cbtPath,
-  type FreeSession,
+  type OpenedSession,
   minutesLabel,
   numberRangeLabel,
   questionCountLabel,
@@ -16,18 +16,18 @@ import { SourceSection } from "./source-section";
 
 // 교시 쪽의 글. 받은 회차·교시·문항을 그리기만 한다. 문항을 읽고 열어도 되는지 정하는 일은 쪽 파일이 한다.
 
-function pageTitle({ round, session }: Pick<FreeSession, "round" | "session">): string {
+function pageTitle({ round, session }: Pick<OpenedSession, "round" | "session">): string {
   return `${roundTitle(round)} ${round.examName} ${sessionTitle(session)} 기출문제`;
 }
 
 /** 교시 쪽의 제목과 설명. */
-export function sessionTexts(found: FreeSession): { title: string; description: string } {
+export function sessionTexts(found: OpenedSession): { title: string; description: string } {
   const title = pageTitle(found);
   return { title, description: `${title} ${questionCountLabel(found.questions.length)}의 지문과 보기, 출처` };
 }
 
 /** 교시 쪽의 몸. */
-export function SessionContent({ round, session, questions }: FreeSession) {
+export function SessionContent({ round, session, questions }: OpenedSession) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-6 break-keep">
       <Breadcrumb trail={sessionTrail(round, session)} />

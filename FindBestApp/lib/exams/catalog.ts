@@ -11,22 +11,25 @@ import type {
   SessionFile,
   Subject,
 } from "../content/index.ts";
+import { canOpen, type Grant } from "../entitlement.ts";
 import { sessionSegment } from "./labels.ts";
 import { folderSignature, listJsonFiles, readExamsFolder } from "./read-folder.ts";
 
 // 콘텐츠 읽기 계층(W-1). 회차 폴더를 읽어 화면이 쓸 값만 낸다: 종목, 공개 회차, 교시(시험 시간·문항 수·과목), 무료 여부,
-// 무료 회차의 문항(W-2a)과 정답(W-3a). 화면(app/)은 회차 폴더를 직접 읽지 않고 이 모듈만 부른다.
+// 무료 회차의 문항(W-2a)과 정답(W-3a), 이용권으로 연 잠긴 회차의 문항과 정답(M-1c-2). 화면(app/)은 회차 폴더를 직접 읽지 않고 이 모듈만 부른다.
 //
-// 문항의 글(지문·보기)을 내는 함수는 `findFreeSession`과 그것을 부르는 `findFreeQuestion`이고, 무료 회차의 것만 낸다. 잠긴 회차의 문항은 어떤 함수도
-// 내지 않는다(미리 만든 쪽은 HTML과 RSC 자료 두 벌로 나가므로 화면에서 가려서는 막지 못한다).
-// 정답을 내는 함수도 `findFreeAnswers` 하나이고 같은 판정(`findFreePlace`)을 거친다.
+// 문항의 글과 정답을 내는 함수는 두 벌이다. 어느 쪽도 부르는 쪽을 믿지 않고 스스로 판정한 뒤에야 문항에 손을 댄다.
+// - `findFree…`: 무료 회차의 것만 낸다(판정은 `findFreePlace`). 미리 만드는 쪽이 쓴다. 미리 만든 쪽은 HTML과 RSC 자료 두 벌로
+//   나가므로 화면에서 가려서는 막지 못한다.
+// - `findLocked…`: 잠긴 회차의 것만 낸다(판정은 `findLockedPlace`). 이용권 목록과 지금 시각을 꼭 받는다. 요청 때 그리는 쪽이 쓴다.
+//   열 수 없는 회차와 없는 주소는 똑같이 null이라, 부르는 쪽도 둘을 가릴 수 없다.
 //
 // 읽는 폴더: 환경 변수 `CONTENT_EXAMS_DIR`가 있으면 그 폴더, 없으면 저장소의 회차 폴더.
 // 쪽은 빌드 때 미리 만들어지므로 뜻이 있는 것은 빌드에 준 값이다.
 //
 // 공개 회차: 다 옮기고 독립 대조까지 끝난 회차만 화면에 낸다(`unpublishedReasons`가 빈 배열인 연도 폴더).
 // 옮기는 중인 회차는 목록에도 주소에도 없다. 조용히 빼지는 않고 `알림:` 줄로 남기며 `unpublished`로도 낸다.
-// 무료 회차: 종목마다 공개 회차 가운데 연도가 가장 큰 하나. 사용자가 이용권을 가졌는지는 여기서 다루지 않는다.
+// 무료 회차: 종목마다 공개 회차 가운데 연도가 가장 큰 하나. 이용권으로 여는지는 `lib/entitlement.ts`의 `canOpen`이 정한다.
 // 깨진 자료: 형식 검사나 폴더 교차 검사에 걸리는 폴더는 빼고 넘어가지 않고 `ExamsFolderError`를 던진다(빌드가 실패한다).
 
 /** 읽을 회차 폴더를 바꾸는 환경 변수의 이름. */
@@ -71,16 +74,16 @@ export interface PublicExam {
   rounds: readonly PublicRound[];
 }
 
-/** 무료 회차의 한 교시와 그 문항. 정답은 들어 있지 않다. */
-export interface FreeSession {
+/** 열어도 되는 것으로 판정한 한 교시와 그 문항. 정답은 들어 있지 않다. */
+export interface OpenedSession {
   round: PublicRound;
   session: RoundSession;
   /** 번호 순. 교시 파일의 `questions` 그대로다. */
   questions: readonly Question[];
 }
 
-/** 무료 회차의 문항 하나와 그것이 든 과목의 이름. 정답은 들어 있지 않다. */
-export interface FreeQuestion {
+/** 열어도 되는 것으로 판정한 문항 하나와 그것이 든 과목의 이름. 정답은 들어 있지 않다. */
+export interface OpenedQuestion {
   round: PublicRound;
   session: RoundSession;
   subjectName: string;
@@ -376,33 +379,108 @@ export function freeSessionParams(): { exam: string; year: string; session: stri
   );
 }
 
-/**
- * 주소의 세 마디(`/<종목>/<연도>/<차수>-<교시>`)로 무료 회차의 한 교시를 찾는다. 없는 교시이거나 잠긴 회차면 null이다.
- * 문항과 정답을 내는 두 함수가 모두 이 판정을 거친다. 무료인지는 여기서 보고, 부르는 쪽에게 묻지 않는다.
- */
-function findFreePlace(examId: string, year: string, segment: string): Omit<FreeSession, "questions"> | null {
-  const round = findRound(examId, year);
-  if (round === null || !round.free) return null;
+/** 판정을 마친 교시의 자리. 이것이 있어야 문항과 정답을 꺼낸다. */
+type Place = Omit<OpenedSession, "questions">;
+
+function placeIn(round: PublicRound, segment: string): Place | null {
   const session = round.sessions.find((candidate) => sessionSegment(candidate) === segment);
   return session === undefined ? null : { round, session };
 }
 
-/** 무료 회차의 한 교시와 그 문항. 없는 교시이거나 잠긴 회차면 null이다. */
-export function findFreeSession(examId: string, year: string, segment: string): FreeSession | null {
-  const place = findFreePlace(examId, year, segment);
+/**
+ * 주소의 세 마디(`/<종목>/<연도>/<차수>-<교시>`)로 무료 회차의 한 교시를 찾는다. 없는 교시이거나 잠긴 회차면 null이다.
+ * `findFree…`가 모두 이 판정을 거친다. 무료인지는 여기서 보고, 부르는 쪽에게 묻지 않는다.
+ */
+function findFreePlace(examId: string, year: string, segment: string): Place | null {
+  const round = findRound(examId, year);
+  return round === null || !round.free ? null : placeIn(round, segment);
+}
+
+/**
+ * 주소의 세 마디로 잠긴 회차의 한 교시를 찾는다. `findLocked…`가 모두 이 판정을 거친다.
+ * 이용권으로 열 수 없거나, 없는 교시이거나, 무료 회차면 null이다(무료 회차의 주소는 미리 만든 쪽 하나뿐이다).
+ */
+function findLockedPlace(
+  examId: string,
+  year: string,
+  segment: string,
+  grants: readonly Grant[],
+  now: number,
+): Place | null {
+  const round = findRound(examId, year);
+  return round === null || round.free || !canOpen(round, grants, now) ? null : placeIn(round, segment);
+}
+
+function sessionAt(place: Place | null): OpenedSession | null {
   if (place === null) return null;
   const file = load().files.get(fileKey(place.round.examId, place.round.year, place.session));
   return file === undefined ? null : { ...place, questions: file.questions };
 }
 
-/** 주소의 네 마디(`/<종목>/<연도>/<차수>-<교시>/<번호>`)로 무료 회차의 문항 하나를 찾는다. 없거나 잠긴 회차면 null이다. `01`은 1번이 아니다. */
-export function findFreeQuestion(examId: string, year: string, segment: string, number: string): FreeQuestion | null {
-  const found = findFreeSession(examId, year, segment);
+function answersAt(place: Place | null): SessionAnswers | null {
+  if (place === null) return null;
+  return load().answers.get(fileKey(place.round.examId, place.round.year, place.session)) ?? null;
+}
+
+/** 번호로 문항 하나를 고른다. `01`은 1번이 아니다. */
+function questionIn(found: OpenedSession | null, number: string): OpenedQuestion | null {
   const question = found?.questions.find((candidate) => String(candidate.number) === number);
   if (found === null || question === undefined) return null;
   const { round, session } = found;
   const subject = session.subjects.find(({ from, to }) => question.number >= from && question.number <= to);
   return subject === undefined ? null : { round, session, subjectName: subject.name, question };
+}
+
+/** 무료 회차의 한 교시와 그 문항. 없는 교시이거나 잠긴 회차면 null이다. */
+export function findFreeSession(examId: string, year: string, segment: string): OpenedSession | null {
+  return sessionAt(findFreePlace(examId, year, segment));
+}
+
+/** 주소의 네 마디(`/<종목>/<연도>/<차수>-<교시>/<번호>`)로 무료 회차의 문항 하나를 찾는다. 없거나 잠긴 회차면 null이다. */
+export function findFreeQuestion(examId: string, year: string, segment: string, number: string): OpenedQuestion | null {
+  return questionIn(findFreeSession(examId, year, segment), number);
+}
+
+/** 무료 회차의 한 교시의 정답. 없는 교시이거나 잠긴 회차면 null이다. */
+export function findFreeAnswers(examId: string, year: string, segment: string): SessionAnswers | null {
+  return answersAt(findFreePlace(examId, year, segment));
+}
+
+/**
+ * 잠긴 회차의 한 교시와 그 문항. 이용권(`grants`)이 `now`(밀리초, `Date.now()`)에 그 회차를 열 때만 준다.
+ * 열 수 없거나 없는 교시이거나 무료 회차면 null이고, 그때는 문항에 손대지 않는다.
+ */
+export function findLockedSession(
+  examId: string,
+  year: string,
+  segment: string,
+  grants: readonly Grant[],
+  now: number,
+): OpenedSession | null {
+  return sessionAt(findLockedPlace(examId, year, segment, grants, now));
+}
+
+/** 잠긴 회차의 문항 하나. 주는 조건은 `findLockedSession`과 같고, 없는 번호도 null이다. */
+export function findLockedQuestion(
+  examId: string,
+  year: string,
+  segment: string,
+  number: string,
+  grants: readonly Grant[],
+  now: number,
+): OpenedQuestion | null {
+  return questionIn(findLockedSession(examId, year, segment, grants, now), number);
+}
+
+/** 잠긴 회차의 한 교시의 정답. 주는 조건은 `findLockedSession`과 같다. */
+export function findLockedAnswers(
+  examId: string,
+  year: string,
+  segment: string,
+  grants: readonly Grant[],
+  now: number,
+): SessionAnswers | null {
+  return answersAt(findLockedPlace(examId, year, segment, grants, now));
 }
 
 /** 무료 회차의 문항마다 주소의 네 마디. 문항 쪽이 빌드 때 미리 만들 목록이다. */
@@ -413,11 +491,4 @@ export function freeQuestionParams(): { exam: string; year: string; session: str
       number: String(number),
     })),
   );
-}
-
-/** 무료 회차의 한 교시의 정답. 없는 교시이거나 잠긴 회차면 null이다. */
-export function findFreeAnswers(examId: string, year: string, segment: string): SessionAnswers | null {
-  const place = findFreePlace(examId, year, segment);
-  if (place === null) return null;
-  return load().answers.get(fileKey(place.round.examId, place.round.year, place.session)) ?? null;
 }

@@ -3,7 +3,7 @@ import { resultNotices } from "@/lib/attribution";
 import { logKey, progressKey } from "@/lib/cbt/progress";
 import {
   answersPath,
-  type FreeSession,
+  type OpenedSession,
   minutesLabel,
   numberRangeLabel,
   passingLabel,
@@ -23,18 +23,18 @@ import { Player } from "./player";
 // 문항은 모두 서버에서 그려 HTML에 넣고, 브라우저 조각(`Player`)은 하나씩 보이며 고른 값만 듣는다. 정답은 HTML에 넣지 않고,
 // 제출한 뒤에 `Player`가 정답 파일(`answers.json`)을 받아 채점한다.
 
-function pageTitle({ round, session }: Pick<FreeSession, "round" | "session">): string {
+function pageTitle({ round, session }: Pick<OpenedSession, "round" | "session">): string {
   return `${roundTitle(round)} ${round.examName} ${sessionTitle(session)} 풀기`;
 }
 
 /** 푸는 화면의 제목과 설명. */
-export function cbtTexts(found: FreeSession): { title: string; description: string } {
+export function cbtTexts(found: OpenedSession): { title: string; description: string } {
   const title = pageTitle(found);
   return { title, description: `${title}. ${questionCountLabel(found.questions.length)}의 답을 고르고 이어서 풉니다.` };
 }
 
 /** 시작 화면에 놓는 시험 시간·문항 수·과목과 시계의 안내. */
-function Intro({ minutes, questionCount, subjects }: FreeSession["session"]) {
+function Intro({ minutes, questionCount, subjects }: OpenedSession["session"]) {
   return (
     <>
       <p className="font-semibold">{`시험 시간 ${minutesLabel(minutes)}, ${questionCountLabel(questionCount)}`}</p>
@@ -57,7 +57,7 @@ function Intro({ minutes, questionCount, subjects }: FreeSession["session"]) {
 }
 
 /** 푸는 화면의 몸. `passing`은 그 종목의 합격 기준이다. */
-export function CbtContent({ round, session, questions, passing }: FreeSession & Pick<PublicExam, "passing">) {
+export function CbtContent({ round, session, questions, passing }: OpenedSession & Pick<PublicExam, "passing">) {
   const storageKey = progressKey({ ...round, ...session });
   const readPath = sessionPath(round, session);
 
