@@ -11,6 +11,7 @@ import { EXAM_ID, REAL_EXAMS_DIR } from "../exams/helpers";
 // 수는 docs/backlog.md M-1의 표를 사람이 옮긴 것이다. 정답과 문항 번호는 견주는 값에도 실패 메시지에도 넣지 않는다.
 
 const VOID_COUNTS: Record<number, Record<string, number>> = {
+  2014: { "1-1": 1, "2-1": 0 },
   2015: { "1-1": 0, "2-1": 0 },
   2016: { "1-1": 2, "2-1": 0 },
   2019: { "1-1": 1, "2-1": 0, "2-2": 1 },
@@ -41,9 +42,9 @@ test("표에 있는 회차가 이용권으로 여는 회차와 같다(회차를 
   expect(YEARS).toEqual(OPEN_ROUNDS.find(({ examId }) => examId === EXAM_ID)?.years);
 });
 
-test("표는 교시 25개이고, 전항 정답이 있는 교시는 10개, 문항은 12개다", () => {
+test("표는 교시 27개이고, 전항 정답이 있는 교시는 11개, 문항은 13개다", () => {
   const counts = Object.values(VOID_COUNTS).flatMap((sessions) => Object.values(sessions));
-  expect([counts.length, counts.filter((count) => count > 0).length, counts.reduce((sum, count) => sum + count, 0)]).toEqual([25, 10, 12]);
+  expect([counts.length, counts.filter((count) => count > 0).length, counts.reduce((sum, count) => sum + count, 0)]).toEqual([27, 11, 13]);
 });
 
 // 공개 묶음에는 이 회차들이 하나도 없다. 하나라도 있으면 모두 있어야 한다.

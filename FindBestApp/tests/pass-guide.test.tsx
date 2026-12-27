@@ -18,10 +18,10 @@ import {
   setExamsDir,
 } from "./exams/helpers";
 
-// 이용권 안내(M-2). 회차는 실제 2026년(무료)과 지어낸 2015~2025년이다. 이용권으로 여는 것은 아홉이고 2017·2018년은 아직 열지 않았다.
+// 이용권 안내(M-2). 회차는 실제 2026년(무료)과 지어낸 2014~2025년이다. 이용권으로 여는 것은 열이고 2017·2018년은 아직 열지 않았다.
 // 주소와 이용권의 판정은 `pass-pages.test.tsx`가, 기록 쪽은 `record-page.test.tsx`가 본다.
 
-const PASS_YEARS = [2025, 2024, 2023, 2022, 2021, 2020, 2019, 2016, 2015];
+const PASS_YEARS = [2025, 2024, 2023, 2022, 2021, 2020, 2019, 2016, 2015, 2014];
 const UNOPENED_YEARS = [2018, 2017];
 const LIST = PASS_YEARS.map((year) => `${year}년 제${year - 1989}회`).join(", ");
 const NOT_SOLD = "이용권은 아직 판매하지 않습니다.";
@@ -64,7 +64,7 @@ function place(year: number, session = "1-1"): LockedPlace {
 const textOf = (html: string) => html.replaceAll(/<[^>]*>/g, " ").replaceAll(/\s+/g, " ");
 const openRound = async (year: number) => render(await RoundPage(pageProps({ exam: EXAM_ID, year: String(year) }))).container;
 
-test("회차를 셋으로 가른다: 무료 하나, 이용권 아홉, 아직 열지 않은 둘", () => {
+test("회차를 셋으로 가른다: 무료 하나, 이용권 열, 아직 열지 않은 둘", () => {
   const rounds = findExam(EXAM_ID)?.rounds ?? [];
   const years = (access: string) => rounds.filter((round) => accessOf(round) === access).map(({ year }) => year);
   expect([years("free"), years("pass"), years("unopened")]).toEqual([[2026], PASS_YEARS, UNOPENED_YEARS]);
@@ -149,7 +149,7 @@ test("종목 홈: 회차마다 셋 가운데 하나의 표시가 글자로 있�
   const items = within(within(screen.getByRole("region", { name: "회차" })).getByRole("list")).getAllByRole("listitem");
   const badges = items.map((item) => /(무료|이용권|아직 열지 않음)$/.exec(item.textContent ?? "")?.[1]);
   const count = (badge: string) => badges.filter((other) => other === badge).length;
-  expect([count("무료"), count("이용권"), count("아직 열지 않음")]).toEqual([1, 9, 2]);
+  expect([count("무료"), count("이용권"), count("아직 열지 않음")]).toEqual([1, 10, 2]);
   expect(items.filter((_, i) => badges[i] === "아직 열지 않음").map((item) => item.textContent?.slice(0, 5))).toEqual(["2018년", "2017년"]);
   expect(container.textContent?.split(NOT_SOLD)).toHaveLength(2);
 });

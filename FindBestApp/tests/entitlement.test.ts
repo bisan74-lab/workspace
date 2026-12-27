@@ -84,8 +84,8 @@ describe("canOpen", () => {
 });
 
 describe("열린 회차 목록", () => {
-  test("공인중개사 아홉 회차이고, 그 밖의 연도는 이용권이 있어도 닫힌다", () => {
-    const open = [2015, 2016, 2019, 2020, 2021, 2022, 2023, 2024, 2025];
+  test("공인중개사 열 회차이고, 그 밖의 연도는 이용권이 있어도 닫힌다", () => {
+    const open = [2014, 2015, 2016, 2019, 2020, 2021, 2022, 2023, 2024, 2025];
     expect(OPEN_ROUNDS).toEqual([{ examId: "gongin", years: open }]);
     const years = Array.from({ length: 40 }, (_, i) => 2000 + i);
     expect(years.filter((year) => canOpen({ examId: "gongin", year, free: false }, [GRANT], NOW))).toEqual(open);
