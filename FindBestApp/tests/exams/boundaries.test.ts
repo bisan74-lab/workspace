@@ -87,17 +87,19 @@ test("공공누리 마크 그림과 공단·큐넷의 로고 그림을 쓰지 �
   ]);
 });
 
-test("글을 HTML로 넣는 곳은 구조화 데이터의 조각에 한 줄뿐이고, 브라우저 조각은 푸는 화면과 문항 쪽과 기록 쪽의 하나씩뿐이다", () => {
+test("글을 HTML로 넣는 곳은 구조화 데이터의 조각에 한 줄뿐이고, 브라우저 조각은 푸는 화면, 문항 쪽, 기록 쪽, 홈의 하나씩뿐이다", () => {
   expect(grep(["app", "lib"], /dangerouslySetInnerHTML/).map((hit) => hit.file)).toEqual(["app/_components/breadcrumb.tsx"]);
   expect(grep(["app", "lib"], /["']use client["']/).map((hit) => hit.file)).toEqual([
+    // W-17: 홈이 풀던 교시를 이 브라우저의 저장에서 읽는다. 서버는 풀던 것이 있는지 모른다.
+    "app/_components/cbt/ongoing-list.tsx",
     "app/_components/cbt/player.tsx",
     "app/_components/cbt/question-check.tsx",
     "app/_components/cbt/record.tsx",
   ]);
 });
 
-test("브라우저로 가는 모듈에 문항을 그리는 코드와 읽기 계층이 끌려 들어가지 않는다", () => {
-  // `"use client"`인 파일에서 시작해 값으로 가져오는 모듈을 끝까지 따라간다(타입만 가져온 줄은 지워진다).
+/** `"use client"`인 파일에서 시작해 값으로 가져오는 모듈을 끝까지 따라간다(타입만 가져온 줄은 지워진다). */
+function modulesFrom(...files: string[]): string[] {
   const reached = new Set<string>();
   const follow = (file: string) => {
     if (reached.has(file)) return;
@@ -110,10 +112,14 @@ test("브라우저로 가는 모듈에 문항을 그리는 코드와 읽기 계�
       follow(found);
     }
   };
-  follow("app/_components/cbt/player.tsx");
-  follow("app/_components/cbt/question-check.tsx");
-  follow("app/_components/cbt/record.tsx");
-  expect(Array.from(reached).sort()).toEqual([
+  files.forEach(follow);
+  return Array.from(reached).sort();
+}
+
+test("브라우저로 가는 모듈에 문항을 그리는 코드와 읽기 계층이 끌려 들어가지 않는다", () => {
+  expect(
+    modulesFrom("app/_components/cbt/player.tsx", "app/_components/cbt/question-check.tsx", "app/_components/cbt/record.tsx"),
+  ).toEqual([
     "app/_components/cbt/answer-sheet.tsx",
     "app/_components/cbt/back-layer.ts",
     "app/_components/cbt/button.ts",
@@ -141,6 +147,18 @@ test("브라우저로 가는 모듈에 문항을 그리는 코드와 읽기 계�
     "lib/cbt/record.ts",
     "lib/cbt/run.ts",
     "lib/cbt/store.ts",
+    // W-17: 결과 화면과 홈이 저장을 읽기만 할 때 같이 쓴다. 결과 화면에 있던 것을 옮겼다.
+    "lib/cbt/watch.ts",
+  ]);
+});
+
+test("홈의 브라우저 조각은 저장을 읽는 가벼운 모듈만 가져온다(푸는 화면과 채점은 오지 않는다)", () => {
+  expect(modulesFrom("app/_components/cbt/ongoing-list.tsx")).toEqual([
+    "app/_components/cbt/ongoing-list.tsx",
+    "lib/cbt/ongoing.ts",
+    "lib/cbt/progress.ts",
+    "lib/cbt/run.ts",
+    "lib/cbt/watch.ts",
   ]);
 });
 
@@ -240,6 +258,8 @@ test("교시 쪽·푸는 화면·문항 쪽으로 가는 링크는 쪽을 미리
     "app/_components/cbt/cbt-content.tsx: href={readPath}",
     "app/_components/cbt/note.tsx: href={cbtPath}",
     "app/_components/cbt/note.tsx: href={`${sessionPath}/${number}`}",
+    "app/_components/cbt/ongoing-list.tsx: href={path}",
+    "app/_components/cbt/result.tsx: href={path}",
     "app/_components/question-content.tsx: href={questionPath(round, session, number - 1)}",
     "app/_components/question-content.tsx: href={questionPath(round, session, number + 1)}",
     "app/_components/question-content.tsx: href={cbtPath(round, session)}",
@@ -248,6 +268,10 @@ test("교시 쪽·푸는 화면·문항 쪽으로 가는 링크는 쪽을 미리
     "app/_components/session-content.tsx: href={questionPath(round, session, question.number)}",
   ]);
   expect(big.map(({ next }) => next)).toEqual(big.map(() => "prefetch={false}"));
+  // 한 줄로 적은 링크. 채점한 뒤 다음 문항으로 가는 것(`question-check.tsx`)이 여기 든다.
+  const inline = grep(["app"], /<Link /).filter((hit) => !inComment(hit));
+  expect(inline.map(({ file }) => file)).toContain("app/_components/cbt/question-check.tsx");
+  expect(shown(inline.filter(({ text }) => !text.includes(" prefetch={false} ")))).toEqual([]);
 });
 
 test("사이트의 주소를 읽는 곳은 lib/site.ts 하나이고, 코드에 적힌 주소는 큐넷과 schema.org와 예시뿐이다", () => {

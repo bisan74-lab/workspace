@@ -42,6 +42,14 @@ test("풀이 → 채점 → 틀린 문항 → 기록 → 오답노트를 이어 
   await expect(page.getByText("맞은 문항 1/40")).toBeVisible();
   expect(answerRequests, "제출한 뒤에 정답을 받는다(위의 셈이 헛돌지 않는다)").not.toEqual([]);
 
+  // 1교시를 풀지 않아 판정이 없다. 그 문장 뒤의 링크로 1교시에 갔다가 뒤로 오면 이 결과 화면이다.
+  await page.getByText("1교시도 풀어야 볼 수 있습니다.").locator("xpath=following-sibling::*[1]").click();
+  await expect(page).toHaveURL(`${ROUND}/2-1/cbt`);
+  await expect(page.getByRole("heading", { name: "시작하기 전에" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(`${SESSION}/cbt`);
+  await expect(page.getByText("맞은 문항 1/40")).toBeVisible();
+
   await page.getByRole("group", { name: "틀린 문항", exact: true }).getByRole("button", { name: /^1번/ }).click();
   await expect(page.locator("[data-item]:visible [name='q-1']").first()).toBeVisible();
   await expect(page.locator("[data-grade]")).toHaveText(/^틀림/);
@@ -78,7 +86,7 @@ test("풀이 → 채점 → 틀린 문항 → 기록 → 오답노트를 이어 
   expect(errors).toEqual([]);
 });
 
-test("새로 고쳐 이어 풀기", async ({ page }) => {
+test("새로 고쳐 이어 풀고, 홈에서 풀던 교시로 돌아와 이어 풀기", async ({ page }) => {
   await page.goto(`${SESSION}/cbt`);
   await press(page, "시간 재고 풀기");
   await choice(page, 1, 3).check();
@@ -93,4 +101,17 @@ test("새로 고쳐 이어 풀기", async ({ page }) => {
   await press(page, "이전");
   await expect(choice(page, 1, 3)).toBeVisible();
   await expect(choice(page, 1, 3)).toBeChecked();
+
+  await press(page, "다음");
+  await page.goto("/");
+  const ongoing = page.getByRole("region", { name: "이어 풀기" }).getByRole("link");
+  await expect(ongoing).toHaveCount(1);
+  await expect(ongoing).toContainText("2차 2교시");
+  await expect(ongoing).toContainText("답한 문항 2개, 시간이 가고 있습니다");
+  await ongoing.click();
+  await expect(page).toHaveURL(`${SESSION}/cbt`);
+  await expect(page.getByRole("button", { name: "멈추기" })).toBeVisible();
+  await expect(choice(page, 2, 4)).toBeVisible();
+  await expect(choice(page, 2, 4)).toBeChecked();
+  await expect(page.getByRole("button", { name: "답안 표 2/40 답함" })).toBeVisible();
 });

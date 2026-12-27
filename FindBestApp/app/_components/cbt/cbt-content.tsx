@@ -3,6 +3,7 @@ import { resultNotices } from "@/lib/attribution";
 import { logKey, progressKey } from "@/lib/cbt/progress";
 import {
   answersPath,
+  cbtPath,
   type OpenedSession,
   minutesLabel,
   numberRangeLabel,
@@ -101,14 +102,15 @@ export function CbtContent({ round, session, questions, figures, passing }: Open
           stage: session.stage,
           passing,
           passingText: passingLabel(passing),
-          sessions: round.sessions
-            .filter(({ stage }) => stage === session.stage)
-            .map(({ stage, period, minutes, subjects }) => ({
-              period,
-              storageKey: progressKey({ ...round, stage, period }),
-              minutes,
-              subjects,
-            })),
+          sessions: round.sessions.map((other) => ({
+            stage: other.stage,
+            period: other.period,
+            title: sessionTitle(other),
+            path: cbtPath(round, other),
+            storageKey: progressKey({ ...round, ...other }),
+            minutes: other.minutes,
+            subjects: other.subjects,
+          })),
         }}
         notes={
           <>

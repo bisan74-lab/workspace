@@ -222,7 +222,11 @@ describe("결과 화면", () => {
     expect(panel(container)).toContain("한국산업인력공단의 공식 채점 결과가 아닙니다.");
     expect(panel(container)).toContain("정답의 출처: 2020년 제31회 공인중개사 최종정답, 한국산업인력공단 큐넷(q-net.or.kr)");
     const section = within(container.querySelector("[data-panel]") as HTMLElement);
-    expect(section.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/gongin/record", "https://www.q-net.or.kr/"]);
+    expect(section.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/gongin/2020/2-1/cbt",
+      "/gongin/record",
+      "https://www.q-net.or.kr/",
+    ]);
     expect((container.querySelector("[data-panel]")?.innerHTML ?? "").replaceAll(/<[^>]*>/g, " ")).not.toMatch(
       FORBIDDEN_EXPRESSIONS,
     );
@@ -328,6 +332,111 @@ describe("2차의 판정", () => {
     );
     expect(judgement()).toContain("합격 기준을 넘었습니다.2차 3과목 평균 60점");
     expect(container.textContent).not.toMatch(/\d교시/);
+  });
+});
+
+/** 다음에 풀 교시로 가는 링크(W-17): 글, 주소, 바로 앞의 글, 바로 뒤의 것. */
+const nextLinks = (container: HTMLElement) =>
+  Array.from(container.querySelectorAll('[data-panel] a[href$="/cbt"]'), (link) => ({
+    text: link.textContent,
+    href: link.getAttribute("href"),
+    after: link.previousElementSibling?.textContent,
+    before: link.nextElementSibling?.textContent,
+  }));
+const RECORD = "학습 기록과 오답노트";
+
+describe("다음 교시로 가는 링크", () => {
+  test("합격 기준을 보려면 풀어야 하는 교시가 있으면 그 문장 바로 뒤에 있고, 하나뿐이다", async () => {
+    submitted("2-1", answersFor(24, 24));
+    expect(nextLinks(await open("2-1"))).toMatchObject([
+      { text: "2차 2교시 풀기", href: "/gongin/2020/2-2/cbt", after: "2차의 합격 기준은 2교시까지 풀어야 볼 수 있습니다." },
+    ]);
+    window.localStorage.clear();
+    submitted("2-2", answersFor(24));
+    expect(nextLinks(await open("2-2"))).toMatchObject([
+      { text: "2차 1교시 풀기", href: "/gongin/2020/2-1/cbt", after: "2차의 합격 기준은 1교시도 풀어야 볼 수 있습니다." },
+    ]);
+  });
+
+  test("제출했지만 채점하지 못한 교시면 다시 열라는 문장 바로 뒤에 있다", async () => {
+    submitted("2-1", answersFor(40, 40));
+    submitted("2-2", answersFor(40));
+    const links = nextLinks(await open("2-1"));
+    expect(links).toMatchObject([{ text: "2차 2교시 풀기", href: "/gongin/2020/2-2/cbt" }]);
+    expect(links[0].after).toMatch(/^제출한 2교시가 아직 채점되지 않아 .*다시 열면 채점합니다\.$/);
+  });
+
+  test.each([
+    ["판정이 있는 때", answersFor(40, 40)],
+    ["풀지 않은 과목이 있어 판정이 없는 때", answersFor(40)],
+  ])("1차를 채점하면 그 회차의 다음 교시로 가는 링크가 기록 쪽으로 가는 링크 바로 앞에 있다: %s", async (_name, answers) => {
+    submitted("1-1", answers);
+    expect(nextLinks(await open("1-1"))).toMatchObject([{ text: "2차 1교시 풀기", href: "/gongin/2020/2-1/cbt", before: RECORD }]);
+  });
+
+  test("이미 제출한 교시는 건너뛴다. 뒤에 남은 교시가 없으면 링크가 없다", async () => {
+    submitted("1-1", answersFor(40, 40));
+    submitted("2-1", {});
+    expect(nextLinks(await open("1-1"))).toMatchObject([{ text: "2차 2교시 풀기", href: "/gongin/2020/2-2/cbt", before: RECORD }]);
+    submitted("2-2", {});
+    expect(nextLinks(await open("1-1"))).toEqual([]);
+    // 2차를 다 채점하고 1차만 남았다. 앞의 교시로는 잇지 않는다.
+    await open("2-1");
+    window.localStorage.removeItem(storageKey("1-1"));
+    expect(nextLinks(await open("2-2"))).toEqual([]);
+    expect(judgement()).toContain("넘지 못했습니다");
+  });
+
+  test("시작만 했거나 저장이 깨진 교시는 제출하지 않은 것이다", async () => {
+    submitted("1-1", {});
+    window.localStorage.setItem(storageKey("2-1"), JSON.stringify({ v: 2, answers: {}, current: 1, run: { state: "untimed" } }));
+    expect(nextLinks(await open("1-1"))).toMatchObject([{ href: "/gongin/2020/2-1/cbt" }]);
+    window.localStorage.setItem(storageKey("2-1"), "{");
+    expect(nextLinks(await open("1-1"))).toMatchObject([{ href: "/gongin/2020/2-1/cbt" }]);
+  });
+
+  test("다른 탭에서 그 교시를 제출하면 링크도 따라 바뀐다", async () => {
+    submitted("1-1", answersFor(40, 40));
+    const container = await open("1-1");
+    submitted("2-1", {});
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: storageKey("2-1") })));
+    expect(nextLinks(container)).toMatchObject([{ href: "/gongin/2020/2-2/cbt" }]);
+  });
+
+  test("교시 이름을 쓰지 않는 해에는 `2차 풀기`이고 교시라는 말이 없다", async () => {
+    submitted("1-1", answersFor(40, 40), "undivided");
+    const container = await open("1-1", "undivided");
+    expect(nextLinks(container)).toMatchObject([{ text: "2차 풀기", href: "/gongin/2016/2-1/cbt", before: RECORD }]);
+    expect(container.textContent).not.toMatch(/\d교시/);
+  });
+
+  test("채점하는 동안에는 없고, 채점하지 못했으면 다음 교시로 가는 링크 하나가 있다", async () => {
+    let fail: (reason: Error) => void = () => {};
+    respond = () => new Promise((_, reject) => (fail = reject));
+    submitted("2-1", answersFor(40, 40));
+    const container = await open("2-1");
+    expect(nextLinks(container)).toEqual([]);
+    await act(async () => fail(new TypeError("Failed to fetch")));
+    expect(panel(container)).toContain(NOT_GRADED);
+    expect(nextLinks(container)).toMatchObject([{ text: "2차 2교시 풀기", href: "/gongin/2020/2-2/cbt", before: RECORD }]);
+  });
+
+  test("전에 채점한 풀이를 다시 열면 정답을 다시 받는 동안에도 있다", async () => {
+    submitted("1-1", answersFor(40, 40));
+    await open("1-1");
+    respond = () => new Promise(() => {});
+    const container = await open("1-1");
+    expect(container.querySelector("[data-panel] [role=status]")?.textContent).toBe("");
+    expect(nextLinks(container)).toMatchObject([{ href: "/gongin/2020/2-1/cbt", before: RECORD }]);
+  });
+
+  test("저장이 막힌 브라우저에서는 풀면 판정을 볼 수 있다는 자리가 아니라 기록 쪽 앞에 있다", async () => {
+    blockStorage();
+    const container = await open("2-1");
+    await press("시간 없이 풀기");
+    await press("제출");
+    await press("제출하기");
+    expect(nextLinks(container)).toMatchObject([{ href: "/gongin/2020/2-2/cbt", before: RECORD }]);
   });
 });
 

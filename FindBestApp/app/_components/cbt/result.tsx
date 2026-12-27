@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { Fragment, type ReactNode, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import {
   type AnswerKey,
   gradeAnswers,
@@ -14,6 +15,7 @@ import { parseProgress } from "@/lib/cbt/progress";
 import type { Attempt, LogStore, Recorded } from "@/lib/cbt/log";
 import { elapsedText, type Run } from "@/lib/cbt/run";
 import type { ProgressStore } from "@/lib/cbt/store";
+import { readItem, watchStorage } from "@/lib/cbt/watch";
 import type { Passing, Subject } from "@/lib/content";
 import { BUTTON } from "./button";
 import { PastAttempts, SubjectItem } from "./history";
@@ -30,8 +32,30 @@ export interface Stage {
   passing: Passing;
   /** 합격 기준을 말로 적은 것. */
   passingText: string;
-  /** 그 해 그 차수의 모든 교시. 지금 푸는 교시도 들어 있다. 교시가 하나면 그것만으로 판정한다. */
-  sessions: readonly { period: number; storageKey: string; minutes: number; subjects: readonly Subject[] }[];
+  /**
+   * 그 회차의 모든 교시. 회차 쪽의 차례이고 지금 푸는 교시도 들어 있다.
+   * 판정은 같은 차수의 것만 본다(하나면 그것만으로 판정한다). 다른 차수의 것은 다음에 풀 교시로 잇는 데 쓴다.
+   */
+  sessions: readonly {
+    stage: number;
+    period: number;
+    /** `2차 2교시`. 교시 이름을 쓰지 않는 해면 `2차`. */
+    title: string;
+    /** 푸는 화면의 주소. */
+    path: string;
+    storageKey: string;
+    minutes: number;
+    subjects: readonly Subject[];
+  }[];
+}
+
+/** 이 브라우저의 저장에서 읽은 한 교시. */
+interface SessionState {
+  session: Stage["sessions"][number];
+  submitted: boolean;
+  /** 채점한 과목들. 제출하지 않았거나 채점하지 못했으면 null이다. */
+  scores: readonly SubjectScore[] | null;
+  voidUnanswered: number;
 }
 
 type Submitted = Extract<Run, { state: "submitted" }>;
@@ -45,14 +69,6 @@ async function fetchAnswerKey(path: string, questionCount: number): Promise<Answ
     const response = await fetch(path, { signal: AbortSignal.timeout(FETCH_TIMEOUT) });
     if (response.status === 404) return "refused";
     return response.ok ? parseAnswerKey(await response.json(), questionCount) : null;
-  } catch {
-    return null;
-  }
-}
-
-function read(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
   } catch {
     return null;
   }
@@ -76,14 +92,43 @@ export function allCorrectText(subjects: readonly Subject[], answers: Readonly<R
     : "모든 문항을 맞혔습니다.";
 }
 
-/** 다른 탭에서 채점한 것과, 뒤로 가기 캐시에 있는 동안 바뀐 것을 듣는다. */
-function subscribe(look: () => void): () => void {
-  window.addEventListener("storage", look);
-  window.addEventListener("pageshow", look);
-  return () => {
-    window.removeEventListener("storage", look);
-    window.removeEventListener("pageshow", look);
-  };
+/** 그 회차의 교시들의 상태. 지금 보는 교시(`storageKey`)는 저장을 읽지 않고 받은 점수(`own`)를 쓴다. */
+function useSessionStates(
+  { sessions, passing }: Stage,
+  storageKey: string,
+  own: readonly SubjectScore[] | null,
+): readonly SessionState[] {
+  // 저장된 글들을 한 문자열로 낸다. 부를 때마다 새 배열이면 React가 끝없이 다시 그린다.
+  const texts: (string | null)[] = JSON.parse(
+    useSyncExternalStore(watchStorage, () => JSON.stringify(sessions.map((session) => readItem(session.storageKey)))),
+  );
+  return sessions.map((session, i) => {
+    // 지금 보는 교시의 `voidNote`는 결과 화면이 적는다. 여기서는 다른 교시의 것만 센다.
+    if (session.storageKey === storageKey) return { session, submitted: true, scores: own, voidUnanswered: 0 };
+    const count = session.subjects.reduce((last, { to }) => Math.max(last, to), 0);
+    const progress = parseProgress(texts[i], count, session.minutes * 60_000);
+    const run = progress?.run;
+    const result = run?.state === "submitted" ? run.result : undefined;
+    return {
+      session,
+      submitted: run?.state === "submitted",
+      scores: result === undefined ? null : scoreSubjects(session.subjects, progress?.answers ?? {}, result, passing),
+      voidUnanswered: result?.voidUnanswered ?? 0,
+    };
+  });
+}
+
+/** 다음에 풀 교시로 가는 링크. */
+function SessionLink({ session: { title, path } }: Pick<SessionState, "session">) {
+  return (
+    <Link
+      href={path}
+      prefetch={false}
+      className={BUTTON}
+    >
+      {`${title} 풀기`}
+    </Link>
+  );
 }
 
 export function ResultView({
@@ -163,6 +208,14 @@ export function ResultView({
   }, [attempt, answersPath, total, store, log, own, subjects]);
 
   const scores = run.result === undefined ? null : scoreSubjects(subjects, answers, run.result, stage.passing);
+  const sessions = useSessionStates(stage, storageKey, scores);
+  // 합격 기준을 보려면 풀거나 다시 열어야 하는 교시. 저장되지 않는 브라우저에서는 풀어도 볼 수 없다.
+  const missing = scores === null || !saved ? [] : sessions.filter((other) => other.session.stage === stage.stage && other.scores === null);
+  // 링크는 한 번에 하나다. 그런 교시가 있으면 판정의 칸이 잇고, 없으면 뒤의 교시 가운데 제출하지 않은 첫 것으로 잇는다.
+  const next =
+    missing.length > 0 || (scores === null && grading === "loading")
+      ? undefined
+      : sessions.slice(sessions.findIndex(({ session }) => session.storageKey === storageKey) + 1).find(({ submitted }) => !submitted);
   const answered = Object.keys(answers).length;
   // 풀지 않은 과목은 과목의 칸이 말한다. 아래의 "답하지 않은 문항" 목록과 수가 같게 여기서도 뺀다.
   const solved = subjects.reduce((sum, subject) => sum + (isSkipped(subject, answers) ? 0 : subject.to - subject.from + 1), 0);
@@ -204,7 +257,12 @@ export function ResultView({
               <SubjectItem key={index} subject={subject} subjectMin={stage.passing.subjectMin} />
             ))}
           </ul>
-          <StageJudgement stage={stage} storageKey={storageKey} own={scores} saved={saved} />
+          <StageJudgement
+            stage={stage}
+            storageKey={storageKey}
+            sessions={sessions.filter(({ session }) => session.stage === stage.stage)}
+            saved={saved}
+          />
         </>
       )}
       <div className="flex flex-col gap-1 leading-relaxed tabular-nums">
@@ -232,6 +290,7 @@ export function ResultView({
         />
       )}
       <PastAttempts attempts={past} subjects={subjects} passing={stage.passing} current />
+      {next === undefined ? null : <SessionLink session={next.session} />}
       {notes}
     </>
   );
@@ -282,37 +341,19 @@ function Mistakes({
   );
 }
 
-/** 차수의 평균과 판정. 같은 차수의 다른 교시는 저장된 결과를 읽는다. 하나라도 채점하지 않았거나 풀지 않은 과목이 있으면 판정하지 않는다. */
+/** 차수의 평균과 판정. `sessions`는 그 차수의 교시들이다. 하나라도 채점하지 않았거나 풀지 않은 과목이 있으면 판정하지 않는다. */
 function StageJudgement({
   stage,
   storageKey,
-  own,
+  sessions,
   saved,
 }: {
   stage: Stage;
   storageKey: string;
-  own: readonly SubjectScore[];
+  sessions: readonly SessionState[];
   saved: boolean;
 }) {
-  // 저장된 글들을 한 문자열로 낸다. 부를 때마다 새 배열이면 React가 끝없이 다시 그린다.
-  const texts: (string | null)[] = JSON.parse(
-    useSyncExternalStore(subscribe, () => JSON.stringify(stage.sessions.map((session) => read(session.storageKey)))),
-  );
-  const ownPeriod = stage.sessions.find((session) => session.storageKey === storageKey)?.period ?? 0;
-  const sessions = stage.sessions.map((session, i) => {
-    // 지금 보는 교시의 `voidNote`는 결과 화면이 적는다. 여기서는 다른 교시의 것만 센다.
-    if (session.storageKey === storageKey) return { period: session.period, submitted: true, scores: own, voidUnanswered: 0 };
-    const count = session.subjects.reduce((last, { to }) => Math.max(last, to), 0);
-    const progress = parseProgress(texts[i], count, session.minutes * 60_000);
-    const run = progress?.run;
-    const result = run?.state === "submitted" ? run.result : undefined;
-    return {
-      period: session.period,
-      submitted: run?.state === "submitted",
-      scores: result === undefined ? null : scoreSubjects(session.subjects, progress?.answers ?? {}, result, stage.passing),
-      voidUnanswered: result?.voidUnanswered ?? 0,
-    };
-  });
+  const ownPeriod = sessions.find(({ session }) => session.storageKey === storageKey)?.session.period ?? 0;
   const missing = sessions.filter(({ scores }) => scores === null);
   const all = sessions.flatMap(({ scores }) => scores ?? []);
   const judged = missing.length > 0 ? null : judgeStage(all, stage.passing);
@@ -327,7 +368,7 @@ function StageJudgement({
           <p className="text-lg font-bold">{judged.passed ? "합격 기준을 넘었습니다." : "합격 기준을 넘지 못했습니다."}</p>
           <p>{`${stage.stage}차 ${all.length}과목 평균 ${numberLabel(judged.average)}점`}</p>
           {failed.length === 0 ? null : <p>{`과락 과목: ${failed.join(", ")}`}</p>}
-          {sessions.map(({ period, voidUnanswered }) =>
+          {sessions.map(({ session: { period }, voidUnanswered }) =>
             voidUnanswered === 0 ? null : <p key={period}>{`${period}교시에서 ${voidNote(voidUnanswered)}`}</p>,
           )}
         </>
@@ -335,12 +376,15 @@ function StageJudgement({
         // 다른 교시를 풀어도 그 결과를 여기서 읽을 수 없다. 풀면 볼 수 있다고 말하지 않는다.
         <p>{`이 브라우저에는 결과가 저장되지 않아 다른 교시의 점수와 함께 보는 ${stage.stage}차의 합격 기준을 볼 수 없습니다.`}</p>
       ) : (
-        missing.map(({ period, submitted }) => (
-          <p key={period}>
-            {submitted
-              ? `제출한 ${period}교시가 아직 채점되지 않아 ${stage.stage}차의 합격 기준을 볼 수 없습니다. ${period}교시의 풀기 화면을 다시 열면 채점합니다.`
-              : `${stage.stage}차의 합격 기준은 ${period}교시${period < ownPeriod ? "도" : "까지"} 풀어야 볼 수 있습니다.`}
-          </p>
+        missing.map(({ session, submitted }, i) => (
+          <Fragment key={session.period}>
+            <p>
+              {submitted
+                ? `제출한 ${session.period}교시가 아직 채점되지 않아 ${stage.stage}차의 합격 기준을 볼 수 없습니다. ${session.period}교시의 풀기 화면을 다시 열면 채점합니다.`
+                : `${stage.stage}차의 합격 기준은 ${session.period}교시${session.period < ownPeriod ? "도" : "까지"} 풀어야 볼 수 있습니다.`}
+            </p>
+            {i === 0 ? <SessionLink session={session} /> : null}
+          </Fragment>
         ))
       )}
       {skipped.length === 0 ? null : (

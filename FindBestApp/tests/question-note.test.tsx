@@ -180,6 +180,21 @@ describe("오답노트를 잇는다", () => {
     expect(removed.textContent).not.toContain("노트");
   });
 
+  test("2교시의 문항 쪽은 2교시의 노트를 읽고 거기에 적는다. 1교시의 노트가 있어도 그렇다", async () => {
+    const [first, second] = ["cbt-log:gongin-2020-2-1", "cbt-log:gongin-2020-2-2"];
+    saveLog(attempt(AT, allBut(12, 17)));
+    window.localStorage.setItem(first, get(LOG) as string);
+    const answers = Object.fromEntries(range(1, 40).map((number) => [number, [12, 31].includes(number) ? wrong(number) : right(number)]));
+    const only = { at: AT, elapsed: null, late: false, answers, result: { correct: [38], voidUnanswered: 0, missed: [12, 31] } };
+    window.localStorage.setItem(second, JSON.stringify({ v: 1, attempts: [only] }));
+    const container = await open(12, "2-2");
+    grade(container);
+    expect(onward(container)).toEqual(["노트의 다음 문항 31번 →", "/gongin/2020/2-2/31"]);
+    press(container, "노트에서 빼기");
+    expect(JSON.parse(get("cbt-note:gongin-2020-2-2") as string).marks).toEqual([{ at: AT, removed: [12] }]);
+    expect(get("cbt-note:gongin-2020-2-1")).toBeNull();
+  });
+
   test("다른 교시와 다른 회차의 노트는 보지 않는다", async () => {
     saveLog(attempt(AT, allBut(12, 17)));
     window.localStorage.setItem("cbt-log:gongin-2016-1-1", get(LOG) as string);
@@ -220,6 +235,39 @@ describe("노트에서 빼기", () => {
     expect(within(container).getByRole("button", { name: "노트에서 빼기" })).toBeTruthy();
     expect(get(LOG)).toBe(log);
     expect(window.localStorage).toHaveLength(2);
+  });
+
+  test("되돌리기는 이 문항만 되돌린다. 같은 풀이에서 뺀 다른 문항은 빠진 채다", async () => {
+    saveNote(17);
+    const container = await open(12);
+    grade(container);
+    press(container, "노트에서 빼기");
+    expect(JSON.parse(get(NOTE) as string).marks).toEqual([{ at: AT, removed: [12, 17] }]);
+    press(container, "되돌리기");
+    expect(JSON.parse(get(NOTE) as string).marks).toEqual([{ at: AT, removed: [17] }]);
+    expect(noteText(container)).toContain("이 교시에 2문항 남았습니다.");
+    expect(onward(container)?.[1]).toBe("/gongin/2020/1-1/31");
+  });
+
+  test("그 과목을 다른 탭에서 다시 풀면 앞의 풀이에서 한 일은 지금 것이 아니다", async () => {
+    const again = [attempt(AT, allBut(12, 17, 31)), attempt(AT + 1, allBut(12, 17))];
+    const container = await open(12);
+    grade(container);
+    const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("가득 참", "QuotaExceededError");
+    });
+    press(container, "노트에서 빼기");
+    expect(noteText(container)).toContain("빼지 못했습니다.");
+    blocked.mockRestore();
+    // 새 풀이에서도 12번을 틀렸다. 앞에서 빼지 못했다는 글이 남지 않는다.
+    saveLog(...again);
+    storageChanged();
+    expect(noteText(container)).toBe("오답노트에 있는 문항입니다.이 교시에 2문항 남았습니다.");
+    // 새 풀이의 12번은 다른 탭에서 뺐다. 여기서 뺀 것이 아니므로 처음부터 노트에 없는 문항과 같다.
+    window.localStorage.setItem(NOTE, JSON.stringify({ v: 2, marks: [{ at: AT + 1, removed: [12] }] }));
+    storageChanged();
+    expect(noteText(container)).toBeNull();
+    expect(onward(container)?.[1]).toBe("/gongin/2020/1-1/13");
   });
 
   test("마지막 하나를 빼면 남은 문항이 없다고 하고 기록 쪽으로 잇는다", async () => {

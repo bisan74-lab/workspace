@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Ongoing } from "@/app/_components/cbt/ongoing";
 import { accessOf, examPath, listExams, pageMetadata, type PublicExam, roundCountLabel } from "@/lib/exams";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 
@@ -28,7 +29,10 @@ export default function HomePage() {
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-10 break-keep">
-      <h1 className="text-2xl font-bold tracking-tight">{SITE_NAME}</h1>
+      <header className="flex flex-col gap-2">
+        <h1 className="text-2xl font-bold tracking-tight">{SITE_NAME}</h1>
+        <p className="leading-relaxed text-neutral-700 dark:text-neutral-300">{SITE_DESCRIPTION}</p>
+      </header>
       <section aria-labelledby="exams-heading" className="flex flex-col gap-3">
         <h2
           id="exams-heading"
@@ -52,6 +56,7 @@ export default function HomePage() {
           ))}
         </ul>
       </section>
+      <Ongoing exams={exams} />
     </main>
   );
 }

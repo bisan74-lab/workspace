@@ -85,7 +85,7 @@ export function Player({
   refused?: string;
   /** 채점한 문항에 놓는 오류 신고 링크. 받는 주소가 없는 빌드에는 없다. */
   report?: Report;
-  /** 합격 기준을 함께 보는 차수. */
+  /** 합격 기준을 함께 보는 차수와 그 회차의 교시들. */
   stage: Stage;
   /** 결과 화면에 놓는 글(공단의 채점이 아니라는 말, 정답의 출처). */
   notes: ReactNode;
