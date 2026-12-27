@@ -224,6 +224,47 @@ describe("색인 여부와 canonical", () => {
   });
 });
 
+describe("공유할 때의 글(og:)", () => {
+  const OTHERS = [...SESSIONS.map((session) => `${session}/cbt`), "/gongin/2025", "/gongin/record"];
+
+  /** 쪽의 제목. 사이트 이름을 붙이는 꼴(`%s | 이름`)을 쓰기 전의 것이다. */
+  const ownTitle = ({ title }: Metadata) => (title as { absolute?: string }).absolute ?? title;
+
+  test("모든 쪽에 제목·설명·사이트 이름·꼴·언어가 있고, 주소는 canonical이 있는 쪽에만 같은 글자로 있다. 그림은 없다", async () => {
+    flags.open = true;
+    let withUrl = 0;
+    for (const address of [...SIX, ...questionPaths(), ...OTHERS]) {
+      const metadata = await open(address).metadata;
+      const { title, ...rest } = metadata.openGraph as Record<string, unknown>;
+      expect([address, (title as { absolute?: string }).absolute ?? title]).toEqual([address, ownTitle(metadata)]);
+      const canonical = metadata.alternates?.canonical;
+      expect([address, rest]).toEqual([
+        address,
+        {
+          description: metadata.description,
+          siteName: site.SITE_NAME,
+          type: "website",
+          locale: "ko_KR",
+          ...(canonical !== undefined && { url: canonical }),
+        },
+      ]);
+      if ("url" in rest) withUrl += 1;
+      // 홈의 제목은 사이트 이름 그대로다. 다른 쪽의 제목에는 이름을 붙이지 않는다.
+      if (address !== "/") expect(JSON.stringify(title)).not.toContain(site.SITE_NAME);
+    }
+    expect(withUrl).toBe(206);
+  });
+
+  test("SITE_URL이 없으면 주소만 없다", async () => {
+    vi.stubEnv("SITE_URL", undefined);
+    for (const address of [...SIX, ...OTHERS]) {
+      const { openGraph, description } = await open(address).metadata;
+      expect([address, openGraph]).toMatchObject([address, { description, siteName: site.SITE_NAME }]);
+      expect([address, "url" in (openGraph ?? {})]).toEqual([address, false]);
+    }
+  });
+});
+
 describe("sitemap과 robots", () => {
   test("닫힘: 여섯 주소뿐이고 canonical과 글자까지 같다. 주소 말고는 적지 않는다", async () => {
     flags.open = false;

@@ -87,7 +87,7 @@ test("공공누리 마크 그림과 공단·큐넷의 로고 그림을 쓰지 �
   ]);
 });
 
-test("글을 HTML로 넣는 곳은 구조화 데이터의 조각에 한 줄뿐이고, 브라우저 조각은 푸는 화면, 문항 쪽, 기록 쪽, 홈의 하나씩뿐이다", () => {
+test("글을 HTML로 넣는 곳은 구조화 데이터의 조각에 한 줄뿐이고, 브라우저 조각은 푸는 화면, 문항 쪽, 기록 쪽, 홈의 하나씩과 오류 화면 둘뿐이다", () => {
   expect(grep(["app", "lib"], /dangerouslySetInnerHTML/).map((hit) => hit.file)).toEqual(["app/_components/breadcrumb.tsx"]);
   expect(grep(["app", "lib"], /["']use client["']/).map((hit) => hit.file)).toEqual([
     // W-17: 홈이 풀던 교시를 이 브라우저의 저장에서 읽는다. 서버는 풀던 것이 있는지 모른다.
@@ -95,6 +95,9 @@ test("글을 HTML로 넣는 곳은 구조화 데이터의 조각에 한 줄뿐�
     "app/_components/cbt/player.tsx",
     "app/_components/cbt/question-check.tsx",
     "app/_components/cbt/record.tsx",
+    // W-18: Next.js가 오류 화면을 브라우저 조각으로만 받는다.
+    "app/error.tsx",
+    "app/global-error.tsx",
   ]);
 });
 

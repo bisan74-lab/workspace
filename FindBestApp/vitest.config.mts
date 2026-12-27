@@ -12,6 +12,6 @@ export default defineConfig({
     hookTimeout: 120_000,
     setupFiles: ["./vitest.setup.ts"],
     // `e2e/`는 Playwright의 것이다(`npm run e2e`).
-    exclude: [...configDefaults.exclude, ".next/**", "out/**", ".venv/**", "e2e/**"],
+    exclude: [...configDefaults.exclude, ".next/**", ".vercel/**", "out/**", ".venv/**", "e2e/**"],
   },
 });

@@ -1,6 +1,8 @@
 node_modules/
 .next/
 out/
+# Vercel의 설정과 빌드 결과. 잠긴 회차의 문항과 정답이 들어 있다. 커밋하지 않는다
+.vercel/
 coverage/
 test-results/
 playwright-report/

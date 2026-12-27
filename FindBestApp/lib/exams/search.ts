@@ -35,13 +35,26 @@ export function indexedUrl(path: string): string | null {
   return url !== null && indexedPaths().includes(path) ? url : null;
 }
 
+/** 쪽마다 적는 글. 둘 다 있어야 한다(공유할 때의 글도 이것으로 만든다). */
+interface PageTexts {
+  title: string | { absolute: string };
+  description: string;
+}
+
 /**
  * 쪽의 메타데이터. 모든 쪽이 이 함수로 만든다(`tests/exams/boundaries.test.ts`가 본다).
  * 검색에 내는 쪽에는 자기 주소의 canonical을, 나머지에는 `noindex`를 붙인다. `path`는 그 쪽의 주소다.
+ * 공유할 때의 글(`og:`)은 모든 쪽에 넣는다. 검색에 내지 않는 쪽도 메신저로 보낸다. `og:url`은 canonical이 있을 때만, 같은 글자로 넣는다.
  */
-export function pageMetadata(path: string, texts: Pick<Metadata, "title" | "description">): Metadata {
+export function pageMetadata(path: string, { title, description }: PageTexts): Metadata {
   const url = indexedUrl(path);
-  return { ...texts, ...(url === null ? { robots: { index: false } } : { alternates: { canonical: url } }) };
+  return {
+    title,
+    description,
+    // 제목에 사이트 이름을 붙이지 않는다. 이름은 `siteName`에 따로 있다.
+    openGraph: { title, description, siteName: SITE_NAME, type: "website", locale: "ko_KR", ...(url !== null && { url }) },
+    ...(url === null ? { robots: { index: false } } : { alternates: { canonical: url } }),
+  };
 }
 
 /** 위치 표시의 한 칸. */
