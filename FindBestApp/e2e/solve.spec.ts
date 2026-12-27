@@ -10,7 +10,7 @@ const SESSION = `${ROUND}/2-2`;
 const choice = (page: Page, number: number, value: number) => page.locator(`input[name="q-${number}"][value="${value}"]`);
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 
-test("풀이 → 채점 → 틀린 문항 → 기록", async ({ page, request }) => {
+test("풀이 → 채점 → 틀린 문항 → 기록 → 오답노트를 이어 풀기", async ({ page, request }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
@@ -51,6 +51,30 @@ test("풀이 → 채점 → 틀린 문항 → 기록", async ({ page, request })
   await expect(page).toHaveURL(`/${EXAM_ID}/record`);
   const missed = page.locator("[data-note]").getByRole("group", { name: "틀린 문항", exact: true });
   await expect(missed.getByRole("link")).toHaveText(["1번"]);
+
+  // 1번은 틀렸고 2번은 맞았고 나머지는 답하지 않았다. 노트의 1번 다음은 3번이고, 마지막은 40번이다.
+  await missed.getByRole("link").click();
+  await expect(page).toHaveURL(`${SESSION}/1`);
+  await expect(page.getByText("이 교시에 39문항 남았습니다.")).toBeVisible();
+  await choice(page, 1, wrong).check();
+  await press(page, "채점");
+  await expect(page.locator("[data-grade]")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "노트의 다음 문항 3번" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(`${SESSION}/3`);
+  await choice(page, 3, 1).check();
+  await press(page, "채점");
+  await press(page, "노트에서 빼기");
+  await expect(page.getByText("3번을 노트에서 뺐습니다.")).toBeVisible();
+
+  await page.goto(`${SESSION}/40`);
+  await choice(page, 40, 1).check();
+  await press(page, "채점");
+  await page.getByRole("link", { name: "오답노트로 가기" }).click();
+  await expect(page).toHaveURL(`/${EXAM_ID}/record`);
+  const unanswered = page.locator("[data-note]").getByRole("group", { name: "답하지 않은 문항", exact: true });
+  await expect(unanswered.getByRole("link")).toHaveCount(37);
   expect(errors).toEqual([]);
 });
 

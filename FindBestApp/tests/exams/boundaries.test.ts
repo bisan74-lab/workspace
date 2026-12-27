@@ -127,6 +127,8 @@ test("브라우저로 가는 모듈에 문항을 그리는 코드와 읽기 계�
     "app/_components/cbt/pick-row.ts",
     "app/_components/cbt/player.tsx",
     "app/_components/cbt/question-check.tsx",
+    // W-15: 문항 쪽이 그 교시의 오답노트를 읽는다. 셈과 저장은 이미 있는 `lib/cbt/record.ts`의 것이다.
+    "app/_components/cbt/question-note.ts",
     "app/_components/cbt/record.tsx",
     "app/_components/cbt/result.tsx",
     "app/_components/cbt/review.tsx",

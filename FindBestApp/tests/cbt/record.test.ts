@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { type AttemptResult, parseTotals } from "@/lib/cbt/log";
 import { placeOf } from "@/lib/cbt/progress";
-import { createRecordStore, readRecord, type RecordSession, subjectRates } from "@/lib/cbt/record";
+import { createRecordStore, notedNumbers, readRecord, readSession, type RecordSession, subjectRates } from "@/lib/cbt/record";
 
 // 기록 쪽의 셈과 저장(W-5b, W-14). 화면 없이 본다. 종목과 과목은 지어낸 것이다: 교시마다 과목 둘, 과목마다 두 문항.
 
@@ -78,6 +78,20 @@ describe("정답률", () => {
 
   test("채점하지 못한 풀이만 있으면 셈할 것은 없고 풀었다는 것만 안다", () => {
     expect(rates({ [LOG]: log(attempt(1)) }, [session(2026, [0, 1])])[0]).toEqual({ correct: 0, count: 0, tried: true, lowest: false });
+  });
+});
+
+describe("한 교시만 읽기(문항 쪽)", () => {
+  test("기록 쪽과 같은 셈이고, 노트에 남은 번호는 과목을 넘어 커지는 순서이며 뺀 것이 없다", () => {
+    const texts = {
+      [LOG]: log(solved(1, { 1: 2, 3: 2, 4: 1 }), solved(2, { 3: 1, 4: 2 })),
+      [NOTE]: JSON.stringify({ v: 2, marks: [{ at: 1, removed: [2] }, { at: 9, removed: [4] }] }),
+    };
+    const own = readSession(texts, { ...session(2026, [0, 1]), examId: EXAM });
+    expect(own.subjects).toEqual(readRecord(texts, EXAM, [session(2026, [0, 1])]).sessions[0].subjects);
+    expect(notedNumbers(own.subjects)).toEqual([1, 4]);
+    expect(notedNumbers([...own.subjects].reverse())).toEqual([1, 4]);
+    expect(notedNumbers(readSession({ [LOG]: log(graded(1, [1, 1])) }, { ...session(2026, [0, 1]), examId: EXAM }).subjects)).toEqual([]);
   });
 });
 

@@ -199,6 +199,10 @@ describe("2026년의 문항 쪽 200개", () => {
     }
   });
 
+  test("오답노트에 관한 글이 HTML에 없다(W-15). 브라우저만 이 브라우저의 기록을 읽는다", () => {
+    expect(drawn.filter(({ html }) => html.includes("노트"))).toEqual([]);
+  });
+
   test("잠긴 회차의 글이 섞이지 않는다", () => {
     for (const { html, metadata } of drawn) {
       expect(html + JSON.stringify(metadata)).not.toContain(LOCKED_MARK);

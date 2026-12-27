@@ -7,6 +7,7 @@ import {
   questionPath,
   questionTitle,
   questionTrail,
+  recordPath,
   type SessionAnswers,
   sessionPath,
   sessionTitle,
@@ -59,6 +60,21 @@ export function QuestionContent({
         number={number}
         accepted={answers[number - 1]}
         source={answerSource(round)}
+        session={{
+          examId: round.examId,
+          year: round.year,
+          stage: session.stage,
+          period: session.period,
+          minutes: session.minutes,
+          subjects: session.subjects,
+        }}
+        sessionPath={sessionPath(round, session)}
+        recordPath={recordPath(round.examId)}
+        next={
+          number === session.questionCount
+            ? { text: `${sessionTitle(session)} 풀기`, path: cbtPath(round, session) }
+            : { text: `다음 문항 ${number + 1}번`, path: questionPath(round, session, number + 1) }
+        }
         {...(report === null ? {} : { report })}
       >
         <QuestionView round={round} session={session} question={question} figures={figures} pick />

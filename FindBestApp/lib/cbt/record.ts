@@ -4,6 +4,7 @@ import { type Attempt, type AttemptResult, type AttemptTotal, parseLog, parseTot
 import { isMs, isRecord, logKey, noteKey, type Place, placeOf } from "./progress.ts";
 
 // 기록 쪽(W-5b)의 셈과 저장. 한 종목의 지난 풀이(`log.ts`)를 모아 읽고, 오답노트에서 뺀 표시를 적는다. 브라우저에서 돈다.
+// 문항 쪽(W-15)도 그 교시의 노트를 여기서 읽는다. 노트의 셈은 이것 하나뿐이다.
 //
 // - 정답률과 오답노트는 과목마다, 그 과목을 푼 채점된 마지막 풀이로 셈한다(W-14). 옛 풀이를 더하면 늘어도 낮게 나온다.
 //   한 과목만 푼 풀이는 다른 과목의 기록을 바꾸지 않는다. 그래서 한 교시에 셈에 드는 풀이가 둘 이상일 수 있다.
@@ -40,8 +41,8 @@ export interface SessionRecord {
 }
 
 /** 한 교시의 한 과목의 기록. */
-export interface SubjectRecord {
-  subject: RecordSession["subjects"][number];
+export interface SubjectRecord<S extends Subject = RecordSession["subjects"][number]> {
+  subject: S;
   /** 이 과목을 푼 풀이가 있는가(채점하지 못한 것도 친다). */
   tried: boolean;
   /** 이 과목을 푼 채점된 마지막 풀이와 거기서 맞은 문항 수. 정답률과 오답노트의 기준이다. */
@@ -50,6 +51,12 @@ export interface SubjectRecord {
   missed: readonly number[] | null;
   /** `missed` 가운데 노트에서 뺀 것. */
   removed: readonly number[];
+}
+
+/** 한 교시의 기록을 읽는 데 드는 것. */
+export interface SessionShape<S extends Subject = Subject> extends Place {
+  minutes: number;
+  subjects: readonly S[];
 }
 
 /** 목록에 없는 교시의 기록. 과목을 몰라 맞은 수의 합만 안다. */
@@ -84,12 +91,12 @@ function removedAt(marks: readonly unknown[], at: number): number[] {
   );
 }
 
-function readSubject(
-  subject: SubjectRecord["subject"],
+function readSubject<S extends Subject>(
+  subject: S,
   index: number,
   attempts: readonly Attempt[],
   marks: readonly unknown[],
-): SubjectRecord {
+): SubjectRecord<S> {
   const solved = attempts.filter(({ answers }) => !isSkipped(subject, answers));
   const last = solved.find((attempt): attempt is Attempt & { result: AttemptResult } => attempt.result !== undefined);
   if (last === undefined) return { subject, tried: solved.length > 0, last, missed: null, removed: [] };
@@ -98,18 +105,31 @@ function readSubject(
   return { subject, tried: true, last: { ...last, correct: last.result.correct[index] }, missed, removed };
 }
 
+/** 저장된 글들(열쇠 → 글)에서 한 교시의 풀이와 과목마다의 기록을 읽는다. */
+export function readSession<S extends Subject>(
+  texts: Readonly<Record<string, string>>,
+  session: SessionShape<S>,
+): { attempts: readonly Attempt[]; subjects: readonly SubjectRecord<S>[] } {
+  const { subjects, minutes } = session;
+  const attempts = parseLog(texts[logKey(session)] ?? null, subjects, minutes * 60_000);
+  const marks = marksOf(texts[noteKey(session)]) ?? [];
+  return { attempts, subjects: subjects.map((subject, i) => readSubject(subject, i, attempts, marks)) };
+}
+
+/** 한 교시의 노트에 남은 문항(틀렸거나 답하지 않았고 빼지 않은 것). 번호가 커지는 순서다. */
+export function notedNumbers(subjects: readonly SubjectRecord<Subject>[]): number[] {
+  return subjects
+    .flatMap(({ missed, removed }) => missed?.filter((number) => !removed.includes(number)) ?? [])
+    .sort((a, b) => a - b);
+}
+
 /** 저장된 글들(열쇠 → 글)에서 한 종목의 기록을 읽는다. */
 export function readRecord(
   texts: Readonly<Record<string, string>>,
   examId: string,
   sessions: readonly RecordSession[],
 ): ExamRecord {
-  const found = sessions.map((session): SessionRecord => {
-    const place = { ...session, examId };
-    const attempts = parseLog(texts[logKey(place)] ?? null, session.subjects, session.minutes * 60_000);
-    const marks = marksOf(texts[noteKey(place)]) ?? [];
-    return { session, attempts, subjects: session.subjects.map((subject, i) => readSubject(subject, i, attempts, marks)) };
-  });
+  const found = sessions.map((session): SessionRecord => ({ session, ...readSession(texts, { ...session, examId }) }));
   const listed = new Set(sessions.map((session) => logKey({ ...session, examId })));
   const unlisted = Object.entries(texts).flatMap(([key, text]) => {
     const place = listed.has(key) ? null : placeOf("log", examId, key);
