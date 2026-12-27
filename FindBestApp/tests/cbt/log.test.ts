@@ -45,6 +45,11 @@ describe("쌓기", () => {
     });
   });
 
+  test("한 과목만 푼 풀이도 꼴이 같다. 풀지 않은 과목의 번호는 들어 있고, 그 과목의 전항 정답은 세지 않는다", () => {
+    open().record(attempt(1, { 1: 1 }), ANSWERS);
+    expect(entries()[0]).toEqual({ ...attempt(1, { 1: 1 }), result: { correct: [1, 0], voidUnanswered: 0, missed: [2, 3, 4] } });
+  });
+
   test("같은 풀이를 여러 번 적어도 하나이고, 바뀌는 것이 없으면 쓰지 않는다", () => {
     const own = attempt(1, { 1: 1 });
     open().record(own, null);
@@ -76,8 +81,8 @@ describe("쌓기", () => {
   });
 
   test("점수만 아는 풀이는 점수를 적고, 번호는 정답을 받은 때 채운다", () => {
-    const own = { ...attempt(1, { 1: 1 }), result: { correct: [1, 0], voidUnanswered: 1 } };
-    open().record(attempt(1, { 1: 1 }), null);
+    const own = { ...attempt(1, { 1: 1, 3: 1 }), result: { correct: [1, 0], voidUnanswered: 1 } };
+    open().record(attempt(1, { 1: 1, 3: 1 }), null);
     open().record(own, null);
     expect(entries()).toEqual([own]);
     open().record(attempt(2), ANSWERS);
@@ -198,8 +203,8 @@ describe("깨진 값", () => {
     ["없는 번호가 섞임", { correct: [1, 0], voidUnanswered: 0, missed: [2, 3, 4, 5] }],
     ["번호가 글자", { correct: [1, 0], voidUnanswered: 0, missed: ["2", 3, 4] }],
   ])("채점 결과만 어긋나면 채점하지 못한 것으로 읽고, 정답을 받으면 고친다: %s", (_, result) => {
-    put({ ...attempt(1, { 1: 1 }), result });
-    expect(parseLog(text(), SUBJECTS, LIMIT)).toEqual([attempt(1, { 1: 1 })]);
+    put({ ...attempt(1, { 1: 1, 3: 1 }), result });
+    expect(parseLog(text(), SUBJECTS, LIMIT)).toEqual([attempt(1, { 1: 1, 3: 1 })]);
     open().record(attempt(2), ANSWERS);
     expect(open().getSnapshot()[1].result).toEqual({ correct: [1, 0], voidUnanswered: 1, missed: [2, 3, 4] });
   });

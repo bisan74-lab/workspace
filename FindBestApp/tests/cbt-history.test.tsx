@@ -165,7 +165,7 @@ describe("쌓기", () => {
     const container = await open();
     expect(panel(container)).not.toContain(NOT_KEPT);
     await again(container);
-    expect(items()).toEqual(["2026년 1월 1일지어낸 과목 가 2.5점지어낸 과목 나 0점시간 없이 풀었습니다."]);
+    expect(items()).toEqual(["2026년 1월 1일지어낸 과목 가 2.5점지어낸 과목 나 풀지 않음시간 없이 풀었습니다."]);
     online = true;
     await solve(container, {});
     expect(log()[0].result.missed).toHaveLength(79);
@@ -188,7 +188,7 @@ describe("쌓기", () => {
     online = true;
     vi.setSystemTime(START + DAY);
     await solve(container, {});
-    expect(items()).toEqual(["2026년 1월 2일지어낸 과목 가 2.5점지어낸 과목 나 0점시간 없이 풀었습니다."]);
+    expect(items()).toEqual(["2026년 1월 2일지어낸 과목 가 2.5점지어낸 과목 나 풀지 않음시간 없이 풀었습니다."]);
   });
 
   test("정답이 저장되지 않는다: 답하지 않은 문항의 정답이 달라도 모든 저장 값이 같다", async () => {
@@ -329,7 +329,7 @@ describe("다시 풀기의 말", () => {
     vi.mocked(Storage.prototype.setItem).mockRestore();
     vi.setSystemTime(START + DAY);
     await solve(container, {});
-    expect(items()).toEqual(["2026년 1월 2일지어낸 과목 가 2.5점지어낸 과목 나 0점시간 없이 풀었습니다."]);
+    expect(items()).toEqual(["2026년 1월 2일지어낸 과목 가 2.5점지어낸 과목 나 풀지 않음시간 없이 풀었습니다."]);
   });
 
   /** 진행 중인 풀이의 저장만 막는다. */
@@ -355,7 +355,7 @@ describe("다시 풀기의 말", () => {
     expect(screen.getByRole("button", { name: "시간 없이 풀기" })).toBeTruthy();
     expect(container.querySelector("input:checked")).toBeNull();
     expect(log()).toHaveLength(1);
-    expect(items()).toEqual(["2026년 1월 2일지어낸 과목 가 2.5점지어낸 과목 나 0점시간 없이 풀었습니다."]);
+    expect(items()).toEqual(["2026년 1월 2일지어낸 과목 가 2.5점지어낸 과목 나 풀지 않음시간 없이 풀었습니다."]);
   });
 
   test("진행 값도 이력도 저장하지 못하면 제출하기 전의 답이 남는다", async () => {

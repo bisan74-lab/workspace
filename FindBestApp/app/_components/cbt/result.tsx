@@ -2,11 +2,12 @@ import { type ReactNode, useEffect, useLayoutEffect, useState, useSyncExternalSt
 import {
   type AnswerKey,
   gradeAnswers,
+  isSkipped,
   judgeStage,
   numberLabel,
-  numbersWith,
   parseAnswerKey,
   scoreSubjects,
+  solvedNumbersWith,
   type SubjectScore,
 } from "@/lib/cbt/grade";
 import { parseProgress } from "@/lib/cbt/progress";
@@ -15,7 +16,7 @@ import { elapsedText, type Run } from "@/lib/cbt/run";
 import type { ProgressStore } from "@/lib/cbt/store";
 import type { Passing, Subject } from "@/lib/content";
 import { BUTTON } from "./button";
-import { PastAttempts } from "./history";
+import { PastAttempts, SubjectItem } from "./history";
 import { NumberButtons } from "./number-buttons";
 
 // 결과 화면(W-3a, W-3b). 정답은 이 화면이 뜰 때 한 번 받아 셈하고, 결과만 풀이의 저장 값에 적는다.
@@ -68,6 +69,13 @@ function voidNote(count: number): string {
   return `전항 정답인 문항 ${count}개에 답하지 않아 틀린 것으로 셈했습니다. 실제 채점과 다를 수 있습니다.`;
 }
 
+/** 틀리거나 답하지 않은 문항이 없을 때의 글. 풀지 않은 과목이 있으면 모든 문항이라고 하지 않는다. */
+export function allCorrectText(subjects: readonly Subject[], answers: Readonly<Record<number, number>>): string {
+  return subjects.some((subject) => isSkipped(subject, answers))
+    ? "푼 과목의 문항을 모두 맞혔습니다."
+    : "모든 문항을 맞혔습니다.";
+}
+
 /** 다른 탭에서 채점한 것과, 뒤로 가기 캐시에 있는 동안 바뀐 것을 듣는다. */
 function subscribe(look: () => void): () => void {
   window.addEventListener("storage", look);
@@ -118,8 +126,8 @@ export function ResultView({
   show: (change: () => void) => void;
   /** 이 브라우저에 풀이가 저장되고 있는가. */
   saved: boolean;
-  /** 채점한 문항을 연다. */
-  onReview: (key: AnswerKey, number: number) => void;
+  /** 채점한 문항을 연다. `all`이면 틀린 문항만 보던 것을 끄고 모든 문항을 다닌다. */
+  onReview: (key: AnswerKey, number: number, all?: boolean) => void;
 }) {
   const [grading, setGrading] = useState<"loading" | "failed" | "refused" | "done">("loading");
   const [attempt, setAttempt] = useState(0);
@@ -154,8 +162,10 @@ export function ResultView({
     };
   }, [attempt, answersPath, total, store, log, own, subjects]);
 
-  const scores = run.result === undefined ? null : scoreSubjects(subjects, run.result, stage.passing);
+  const scores = run.result === undefined ? null : scoreSubjects(subjects, answers, run.result, stage.passing);
   const answered = Object.keys(answers).length;
+  // 풀지 않은 과목은 과목의 칸이 말한다. 아래의 "답하지 않은 문항" 목록과 수가 같게 여기서도 뺀다.
+  const solved = subjects.reduce((sum, subject) => sum + (isSkipped(subject, answers) ? 0 : subject.to - subject.from + 1), 0);
   const failed =
     scores === null
       ? "정답을 받지 못해 채점하지 못했습니다. 고른 답은 그대로 있습니다. 인터넷 연결을 확인하고 다시 채점해 주세요."
@@ -198,7 +208,7 @@ export function ResultView({
         </>
       )}
       <div className="flex flex-col gap-1 leading-relaxed tabular-nums">
-        <p>{`답한 문항 ${answered}개, 답하지 않은 문항 ${total - answered}개`}</p>
+        <p>{`답한 문항 ${answered}개, 답하지 않은 문항 ${solved - answered}개`}</p>
         <p>{elapsedText(run)}</p>
         {scores !== null && run.result !== undefined && run.result.voidUnanswered > 0 ? (
           <p>{voidNote(run.result.voidUnanswered)}</p>
@@ -218,7 +228,7 @@ export function ResultView({
           subjects={subjects}
           answers={answers}
           answerKey={answerKey}
-          onPick={(number) => onReview(answerKey, number)}
+          onPick={(number, all) => onReview(answerKey, number, all)}
         />
       )}
       <PastAttempts attempts={past} subjects={subjects} passing={stage.passing} current />
@@ -227,23 +237,7 @@ export function ResultView({
   );
 }
 
-function SubjectItem({ subject, subjectMin }: { subject: SubjectScore; subjectMin: number }) {
-  const { name, correct, count, score, failed } = subject;
-  return (
-    <li className="flex flex-col gap-1 rounded-xl border border-neutral-300 p-3 tabular-nums dark:border-neutral-700">
-      <h3 className="leading-snug font-semibold">{name}</h3>
-      <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span className="text-xl font-bold">{`${numberLabel(score)}점`}</span>{" "}
-        <span className={failed ? "font-bold underline underline-offset-4" : ""}>
-          {failed ? `과락(${subjectMin}점 미만)` : "과락 아님"}
-        </span>
-      </p>
-      <p className="text-sm">{`맞은 문항 ${correct}/${count}, 정답률 ${numberLabel((correct / count) * 100)}%`}</p>
-    </li>
-  );
-}
-
-/** 과목마다 틀린 문항과 답하지 않은 문항의 번호. 누르면 그 문항이 열린다. */
+/** 과목마다 틀린 문항과 답하지 않은 문항의 번호. 누르면 그 문항이 열린다. 풀지 않은 과목의 번호는 없다. */
 function Mistakes({
   subjects,
   answers,
@@ -253,19 +247,19 @@ function Mistakes({
   subjects: readonly Subject[];
   answers: Readonly<Record<number, number>>;
   answerKey: AnswerKey;
-  onPick: (number: number) => void;
+  onPick: (number: number, all?: boolean) => void;
 }) {
   const groups = [
-    { name: "틀린 문항", numbers: numbersWith(answerKey, answers, ["wrong"]) },
-    { name: "답하지 않은 문항", numbers: numbersWith(answerKey, answers, ["unanswered"]) },
+    { name: "틀린 문항", numbers: solvedNumbersWith(subjects, answerKey, answers, ["wrong"]) },
+    { name: "답하지 않은 문항", numbers: solvedNumbersWith(subjects, answerKey, answers, ["unanswered"]) },
   ];
   return (
     <section aria-labelledby="review-heading" className="flex flex-col gap-3">
       <h3 id="review-heading" className="font-semibold">
         문항 다시 보기
       </h3>
-      {groups.every(({ numbers }) => numbers.length === 0) ? <p>모든 문항을 맞혔습니다.</p> : null}
-      <button type="button" onClick={() => onPick(1)} className={BUTTON}>
+      {groups.every(({ numbers }) => numbers.length === 0) ? <p>{allCorrectText(subjects, answers)}</p> : null}
+      <button type="button" onClick={() => onPick(1, true)} className={BUTTON}>
         1번부터 모두 보기
       </button>
       {subjects.map(({ name, from, to }) => {
@@ -288,7 +282,7 @@ function Mistakes({
   );
 }
 
-/** 차수의 평균과 판정. 같은 차수의 다른 교시는 저장된 결과를 읽는다. 하나라도 채점하지 않았으면 판정하지 않는다. */
+/** 차수의 평균과 판정. 같은 차수의 다른 교시는 저장된 결과를 읽는다. 하나라도 채점하지 않았거나 풀지 않은 과목이 있으면 판정하지 않는다. */
 function StageJudgement({
   stage,
   storageKey,
@@ -309,33 +303,35 @@ function StageJudgement({
     // 지금 보는 교시의 `voidNote`는 결과 화면이 적는다. 여기서는 다른 교시의 것만 센다.
     if (session.storageKey === storageKey) return { period: session.period, submitted: true, scores: own, voidUnanswered: 0 };
     const count = session.subjects.reduce((last, { to }) => Math.max(last, to), 0);
-    const run = parseProgress(texts[i], count, session.minutes * 60_000)?.run;
+    const progress = parseProgress(texts[i], count, session.minutes * 60_000);
+    const run = progress?.run;
     const result = run?.state === "submitted" ? run.result : undefined;
     return {
       period: session.period,
       submitted: run?.state === "submitted",
-      scores: result === undefined ? null : scoreSubjects(session.subjects, result, stage.passing),
+      scores: result === undefined ? null : scoreSubjects(session.subjects, progress?.answers ?? {}, result, stage.passing),
       voidUnanswered: result?.voidUnanswered ?? 0,
     };
   });
   const missing = sessions.filter(({ scores }) => scores === null);
   const all = sessions.flatMap(({ scores }) => scores ?? []);
-  const { average, passed } = judgeStage(all, stage.passing);
+  const judged = missing.length > 0 ? null : judgeStage(all, stage.passing);
+  const skipped = all.filter((subject) => subject.skipped).map(({ name }) => name);
   const failed = all.filter((subject) => subject.failed).map(({ name }) => name);
 
   return (
     <section aria-labelledby="judgement-heading" className="flex flex-col gap-1 leading-relaxed tabular-nums">
       <h3 id="judgement-heading" className="font-semibold">{`${stage.stage}차 합격 기준`}</h3>
-      {missing.length === 0 ? (
+      {judged !== null ? (
         <>
-          <p className="text-lg font-bold">{passed ? "합격 기준을 넘었습니다." : "합격 기준을 넘지 못했습니다."}</p>
-          <p>{`${stage.stage}차 ${all.length}과목 평균 ${numberLabel(average)}점`}</p>
+          <p className="text-lg font-bold">{judged.passed ? "합격 기준을 넘었습니다." : "합격 기준을 넘지 못했습니다."}</p>
+          <p>{`${stage.stage}차 ${all.length}과목 평균 ${numberLabel(judged.average)}점`}</p>
           {failed.length === 0 ? null : <p>{`과락 과목: ${failed.join(", ")}`}</p>}
           {sessions.map(({ period, voidUnanswered }) =>
             voidUnanswered === 0 ? null : <p key={period}>{`${period}교시에서 ${voidNote(voidUnanswered)}`}</p>,
           )}
         </>
-      ) : !saved ? (
+      ) : missing.length > 0 && !saved ? (
         // 다른 교시를 풀어도 그 결과를 여기서 읽을 수 없다. 풀면 볼 수 있다고 말하지 않는다.
         <p>{`이 브라우저에는 결과가 저장되지 않아 다른 교시의 점수와 함께 보는 ${stage.stage}차의 합격 기준을 볼 수 없습니다.`}</p>
       ) : (
@@ -346,6 +342,9 @@ function StageJudgement({
               : `${stage.stage}차의 합격 기준은 ${period}교시${period < ownPeriod ? "도" : "까지"} 풀어야 볼 수 있습니다.`}
           </p>
         ))
+      )}
+      {skipped.length === 0 ? null : (
+        <p>{`풀지 않은 과목이 있어 ${stage.stage}차의 합격 기준을 볼 수 없습니다: ${skipped.join(", ")}`}</p>
       )}
       <p className="text-sm">{`기준: ${stage.passingText}`}</p>
     </section>

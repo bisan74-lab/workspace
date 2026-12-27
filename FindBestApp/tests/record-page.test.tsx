@@ -95,10 +95,11 @@ const save = (place: string, ...attempts: unknown[]) =>
   window.localStorage.setItem(`cbt-log:gongin-${place}`, JSON.stringify({ v: 1, attempts }));
 const base = (at: number) => ({ at, elapsed: 90_000, late: false, answers: {} as Record<number, number> });
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
-/** 과목마다 맞은 수를 준 풀이. 과목마다 앞에서부터 틀렸고, 틀린 번호 가운데 짝수에는 답했다. */
+/** 과목마다 맞은 수를 준 풀이. 과목마다 앞에서부터 틀렸고, 틀린 번호 가운데 짝수에는 답했다. 맞은 문항에는 모두 답이 있다. */
 const graded = (at: number, ...correct: number[]) => {
   const missed = correct.flatMap((count, i) => range(i * 40 + 1, (i + 1) * 40 - count));
-  const answers = Object.fromEntries(missed.filter((number) => number % 2 === 0).map((number) => [number, 1]));
+  const answered = range(1, correct.length * 40).filter((number) => number % 2 === 0 || !missed.includes(number));
+  const answers = Object.fromEntries(answered.map((number) => [number, 1]));
   return { ...base(at), answers, result: { correct, voidUnanswered: 0, missed } };
 };
 

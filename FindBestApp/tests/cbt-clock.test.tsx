@@ -288,7 +288,7 @@ describe("제출", () => {
     expect(stored()).toMatchObject({ answers: { 1: 4 }, run: { state: "submitted", elapsed: 40 * MINUTE + 5000 } });
     container = await reopen();
     expect(visible(container)).toEqual([]);
-    expect(panel(container)).toContain("답한 문항 1개, 답하지 않은 문항 79개걸린 시간 40분 5초");
+    expect(panel(container)).toContain("답한 문항 1개, 답하지 않은 문항 39개걸린 시간 40분 5초");
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
       "/gongin/2016/1-1",
       "/gongin/record",

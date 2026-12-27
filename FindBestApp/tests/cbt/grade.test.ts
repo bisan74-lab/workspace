@@ -1,15 +1,26 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
-import { gradeAnswers, judgeStage, numberLabel, numbersWith, parseAnswerKey, scoreSubjects } from "@/lib/cbt/grade";
+import {
+  gradeAnswers,
+  isSkipped,
+  judgeStage,
+  numberLabel,
+  numbersWith,
+  parseAnswerKey,
+  scoreSubjects,
+  solvedNumbersWith,
+} from "@/lib/cbt/grade";
 
 // 채점의 셈(W-3a 수용 기준 5). 과목과 정답은 모두 지어낸 것이다.
 
 const PASSING = { subjectFullScore: 100, subjectMin: 40, averageMin: 60 };
 const subjects = (count: number) =>
   Array.from({ length: count }, (_, i) => ({ name: `과목 ${i + 1}`, from: i * 40 + 1, to: (i + 1) * 40 }));
+/** 과목마다 한 문항씩 고른 답. 풀지 않은 과목이 없다. */
+const touched = (count: number) => Object.fromEntries(subjects(count).map(({ from }) => [from, 1]));
 /** 과목마다 맞은 수로 만든 점수. */
 const scores = (...correct: number[]) => {
-  const found = scoreSubjects(subjects(correct.length), { correct, voidUnanswered: 0 }, PASSING);
+  const found = scoreSubjects(subjects(correct.length), touched(correct.length), { correct, voidUnanswered: 0 }, PASSING);
   if (found === null) throw new Error("점수가 없다");
   return found;
 };
@@ -50,7 +61,8 @@ describe("과목의 점수", () => {
   const key = Array.from({ length: 80 }, (_, i) => [(i % 5) + 1]);
   const pick = (numbers: number[]) => Object.fromEntries(numbers.map((number) => [number, key[number - 1][0]]));
   const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
-  const grade = (numbers: number[]) => scoreSubjects(subjects(2), gradeAnswers(subjects(2), pick(numbers), key), PASSING);
+  const grade = (numbers: number[]) =>
+    scoreSubjects(subjects(2), pick(numbers), gradeAnswers(subjects(2), pick(numbers), key), PASSING);
 
   test("모두 맞으면 100점, 모두 비우면 0점이다", () => {
     expect(grade(range(1, 80))?.map(({ correct, score, failed }) => [correct, score, failed])).toEqual([
@@ -69,14 +81,14 @@ describe("과목의 점수", () => {
 
   test("40문항 가운데 16개는 40점으로 과락이 아니고, 15개는 37.5점으로 과락이다", () => {
     expect(scores(16, 15)).toEqual([
-      { name: "과목 1", correct: 16, count: 40, score: 40, failed: false },
-      { name: "과목 2", correct: 15, count: 40, score: 37.5, failed: true },
+      { name: "과목 1", correct: 16, count: 40, score: 40, failed: false, skipped: false },
+      { name: "과목 2", correct: 15, count: 40, score: 37.5, failed: true, skipped: false },
     ]);
   });
 
   test("저장된 결과가 이 과목들의 것이 아니면 점수를 내지 않는다", () => {
-    expect(scoreSubjects(subjects(2), { correct: [40], voidUnanswered: 0 }, PASSING)).toBeNull();
-    expect(scoreSubjects(subjects(2), { correct: [41, 0], voidUnanswered: 0 }, PASSING)).toBeNull();
+    expect(scoreSubjects(subjects(2), {}, { correct: [40], voidUnanswered: 0 }, PASSING)).toBeNull();
+    expect(scoreSubjects(subjects(2), {}, { correct: [41, 0], voidUnanswered: 0 }, PASSING)).toBeNull();
   });
 });
 
@@ -89,23 +101,62 @@ describe("합격 기준", () => {
     ["1차 합 117.5점", [24, 23], false],
     ["합은 넘지만 한 과목이 37.5점", [15, 40, 40], false],
   ])("%s", (_, correct, passed) => {
-    expect(judge(...correct).passed).toBe(passed);
+    expect(judge(...correct)?.passed).toBe(passed);
   });
 
   test("평균은 모든 과목의 것이다", () => {
-    expect(judge(24, 24, 24).average).toBe(60);
-    expect(numberLabel(judge(24, 24, 23).average)).toBe("59.17");
+    expect(judge(24, 24, 24)?.average).toBe(60);
+    expect(numberLabel(judge(24, 24, 23)?.average ?? 0)).toBe("59.17");
   });
 
   test("기준값은 받은 것을 쓴다", () => {
     const strict = { subjectFullScore: 200, subjectMin: 90, averageMin: 100 };
-    const found = scoreSubjects(subjects(2), { correct: [17, 24], voidUnanswered: 0 }, strict) ?? [];
+    const found = scoreSubjects(subjects(2), touched(2), { correct: [17, 24], voidUnanswered: 0 }, strict) ?? [];
     expect(found.map(({ score, failed }) => [score, failed])).toEqual([[85, true], [120, false]]);
-    expect(judgeStage(found, strict).passed).toBe(false);
-    expect(judgeStage(found, { ...strict, subjectMin: 85 }).passed).toBe(false);
-    expect(judgeStage(found, { ...strict, averageMin: 102 }).passed).toBe(false);
+    expect(judgeStage(found, strict)?.passed).toBe(false);
+    expect(judgeStage(found, { ...strict, subjectMin: 85 })?.passed).toBe(false);
+    expect(judgeStage(found, { ...strict, averageMin: 102 })?.passed).toBe(false);
     const loose = { ...strict, subjectMin: 80 };
-    expect(judgeStage(scoreSubjects(subjects(2), { correct: [17, 24], voidUnanswered: 0 }, loose) ?? [], loose).passed).toBe(true);
+    const again = scoreSubjects(subjects(2), touched(2), { correct: [17, 24], voidUnanswered: 0 }, loose) ?? [];
+    expect(judgeStage(again, loose)?.passed).toBe(true);
+  });
+});
+
+describe("풀지 않은 과목 (W-14)", () => {
+  const [first, second, third] = subjects(3);
+  const skipped = (answers: Record<number, number>) => [first, second, third].map((subject) => isSkipped(subject, answers));
+
+  test("그 과목의 답은 없고 다른 과목에는 있는 것이다. 한 문항이라도 답했으면 푼 과목이다", () => {
+    expect(skipped({ 41: 1 })).toEqual([true, false, true]);
+    expect(skipped({ 40: 1, 81: 1 })).toEqual([false, true, false]);
+    expect(skipped({ 1: 1, 80: 1, 120: 1 })).toEqual([false, false, false]);
+  });
+
+  test("답이 하나도 없는 풀이와 과목이 하나인 교시에는 없다", () => {
+    expect(skipped({})).toEqual([false, false, false]);
+    expect(isSkipped(first, { 7: 1 })).toBe(false);
+  });
+
+  test("점수에 풀지 않았다는 표시가 있고, 하나라도 있으면 판정하지 않는다", () => {
+    const answers = { 41: 1 };
+    const found = scoreSubjects([first, second, third], answers, { correct: [0, 1, 0], voidUnanswered: 0 }, PASSING) ?? [];
+    expect(found.map((subject) => subject.skipped)).toEqual([true, false, true]);
+    expect(judgeStage(found, PASSING)).toBeNull();
+    expect(judge(0, 0, 0)).toEqual({ average: 0, passed: false });
+    const other = scoreSubjects([first], {}, { correct: [40], voidUnanswered: 0 }, PASSING) ?? [];
+    expect(judgeStage([...other, ...found.slice(0, 1)], PASSING)).toBeNull();
+  });
+
+  test("전항 정답의 수와 다시 볼 번호에 들지 않는다. 모든 번호를 내는 셈에는 있다", () => {
+    const two = [{ name: "가", from: 1, to: 2 }, { name: "나", from: 3, to: 4 }];
+    const all = [1, 2, 3, 4, 5];
+    const key = [all, [1], [1], all];
+    expect(gradeAnswers(two, { 3: 2 }, key)).toEqual({ correct: [0, 0], voidUnanswered: 1 });
+    expect(gradeAnswers(two, { 2: 2, 3: 2 }, key).voidUnanswered).toBe(2);
+    expect(gradeAnswers(two, {}, key).voidUnanswered).toBe(2);
+    expect(solvedNumbersWith(two, key, { 3: 2 }, ["wrong", "unanswered"])).toEqual([3, 4]);
+    expect(solvedNumbersWith(two, key, {}, ["unanswered"])).toEqual([1, 2, 3, 4]);
+    expect(numbersWith(key, { 3: 2 }, ["wrong", "unanswered"])).toEqual([1, 2, 3, 4]);
   });
 });
 

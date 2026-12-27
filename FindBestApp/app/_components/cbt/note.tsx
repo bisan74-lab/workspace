@@ -1,26 +1,22 @@
 import Link from "next/link";
 import { type MouseEvent, type ReactNode, useId, useRef } from "react";
 import { flushSync } from "react-dom";
-import type { Attempt } from "@/lib/cbt/log";
-import type { RecordSession } from "@/lib/cbt/record";
+import type { RecordSession, SubjectRecord } from "@/lib/cbt/record";
 import { BUTTON } from "./button";
 
 const TILE = "flex min-h-12 items-center justify-center border border-neutral-400 text-sm tabular-nums dark:border-neutral-600";
 const PRESSED = "active:bg-neutral-100 dark:active:bg-neutral-800";
 
-/** 오답노트의 한 교시(W-5b). 과목마다 틀린 문항과 답하지 않은 문항의 번호가 있고, 번호는 문항 쪽으로 간다. */
+/** 오답노트의 한 교시(W-5b). 과목마다 틀린 문항과 답하지 않은 문항의 번호가 있고, 번호는 문항 쪽으로 간다. 기준이 되는 풀이는 과목마다 다를 수 있다. */
 export function NoteSession({
   session,
-  attempt,
-  removed,
+  subjects: records,
   undo,
   onRemove,
   onRestore,
 }: {
   session: RecordSession;
-  /** 채점된 마지막 풀이. */
-  attempt: Attempt;
-  removed: readonly number[];
+  subjects: readonly SubjectRecord[];
   /** 마지막으로 뺀 문항과 그것을 되돌리는 줄. 이 교시의 것이 아니면 null이다. */
   undo: { number: number; bar: ReactNode } | null;
   onRemove: (number: number) => void;
@@ -29,18 +25,20 @@ export function NoteSession({
 }) {
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const { title, subjects, sessionPath, cbtPath } = session;
-  const missed = attempt.result?.missed;
-  const left = missed?.filter((number) => !removed.includes(number)) ?? [];
-  const lists = [
-    { name: "틀린 문항", numbers: left.filter((number) => number in attempt.answers) },
-    { name: "답하지 않은 문항", numbers: left.filter((number) => !(number in attempt.answers)) },
-  ];
-  // 되돌리는 줄은 화면 아래에 붙어 보이지만, 글쇠로 바로 닿게 뺀 뒤 초점이 가는 것(다음 문항, 없으면 제목)의 바로 뒤에 둔다.
-  const order = subjects.flatMap(({ from, to }) => {
-    const own = missed?.filter((number) => number >= from && number <= to) ?? [];
-    return [...own.filter((number) => number in attempt.answers), ...own.filter((number) => !(number in attempt.answers))];
+  const { title, sessionPath, cbtPath } = session;
+  const subjects = records.flatMap(({ subject, last, missed, removed }) => {
+    if (last === undefined) return [];
+    const lists = [
+      { name: "틀린 문항", numbers: missed?.filter((number) => number in last.answers) ?? [] },
+      { name: "답하지 않은 문항", numbers: missed?.filter((number) => !(number in last.answers)) ?? [] },
+    ];
+    return [{ ...subject, missed, removed, lists }];
   });
+  const removed = subjects.flatMap((subject) => subject.removed);
+  const missedCount = subjects.reduce((sum, { missed }) => sum + (missed?.length ?? 0), 0);
+  // 되돌리는 줄은 화면 아래에 붙어 보이지만, 글쇠로 바로 닿게 뺀 뒤 초점이 가는 것(다음 문항, 없으면 제목)의 바로 뒤에 둔다.
+  const order = subjects.flatMap(({ lists }) => lists.flatMap(({ numbers }) => numbers));
+  const left = order.filter((number) => !removed.includes(number));
   const undoAt = undo === null ? undefined : order.slice(order.indexOf(undo.number) + 1).find((number) => left.includes(number));
 
   /** 누른 단추가 사라지므로 초점을 이 교시의 다음 문항으로, 없으면 제목으로 보낸다. */
@@ -61,7 +59,7 @@ export function NoteSession({
       {sessionPath === null && left.length > 0 ? (
         <p className="text-sm leading-relaxed">지금은 문항을 열 수 없는 회차라 번호만 보입니다.</p>
       ) : null}
-      {missed === undefined ? (
+      {subjects.some(({ missed }) => missed === null) ? (
         <>
           <p className="leading-relaxed">
             {cbtPath === null
@@ -79,11 +77,11 @@ export function NoteSession({
           )}
         </>
       ) : left.length === 0 ? (
-        <p>{missed.length === 0 ? "틀린 문항이 없습니다." : "노트에 남은 문항이 없습니다."}</p>
+        <p>{missedCount === 0 ? "틀린 문항이 없습니다." : "노트에 남은 문항이 없습니다."}</p>
       ) : null}
-      {subjects.map(({ name: subject, from, to }) => {
+      {subjects.map(({ name: subject, from, lists }) => {
         const own = lists
-          .map((list) => ({ ...list, numbers: list.numbers.filter((number) => number >= from && number <= to) }))
+          .map((list) => ({ ...list, numbers: list.numbers.filter((number) => !removed.includes(number)) }))
           .filter(({ numbers }) => numbers.length > 0);
         return own.length === 0 ? null : (
           <section key={from} aria-label={`${title} ${subject}`} className="flex flex-col gap-2">

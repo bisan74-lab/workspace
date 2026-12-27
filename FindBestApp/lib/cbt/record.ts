@@ -1,15 +1,20 @@
 import type { Subject } from "../content/index.ts";
+import { isSkipped } from "./grade.ts";
 import { type Attempt, type AttemptResult, type AttemptTotal, parseLog, parseTotals } from "./log.ts";
 import { isMs, isRecord, logKey, noteKey, type Place, placeOf } from "./progress.ts";
 
 // 기록 쪽(W-5b)의 셈과 저장. 한 종목의 지난 풀이(`log.ts`)를 모아 읽고, 오답노트에서 뺀 표시를 적는다. 브라우저에서 돈다.
 //
-// - 정답률과 오답노트는 교시마다 채점된 마지막 풀이로 셈한다. 옛 풀이를 더하면 늘어도 낮게 나온다.
-// - 뺀 표시는 어느 풀이(`at`)의 것인지와 함께 적는다. 다음 풀이를 채점하면 저절로 듣지 않아, 또 틀린 문항이 다시 나온다.
+// - 정답률과 오답노트는 과목마다, 그 과목을 푼 채점된 마지막 풀이로 셈한다(W-14). 옛 풀이를 더하면 늘어도 낮게 나온다.
+//   한 과목만 푼 풀이는 다른 과목의 기록을 바꾸지 않는다. 그래서 한 교시에 셈에 드는 풀이가 둘 이상일 수 있다.
+// - 뺀 표시는 어느 풀이(`at`)의 것인지와 함께 적는다. 그 과목을 다시 풀어 채점하면 저절로 듣지 않아, 또 틀린 문항이 다시 나온다.
 // - 지난 풀이의 값은 여기서 고치지 않는다. 지우는 것은 `clear`뿐이다.
 
-/** 뺀 표시의 저장 값 `{ v, at, removed }`의 판. 모르는 판은 읽지도 덮어쓰지도 않는다. */
-const NOTE_VERSION = 1;
+/** 뺀 표시의 저장 값 `{ v, marks: [{ at, removed }] }`의 판. 모르는 판은 읽지도 덮어쓰지도 않는다. */
+const NOTE_VERSION = 2;
+
+/** 표시가 하나뿐이던 판(W-5b) `{ v, at, removed }`. 표시 하나로 읽고, 다음에 쓸 때 새 판으로 적는다. */
+const NOTE_VERSION_WITH_ONE_MARK = 1;
 
 type SessionPlace = Omit<Place, "examId">;
 
@@ -30,9 +35,20 @@ export interface SessionRecord {
   session: RecordSession;
   /** 새것부터. */
   attempts: readonly Attempt[];
-  /** 채점된 마지막 풀이. */
-  last: (Attempt & { result: AttemptResult }) | undefined;
-  /** `last`에서 틀렸거나 답하지 않았는데 노트에서 뺀 문항의 번호. */
+  /** `session.subjects`의 차례 그대로다. */
+  subjects: readonly SubjectRecord[];
+}
+
+/** 한 교시의 한 과목의 기록. */
+export interface SubjectRecord {
+  subject: RecordSession["subjects"][number];
+  /** 이 과목을 푼 풀이가 있는가(채점하지 못한 것도 친다). */
+  tried: boolean;
+  /** 이 과목을 푼 채점된 마지막 풀이와 거기서 맞은 문항 수. 정답률과 오답노트의 기준이다. */
+  last: (Attempt & { correct: number }) | undefined;
+  /** `last`에서 틀렸거나 답하지 않은 이 과목의 문항. 점수만 아는 풀이면 null이다. */
+  missed: readonly number[] | null;
+  /** `missed` 가운데 노트에서 뺀 것. */
   removed: readonly number[];
 }
 
@@ -47,8 +63,8 @@ export interface ExamRecord {
   unlisted: readonly UnlistedRecord[];
 }
 
-/** 풀이 `at`에서 뺀 표시. 앞 풀이의 것이거나 깨졌으면 비어 있고, 모르는 판이거나 더 나중 풀이의 것이면 덮지 않게 null이다. */
-function parseNote(text: string | null | undefined, at: number): number[] | null {
+/** 저장된 글의 뺀 표시들을 살피지 않고 꺼낸다. 깨진 글은 비어 있고, 모르는 판이면 덮지 않게 null이다. */
+function marksOf(text: string | null | undefined): unknown[] | null {
   let data: unknown;
   try {
     data = JSON.parse(text ?? "null");
@@ -56,8 +72,30 @@ function parseNote(text: string | null | undefined, at: number): number[] | null
     return [];
   }
   if (!isRecord(data) || !("v" in data)) return [];
-  if (data.v !== NOTE_VERSION || (isMs(data.at) && data.at > at)) return null;
-  return data.at === at && Array.isArray(data.removed) ? data.removed.filter((number) => isMs(number)) : [];
+  if (data.v === NOTE_VERSION_WITH_ONE_MARK) return isMs(data.at) ? [{ at: data.at, removed: data.removed }] : [];
+  if (data.v !== NOTE_VERSION) return null;
+  return Array.isArray(data.marks) ? data.marks : [];
+}
+
+/** 풀이 `at`에서 뺀 문항의 번호. */
+function removedAt(marks: readonly unknown[], at: number): number[] {
+  return marks.flatMap((mark) =>
+    isRecord(mark) && mark.at === at && Array.isArray(mark.removed) ? mark.removed.filter((number) => isMs(number)) : [],
+  );
+}
+
+function readSubject(
+  subject: SubjectRecord["subject"],
+  index: number,
+  attempts: readonly Attempt[],
+  marks: readonly unknown[],
+): SubjectRecord {
+  const solved = attempts.filter(({ answers }) => !isSkipped(subject, answers));
+  const last = solved.find((attempt): attempt is Attempt & { result: AttemptResult } => attempt.result !== undefined);
+  if (last === undefined) return { subject, tried: solved.length > 0, last, missed: null, removed: [] };
+  const missed = last.result.missed?.filter((number) => number >= subject.from && number <= subject.to) ?? null;
+  const removed = removedAt(marks, last.at).filter((number) => missed?.includes(number));
+  return { subject, tried: true, last: { ...last, correct: last.result.correct[index] }, missed, removed };
 }
 
 /** 저장된 글들(열쇠 → 글)에서 한 종목의 기록을 읽는다. */
@@ -69,9 +107,8 @@ export function readRecord(
   const found = sessions.map((session): SessionRecord => {
     const place = { ...session, examId };
     const attempts = parseLog(texts[logKey(place)] ?? null, session.subjects, session.minutes * 60_000);
-    const last = attempts.find((attempt): attempt is Attempt & { result: AttemptResult } => attempt.result !== undefined);
-    const removed = last === undefined ? [] : (parseNote(texts[noteKey(place)], last.at) ?? []);
-    return { session, attempts, last, removed: removed.filter((number) => last?.result.missed?.includes(number)) };
+    const marks = marksOf(texts[noteKey(place)]) ?? [];
+    return { session, attempts, subjects: session.subjects.map((subject, i) => readSubject(subject, i, attempts, marks)) };
   });
   const listed = new Set(sessions.map((session) => logKey({ ...session, examId })));
   const unlisted = Object.entries(texts).flatMap(([key, text]) => {
@@ -89,22 +126,21 @@ export interface SubjectRate {
   correct: number;
   /** 채점된 문항 수. 0이면 정답률이 없다. */
   count: number;
-  /** 제출한 풀이가 있는가(채점하지 못한 것도 친다). */
+  /** 그 과목을 푼 풀이가 있는가(채점하지 못한 것도 친다). */
   tried: boolean;
   /** 채점된 과목이 둘 이상이고, 정답률이 가장 낮은 것이 이것 하나인가. */
   lowest: boolean;
 }
 
-/** 과목 묶음마다의 정답률. 교시마다 채점된 마지막 풀이만 셈한다. */
+/** 과목 묶음마다의 정답률. 교시의 과목마다 `last`만 셈한다. */
 export function subjectRates(groupCount: number, records: readonly SessionRecord[]): SubjectRate[] {
   const rates = Array.from({ length: groupCount }, () => ({ correct: 0, count: 0, tried: false }));
-  for (const { session, last } of records) {
-    session.subjects.forEach(({ group, from, to }, i) => {
-      rates[group].tried = true;
-      if (last === undefined) return;
-      rates[group].correct += last.result.correct[i];
-      rates[group].count += to - from + 1;
-    });
+  for (const { subject, tried, last } of records.flatMap(({ subjects }) => subjects)) {
+    const rate = rates[subject.group];
+    rate.tried ||= tried;
+    if (last === undefined) continue;
+    rate.correct += last.correct;
+    rate.count += subject.to - subject.from + 1;
   }
   const graded = rates.filter(({ count }) => count > 0);
   const least = Math.min(...graded.map(({ correct, count }) => correct / count));
@@ -127,7 +163,7 @@ export interface RecordStore {
   /** 이 종목의 지난 풀이와 뺀 표시: 열쇠 → 저장된 글을 JSON으로 적은 것(그대로면 같은 글자다). 저장소가 막혔으면 빈 글자다. */
   getSnapshot(): string;
   getServerSnapshot(): null;
-  /** 풀이 `at`에서 뺀 문항의 번호를 바꾼다. 적지 못했거나, 그 사이 다른 탭에서 더 나중 풀이의 것을 적었으면 false다. */
+  /** 풀이 `at`에서 뺀 문항의 번호를 바꾼다. 다른 풀이의 표시는 그대로 둔다. 적지 못했으면 false다. */
   editNote(place: SessionPlace, at: number, change: (removed: readonly number[]) => readonly number[]): boolean;
   /** 이 종목의 지난 풀이, 뺀 표시, 제출한 결과를 지운다. 제출하지 않은 풀이는 남는다. 다 지우지 못했으면 false다. */
   clear(): boolean;
@@ -169,10 +205,15 @@ export function createRecordStore(examId: string): RecordStore {
       const key = noteKey({ ...place, examId });
       try {
         // 쓰기 직전에 다시 읽어, 다른 탭에서 뺀 것을 지우지 않는다.
-        const before = parseNote(window.localStorage.getItem(key), at);
-        if (before === null) return false;
+        const marks = marksOf(window.localStorage.getItem(key));
+        if (marks === null) return false;
+        const before = removedAt(marks, at);
         const removed = Array.from(new Set(change(before))).sort((a, b) => a - b);
-        window.localStorage.setItem(key, JSON.stringify({ v: NOTE_VERSION, at, removed }));
+        // 바뀌는 것이 없으면 쓰지 않는다. 새 풀이를 모르는 탭의 "되돌리기"가 빈 표시를 남기지 않는다.
+        if (String(removed) !== String(before)) {
+          const others = marks.filter((mark) => !(isRecord(mark) && mark.at === at));
+          window.localStorage.setItem(key, JSON.stringify({ v: NOTE_VERSION, marks: [...others, { at, removed }] }));
+        }
       } catch {
         return false;
       }

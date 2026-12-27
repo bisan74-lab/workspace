@@ -2,7 +2,7 @@
 
 import { type ChangeEvent, type FocusEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { type AnswerKey, numbersWith } from "@/lib/cbt/grade";
+import { type AnswerKey, solvedNumbersWith } from "@/lib/cbt/grade";
 import { createLogStore, type Recorded } from "@/lib/cbt/log";
 import { clockLabel } from "@/lib/cbt/run";
 import { createProgressStore } from "@/lib/cbt/store";
@@ -15,7 +15,7 @@ import { Clock } from "./clock";
 import { ResetButton } from "./dialog";
 import { PastAttempts } from "./history";
 import { LeaveView } from "./leave";
-import { ResultView, type Stage } from "./result";
+import { allCorrectText, ResultView, type Stage } from "./result";
 import { gradeText, useGradeMarks } from "./review";
 import { pickRow } from "./pick-row";
 import { SubmitButton } from "./submit";
@@ -126,7 +126,7 @@ export function Player({
   const solving = !ready || (live && !leaving);
   const answerKey = review === null || review.number === null ? null : review.key;
   const shown = review?.number ?? current;
-  const mistakes = answerKey === null ? [] : numbersWith(answerKey, answers, ["wrong", "unanswered"]);
+  const mistakes = answerKey === null ? [] : solvedNumbersWith(subjects, answerKey, answers, ["wrong", "unanswered"]);
   // 이전·다음이 멈추는 문항들.
   const stops = answerKey !== null && review?.wrongOnly ? mistakes : items.map((_, index) => index + 1);
   const previous = stops.filter((number) => number < shown).at(-1);
@@ -251,8 +251,8 @@ export function Player({
             notes={notes}
             saved={saved}
             show={show}
-            onReview={(key, number) =>
-              show(() => setReview({ at: run.at, key, number, wrongOnly: review?.wrongOnly ?? false }))
+            onReview={(key, number, all) =>
+              show(() => setReview({ at: run.at, key, number, wrongOnly: !all && (review?.wrongOnly ?? false) }))
             }
           />
           <div className="flex pb-4">
@@ -314,6 +314,7 @@ export function Player({
             ) : null}
             {review === null ? (
               <SubmitButton
+                subjects={subjects}
                 answers={answers}
                 total={items.length}
                 disabled={!ready}
@@ -323,7 +324,7 @@ export function Player({
             ) : (
               <>
                 {mistakes.length === 0 ? (
-                  <p className="flex min-h-12 flex-1 items-center font-semibold">모든 문항을 맞혔습니다.</p>
+                  <p className="flex min-h-12 flex-1 items-center font-semibold">{allCorrectText(subjects, answers)}</p>
                 ) : (
                   <button
                     type="button"
@@ -362,7 +363,8 @@ export function Player({
                 run={run}
                 limit={limit}
                 shown={clockShown}
-                answered={answered}
+                subjects={subjects}
+                answers={answers}
                 total={items.length}
                 onSubmit={() => show(store.submit)}
                 onContinue={store.continueUntimed}

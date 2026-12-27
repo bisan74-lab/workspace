@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { clockLabel, remaining, type Run } from "@/lib/cbt/run";
+import type { Subject } from "@/lib/content";
 import { BUTTON } from "./button";
 import { Dialog } from "./dialog";
+import { SkippedNotice } from "./submit";
 
 /** 낭독기에 한 번씩 알리는 때(남은 초)와 그 글. 늦게 돌아온 탭에서도 맞는 말이게 "이하"로 적는다. */
 const NOTICES = [
@@ -31,7 +33,8 @@ export function Clock({
   run,
   limit,
   shown,
-  answered,
+  subjects,
+  answers,
   total,
   onSubmit,
   onContinue,
@@ -39,7 +42,8 @@ export function Clock({
   run: Run;
   limit: number;
   shown: boolean;
-  answered: number;
+  subjects: readonly Subject[];
+  answers: Readonly<Record<number, number>>;
   total: number;
   onSubmit: () => void;
   onContinue: () => void;
@@ -68,7 +72,7 @@ export function Clock({
         {notice === first ? "" : notice}
       </p>
       {seconds === 0 ? (
-        <TimeUp answered={answered} total={total} onSubmit={onSubmit} onContinue={onContinue} />
+        <TimeUp subjects={subjects} answers={answers} total={total} onSubmit={onSubmit} onContinue={onContinue} />
       ) : null}
     </>
   );
@@ -76,17 +80,20 @@ export function Clock({
 
 /** 시간이 끝났다는 창. 스스로 제출하지 않는다. Esc로 닫으면 답을 잃지 않는 쪽인 "계속 풀기"로 친다. */
 function TimeUp({
-  answered,
+  subjects,
+  answers,
   total,
   onSubmit,
   onContinue,
 }: {
-  answered: number;
+  subjects: readonly Subject[];
+  answers: Readonly<Record<number, number>>;
   total: number;
   onSubmit: () => void;
   onContinue: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const answered = Object.keys(answers).length;
   useEffect(() => {
     if (dialog.current?.open === false) dialog.current.showModal();
   }, []);
@@ -94,6 +101,7 @@ function TimeUp({
     <Dialog ref={dialog} title="시험 시간이 끝났습니다" onClose={onContinue}>
       <p className="mt-2 tabular-nums">{`답한 문항 ${answered}개, 답하지 않은 문항 ${total - answered}개`}</p>
       <p className="leading-relaxed break-keep">제출하면 답을 더 고칠 수 없습니다. 고른 답은 어느 쪽을 골라도 그대로입니다.</p>
+      <SkippedNotice subjects={subjects} answers={answers} />
       <div className="mt-4 flex flex-col gap-2">
         {/*
          * 창이 뜰 때 초점은 첫 단추로 간다. 보기를 고르던 Space나 Enter가 제출이 되지 않게 이쪽을 앞에 둔다.

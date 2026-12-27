@@ -17,7 +17,7 @@ const LAST_DATE = 8.64e15;
 
 export interface AttemptResult extends Result {
   /**
-   * 틀렸거나 답하지 않은 문항의 번호. 답하지 않은 것은 `answers`에 없다.
+   * 틀렸거나 답하지 않은 문항의 번호. 답하지 않은 것은 `answers`에 없다. 풀지 않은 과목의 번호도 들어 있어, 읽는 쪽이 `isSkipped`로 가린다.
    * 이력이 생기기 전에 채점해 둔 풀이를 정답을 받지 못한 채 열면 점수만 알고 번호는 모른다. 그때는 없고, 정답을 받으면 채운다.
    */
   missed?: readonly number[];

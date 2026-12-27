@@ -185,8 +185,8 @@ describe("결과 화면", () => {
     expect(judgement()).toContain("과목마다 100점 만점에 40점 이상, 전 과목 평균 60점 이상");
   });
 
-  test("한 과목만 풀면 그 과목의 점수는 맞고 다른 과목은 0점이다", async () => {
-    submitted("1-1", answersFor(30));
+  test("한 문항이라도 답했으면 푼 과목이다: 하나를 틀리게 고른 과목은 0점이고 판정에 든다", async () => {
+    submitted("1-1", { ...answersFor(30), 41: 5 });
     const [first, second] = subjectTexts(await open("1-1"));
     expect(first).toContain("75점 과락 아님");
     expect(second).toContain("0점 과락(40점 미만)");
@@ -285,7 +285,7 @@ describe("2차의 판정", () => {
 
     submitted("2-2", { 1: 3 });
     await open("2-2");
-    submitted("2-1", { 1: 4, 2: 5 });
+    submitted("2-1", { 1: 4, 2: 5, 41: 1 });
     container = await open("2-1");
     expect(judgement()).toContain("합격 기준을 넘지 못했습니다.");
     expect(times(container)).toBe(0);

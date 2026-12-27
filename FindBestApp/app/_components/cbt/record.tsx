@@ -9,6 +9,7 @@ import {
   type ExamRecord,
   readRecord,
   type RecordSession,
+  type SessionRecord,
   type SubjectRate,
   subjectRates,
 } from "@/lib/cbt/record";
@@ -78,23 +79,24 @@ export function RecordView({
   }
 
   const some = record.sessions.length > 0 || record.unlisted.length > 0;
-  const noted = record.sessions.filter(({ last }) => last !== undefined);
+  const noted = record.sessions.filter(({ subjects }) => subjects.some(({ last }) => last !== undefined));
   const graded = noted.length > 0 || record.unlisted.some(({ attempts }) => attempts.some(({ correct }) => correct !== null));
 
-  // 다른 탭에서 새 풀이를 채점했거나 그 문항을 되돌렸으면 앞의 글과 "되돌리기"는 맞지 않다.
+  // 다른 탭에서 그 과목의 새 풀이를 채점했거나 그 문항을 되돌렸으면 앞의 글과 "되돌리기"는 맞지 않다.
   const about = lastNotice?.about;
   const current =
     about === undefined ||
     record.sessions.some(
-      ({ session, last, removed }) =>
+      ({ session, subjects }) =>
         session === about.session &&
-        last?.at === about.at &&
-        (about.number === undefined || removed.includes(about.number)),
+        subjects.some(({ last, removed }) => last?.at === about.at && (about.number === undefined || removed.includes(about.number))),
     );
   const notice = current ? lastNotice : null;
   const undoable = notice?.about?.number === undefined ? null : { ...notice.about, number: notice.about.number };
 
-  function remove(session: RecordSession, at: number, number: number): void {
+  function remove({ session, subjects }: SessionRecord, number: number): void {
+    const at = subjects.find(({ missed }) => missed?.includes(number))?.last?.at;
+    if (at === undefined) return;
     const saved = store.editNote(session, at, (removed) => [...removed, number]);
     setNotice(
       saved
@@ -113,9 +115,11 @@ export function RecordView({
     root.current?.querySelector<HTMLElement>(`[data-remove="${session.title} ${number}번"]`)?.focus();
   }
 
-  function restore(session: RecordSession, at: number): void {
-    const saved = store.editNote(session, at, () => []);
-    setNotice(saved ? null : { text: "이 브라우저에 저장하지 못해 뺀 문항을 다시 넣지 못했습니다.", about: { session, at } });
+  /** 과목마다 기준이 되는 풀이가 다를 수 있어 풀이마다 비운다. 하나라도 적지 못하면 그 풀이의 것이 남아 다시 누를 수 있다. */
+  function restore({ session, subjects }: SessionRecord): void {
+    const times = new Set(subjects.flatMap(({ last, removed }) => (last === undefined || removed.length === 0 ? [] : [last.at])));
+    const at = Array.from(times).find((time) => !store.editNote(session, time, () => []));
+    setNotice(at === undefined ? null : { text: "이 브라우저에 저장하지 못해 뺀 문항을 다시 넣지 못했습니다.", about: { session, at } });
   }
 
   function clear(): void {
@@ -167,21 +171,18 @@ export function RecordView({
             오답노트
           </h2>
           <p className="text-sm leading-relaxed">
-            교시마다 채점한 마지막 풀이에서 틀렸거나 답하지 않은 문항입니다. 뺀 문항도 다음 풀이에서 또 틀리면 다시 나옵니다.
+            과목마다, 그 과목을 풀고 채점한 마지막 풀이에서 틀렸거나 답하지 않은 문항입니다. 뺀 문항도 다음 풀이에서 또 틀리면 다시 나옵니다.
           </p>
-          {noted.map(({ session, last, removed }) =>
-            last === undefined ? null : (
-              <NoteSession
-                key={session.title}
-                session={session}
-                attempt={last}
-                removed={removed}
-                undo={undoable?.session === session ? { number: undoable.number, bar } : null}
-                onRemove={(number) => remove(session, last.at, number)}
-                onRestore={() => restore(session, last.at)}
-              />
-            ),
-          )}
+          {noted.map((own) => (
+            <NoteSession
+              key={own.session.title}
+              session={own.session}
+              subjects={own.subjects}
+              undo={undoable?.session === own.session ? { number: undoable.number, bar } : null}
+              onRemove={(number) => remove(own, number)}
+              onRestore={() => restore(own)}
+            />
+          ))}
         </section>
       )}
       {some ? <History record={record} passing={passing} /> : null}
@@ -211,7 +212,7 @@ function Rates({ groups, rates }: { groups: readonly { stage: number; name: stri
       <h2 id="rate-heading" tabIndex={-1} className={HEADING}>
         과목별 정답률
       </h2>
-      <p className="text-sm leading-relaxed">교시마다 채점한 마지막 풀이로 셈합니다.</p>
+      <p className="text-sm leading-relaxed">과목마다, 그 과목을 풀고 채점한 마지막 풀이로 셈합니다.</p>
       <ul className="flex flex-col gap-3">
         {groups.map(({ stage, name }, i) => {
           const { correct, count, tried, lowest } = rates[i];
