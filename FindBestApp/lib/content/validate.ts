@@ -111,6 +111,14 @@ function checkOneOf(
   }
 }
 
+const SHA256 = /^[0-9a-f]{64}$/;
+
+function checkSha256(ctx: Ctx, obj: Rec, path: string): void {
+  if (has(obj, "sha256") && (typeof obj.sha256 !== "string" || !SHA256.test(obj.sha256))) {
+    report(ctx, key(path, "sha256"), `소문자 16진수 64자여야 합니다(지금 ${show(obj.sha256)})`);
+  }
+}
+
 /**
  * 글 자리 하나를 본다: 글(문자열)인지, 글 문법에 맞는지, 글 규칙에 맞는지.
  * 글 문법에 맞으면 그 문자열을 돌려준다(글 규칙에 어긋나도 돌려준다. 부른 쪽의 검사가 이어진다).
@@ -333,6 +341,30 @@ function checkBoxItems(ctx: Ctx, obj: Rec, path: string): void {
   });
 }
 
+// 이름은 자료에서 온다. 폴더를 나누는 글자와 점으로 시작하는 이름이 없어 교시 파일의 폴더 밖을 가리킬 수 없다.
+const FIGURE_FILE = /^[a-z0-9][a-z0-9-]*\.png$/;
+
+/** 그림 블록의 값을 본다. 파일이 있는지와 해시가 맞는지는 폴더 검사(./figures.ts)가 본다. */
+function checkFigure(ctx: Ctx, block: Rec, path: string): void {
+  if (has(block, "file") && (typeof block.file !== "string" || !FIGURE_FILE.test(block.file))) {
+    report(
+      ctx,
+      key(path, "file"),
+      `같은 폴더의 PNG 파일 이름이어야 합니다(소문자·숫자·붙임표와 .png. 폴더는 적지 않습니다. 지금 ${show(block.file)})`,
+    );
+  }
+  checkSha256(ctx, block, path);
+  if (!has(block, "alt")) return;
+  const altPath = key(path, "alt");
+  const alt = checkRichText(ctx, block.alt, altPath, false);
+  if (alt === undefined) return;
+  const parsed = parseRichText(alt);
+  if (alt.trim() === "") report(ctx, altPath, "비어 있으면 안 됩니다");
+  else if (parsed.ok && parsed.nodes.some((node) => node.type !== "text")) {
+    report(ctx, altPath, "그림을 말로 푼 글에는 태그와 수식을 쓰지 않습니다(m<sup>2</sup>는 제곱미터로 적습니다)");
+  }
+}
+
 function checkBlocks(ctx: Ctx, blocks: unknown, path: string): void {
   if (!Array.isArray(blocks)) {
     report(ctx, path, `배열이어야 합니다(없으면 []. 지금 ${show(blocks)})`);
@@ -365,12 +397,15 @@ function checkBlocks(ctx: Ctx, blocks: unknown, path: string): void {
       if (!isRecord(before) || (before.type !== "table" && before.type !== "footnote")) {
         report(ctx, blockPath, '각주("footnote")는 "table"이나 다른 "footnote" 블록 바로 뒤에만 옵니다');
       }
+    } else if (block.type === "figure") {
+      expectObject(ctx, block, blockPath, ["type", "file", "sha256", "alt"]);
+      checkFigure(ctx, block, blockPath);
     } else {
       report(
         ctx,
         key(blockPath, "type"),
         has(block, "type")
-          ? `블록의 type은 "box", "table", "footnote" 가운데 하나여야 합니다(지금 ${show(block.type)})`
+          ? `블록의 type은 "box", "table", "footnote", "figure" 가운데 하나여야 합니다(지금 ${show(block.type)})`
           : MISSING,
       );
     }
@@ -509,7 +544,6 @@ function checkQuestion(
 // ── 파일 ──────────────────────────────────────────────────────────────
 
 const EXAM_ID = /^[a-z][a-z0-9-]*$/;
-const SHA256 = /^[0-9a-f]{64}$/;
 
 function checkExam(ctx: Ctx, value: unknown): void {
   const exam = expectObject(ctx, value, "exam", ["id", "name", "year", "round", "publisher"]);
@@ -547,9 +581,7 @@ function checkSource(ctx: Ctx, value: unknown): number | undefined {
   if (source === null) return undefined;
   readInt(ctx, source, "source", "artlSeq", 1);
   readName(ctx, source, "source", "download");
-  if (has(source, "sha256") && (typeof source.sha256 !== "string" || !SHA256.test(source.sha256))) {
-    report(ctx, "source.sha256", `소문자 16진수 64자여야 합니다(지금 ${show(source.sha256)})`);
-  }
+  checkSha256(ctx, source, "source");
   readName(ctx, source, "source", "pdf");
   return readInt(ctx, source, "source", "pageCount", 1);
 }

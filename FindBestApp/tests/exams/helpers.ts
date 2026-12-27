@@ -11,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { EXAMS_DIR_ENV } from "@/lib/exams";
 import type { Question, SessionFile } from "@/lib/content";
+import { fakePng, FIGURE_ALT, figureBlock } from "../fake-figure";
 import { type Draft, FIXTURES, readJson, ROOT } from "../content/helpers";
 
 // 읽기 계층과 화면 테스트가 같이 쓰는 것: 지어낸 회차 폴더 만들기, 읽을 폴더 바꾸기.
@@ -157,6 +158,15 @@ export function editJson(dir: string, file: string, change: (draft: Draft) => vo
   const draft: Draft = JSON.parse(readFileSync(full, "utf8"));
   change(draft);
   writeFileSync(full, `${JSON.stringify(draft, null, 2)}\n`);
+}
+
+/** 1차 1교시 1번에 지어낸 그림 하나를 두고(있던 블록 뒤에) 그 PNG를 돌려준다. */
+export function addFigure(dir: string, year: number, alt = FIGURE_ALT): Buffer {
+  const png = fakePng(840, 360, year);
+  const block = figureBlock(png, "1-1-1.png", alt);
+  writeFileSync(path.join(dir, EXAM_ID, String(year), block.file), png);
+  editJson(dir, `${EXAM_ID}/${year}/1-1.json`, (draft) => draft.questions[0].blocks.push(block));
+  return png;
 }
 
 /** 지어낸 예에서 각주가 있는 문항의 `blocks`(표와 그 아래의 각주)를 새로 베낀 것. */

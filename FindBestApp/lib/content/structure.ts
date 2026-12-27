@@ -228,6 +228,8 @@ function countQuestion(question: Question): { boxes: number; tables: string[]; u
       texts.push(block.text);
       continue;
     }
+    // 구조 요약은 글상자·표·밑줄만 센다. 그림의 선은 그 셋에 들지 않는다.
+    if (block.type === "figure") continue;
     boxes += 1;
     for (const item of block.items) {
       if (item.type === "table") takeTable(item);

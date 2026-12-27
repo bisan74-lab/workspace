@@ -62,7 +62,7 @@ function Intro({ minutes, questionCount, subjects }: OpenedSession["session"]) {
 }
 
 /** 푸는 화면의 몸. `passing`은 그 종목의 합격 기준이다. */
-export function CbtContent({ round, session, questions, passing }: OpenedSession & Pick<PublicExam, "passing">) {
+export function CbtContent({ round, session, questions, figures, passing }: OpenedSession & Pick<PublicExam, "passing">) {
   const storageKey = progressKey({ ...round, ...session });
   const readPath = sessionPath(round, session);
   const report = reportOf(round, session);
@@ -133,7 +133,7 @@ export function CbtContent({ round, session, questions, passing }: OpenedSession
             <p className="text-sm leading-snug text-neutral-600 dark:text-neutral-400">
               {session.subjects.find(({ from, to }) => question.number >= from && question.number <= to)?.name}
             </p>
-            <QuestionView round={round} session={session} question={question} pick />
+            <QuestionView round={round} session={session} question={question} figures={figures} pick />
           </div>
         ))}
       >

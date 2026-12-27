@@ -27,7 +27,7 @@ export function sessionTexts(found: OpenedSession): { title: string; description
 }
 
 /** 교시 쪽의 몸. */
-export function SessionContent({ round, session, questions }: OpenedSession) {
+export function SessionContent({ round, session, questions, figures }: OpenedSession) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-6 break-keep">
       <Breadcrumb trail={sessionTrail(round, session)} />
@@ -77,7 +77,7 @@ export function SessionContent({ round, session, questions }: OpenedSession) {
             .filter(({ number }) => number >= subject.from && number <= subject.to)
             .map((question) => (
               <div key={question.number} className="flex flex-col gap-1">
-                <QuestionView round={round} session={session} question={question} />
+                <QuestionView round={round} session={session} question={question} figures={figures} />
                 <Link
                   href={questionPath(round, session, question.number)}
                   prefetch={false}

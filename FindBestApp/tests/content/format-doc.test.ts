@@ -255,7 +255,7 @@ describe("표 아래의 각주(C-2g 수용 기준 10)", () => {
   test("blocks 줄이 세 종류와 각주의 자리, 적는 법, 글상자 안의 각주를 말한다", () => {
     expect(start).toBeGreaterThan(-1);
     for (const piece of [
-      "종류는 셋이다: `box`",
+      "종류는 넷이다: `box`",
       "`table`(글상자 밖의 표",
       "`footnote`(그 표 바로 뒤에 테두리 없이 이어지는 글",
       "**`table` 블록이나 다른 `footnote` 블록 바로 뒤에만 온다.**",
@@ -283,6 +283,18 @@ describe("표 아래의 각주(C-2g 수용 기준 10)", () => {
     expect(lines).toHaveLength(1);
     expect(text).toContain(lines[0]);
   });
+});
+
+test("그림(C-2l): 문서의 예가 검증기를 통과하고, 절차 문서의 alt 예와 같은 글이다", () => {
+  const start = doc.indexOf("\n- **그림**: `figure`는");
+  expect(start).toBeGreaterThan(-1);
+  const example: Draft = JSON.parse(/```json\n([\s\S]*?)```/.exec(doc.slice(start))?.[1] ?? "null");
+  expect(Object.keys(example)).toEqual(["type", "file", "sha256", "alt"]);
+  const draft = sampleDraft();
+  draft.questions[0].blocks = [example];
+  expect(validateSessionFile(draft)).toMatchObject({ ok: true });
+  expect(readFileSync(path.join(ROOT, "docs", "transcription.md"), "utf8")).toContain(`지어낸 예: \`${example.alt}\``);
+  expect(doc.split("\n").find((line) => line.startsWith("- **글 자리**"))).toContain("그림 블록(`figure`)의 `alt`");
 });
 
 describe("정답 파일, 종목 정의, 폴더 교차 검사(C-2c 수용 기준 8)", () => {

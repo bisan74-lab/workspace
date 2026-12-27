@@ -8,6 +8,7 @@ import {
   type ContentKind,
   type FolderEntry,
 } from "../lib/content/folder.ts";
+import { readFigures } from "../lib/content/figures.ts";
 import {
   type ContentError,
   validateAnswersFile,
@@ -172,6 +173,7 @@ export interface ExamsDirCheck {
 
 /**
  * 회차 폴더 하나를 검사한다: 그 아래의 모든 `.json`을 `kind`에 맞는 형식으로 보고,
+ * 교시 파일이 가리키는 그림 파일(lib/content/figures.ts)을 보고,
  * 폴더 교차 검사(lib/content/folder.ts: 자리, 종목 정의, 교시 파일과 정답 파일의 짝)를 한다.
  * `npm run content:check`를 인자 없이 돌릴 때와 tests/content/exams.test.ts가 `content/exams/`에 이것을 부른다.
  * 폴더를 매개변수로 받으므로 테스트는 임시 폴더에 지어낸 회차를 두고 부른다.
@@ -196,6 +198,9 @@ export function checkExamsDir(
       continue;
     }
     const { errors, ...body } = checkByKind(read.data);
+    if (body.kind === "session" && body.value !== null) {
+      errors.push(...readFigures(body.value, path.dirname(file)).errors);
+    }
     for (const error of errors) {
       problems.push({ shown, line: `${shown}: ${error.path}: ${error.message}` });
     }

@@ -122,6 +122,10 @@ export function textSlotPaths(draft: Draft): string[] {
         paths.push(`${blockPath}.text`);
         return;
       }
+      if (block.type === "figure") {
+        paths.push(`${blockPath}.alt`);
+        return;
+      }
       block.items.forEach((item: Draft, i: number) => {
         const itemPath = `${blockPath}.items[${i}]`;
         if (item.type === "table") pushTable(item, itemPath);
@@ -377,9 +381,9 @@ export const MUTATIONS: Mutation[] = [
   },
   {
     row: 23,
-    what: 'questions[0].blocks[0].type을 "figure"로 바꾼다',
+    what: 'questions[0].blocks[0].type을 "picture"로 바꾼다',
     apply: (d) => {
-      d.questions[0].blocks[0].type = "figure";
+      d.questions[0].blocks[0].type = "picture";
     },
     paths: ["questions[0].blocks[0]"],
     prefix: true,

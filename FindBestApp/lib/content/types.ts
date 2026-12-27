@@ -108,7 +108,18 @@ export interface FootnoteBlock {
   text: RichText;
 }
 
-export type Block = BoxBlock | TableBlock | FootnoteBlock;
+/** 원본 쪽에서 그 자리만 자른 그림. 바이트는 교시 파일과 같은 폴더의 PNG 파일에 있다. */
+export interface FigureBlock {
+  type: "figure";
+  /** 같은 폴더에 있는 PNG 파일의 이름. 폴더를 적지 않는다. */
+  file: string;
+  /** 그 파일의 SHA-256(소문자 16진수 64자). */
+  sha256: string;
+  /** 그림을 말로 푼 글. 그림에 찍힌 글과 수가 빠짐없이 든다. 태그도 수식도 없는 맨글이다. */
+  alt: string;
+}
+
+export type Block = BoxBlock | TableBlock | FootnoteBlock | FigureBlock;
 
 interface QuestionBase {
   number: number;

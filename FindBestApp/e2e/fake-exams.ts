@@ -1,5 +1,6 @@
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { fakePng, figureBlock } from "../tests/fake-figure.ts";
 import type { AnswersFile, SessionFile } from "../lib/content/types.ts";
 
 // 시험에 쓰는 회차 폴더: 저장소의 2026년(무료)과 모두 지어낸 2025년(잠긴 회차).
@@ -20,6 +21,10 @@ export const LOCKED_SESSIONS = [
 export const stemStart = (stage: number) => `지어낸 ${stage}차 물음`;
 export const CHOICE_START = "지어낸 보기";
 
+/** 잠긴 교시마다 1번에 있는 지어낸 그림. */
+export const FIGURE_PNG = fakePng();
+export const FIGURE_ALT = "지어낸 그림: 가마을과 나시장을 잇는 선 4km.";
+
 const SUBJECT_SIZE = 40;
 
 export function writeFakeExams(from: string, to: string): void {
@@ -34,6 +39,9 @@ export function writeFakeExams(from: string, to: string): void {
   const file = { artlSeq: 1, download: "지어낸 자료.zip", sha256: "0".repeat(64), pageCount: 16 };
   const write = (name: string, content: SessionFile | AnswersFile) =>
     writeFileSync(path.join(locked, name), JSON.stringify(content));
+
+  const figure = figureBlock(FIGURE_PNG, "figure.png", FIGURE_ALT);
+  writeFileSync(path.join(locked, figure.file), FIGURE_PNG);
 
   for (const { stage, period, subjects, count } of LOCKED_SESSIONS) {
     write(`${stage}-${period}.json`, {
@@ -50,7 +58,7 @@ export function writeFakeExams(from: string, to: string): void {
         page: Math.floor(i / 10) + 1,
         verification: "independent",
         stem: `${stemStart(stage)} ${i + 1}이다. 옳은 것은?`,
-        blocks: [],
+        blocks: i === 0 ? [figure] : [],
         choices: ["가", "나", "다", "라", "마"].map((name) => `${CHOICE_START} ${name}${i + 1}`),
       })),
     });

@@ -26,6 +26,7 @@ function sourceTexts(question: Question): [place: string, text: string][] {
     ...question.blocks.flatMap((block): [string, string][] => {
       if (block.type === "table") return table(block);
       if (block.type === "footnote") return [["각주", sourceText(block.text)]];
+      if (block.type === "figure") return [["그림", block.alt]];
       return block.items.flatMap((item): [string, string][] =>
         item.type === "table" ? table(item) : [["항목", sourceText(item.text)]],
       );
@@ -44,6 +45,7 @@ function shownTexts(article: Element): [place: string, text: string][] {
   for (const child of Array.from(article.children)) {
     if (child.matches('[data-part="stem"]')) found.push(["지문", shownText(child)]);
     else if (child.matches('[data-part="footnote"]')) found.push(["각주", shownText(child)]);
+    else if (child.matches('[data-part="figure"]')) found.push(["그림", child.querySelector("img")?.alt ?? ""]);
     else if (child.matches('[data-part="box"]')) {
       for (const item of Array.from(child.children)) {
         if (item.querySelector("table") === null) found.push(["항목", shownText(item)]);

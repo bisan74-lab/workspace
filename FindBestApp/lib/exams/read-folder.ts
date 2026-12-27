@@ -9,10 +9,12 @@ import {
   FILE_PATH,
   type FolderEntry,
 } from "../content/folder.ts";
+import { type FigureImages, readFigures } from "../content/figures.ts";
 import {
   type ContentError,
   validateAnswersFile,
   validateExamDefinition,
+  type SessionFile,
   validateSessionFile,
 } from "../content/index.ts";
 
@@ -31,8 +33,7 @@ function errorCode(error: unknown): string | undefined {
   return undefined;
 }
 
-/** 폴더 아래의 모든 `.json` 파일(하위 폴더 포함)을 경로 순으로 돌려준다. 폴더가 없으면 빈 배열. */
-export function listJsonFiles(dir: string): string[] {
+function listFiles(dir: string, extensions: readonly string[]): string[] {
   let entries;
   try {
     entries = readdirSync(dir, { withFileTypes: true });
@@ -44,20 +45,25 @@ export function listJsonFiles(dir: string): string[] {
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      files.push(...listJsonFiles(full));
-    } else if (entry.isFile() && entry.name.endsWith(".json")) {
+      files.push(...listFiles(full, extensions));
+    } else if (entry.isFile() && extensions.includes(path.extname(entry.name))) {
       files.push(full);
     }
   }
   return files.sort();
 }
 
+/** 폴더 아래의 모든 `.json` 파일(하위 폴더 포함)을 경로 순으로 돌려준다. 폴더가 없으면 빈 배열. */
+export function listJsonFiles(dir: string): string[] {
+  return listFiles(dir, [".json"]);
+}
+
 /**
- * 파일들의 지금 모습(경로, 크기, 고친 때)을 한 문자열로 돌려준다.
+ * 폴더 아래의 파일들(`.json`과 문항의 그림 `.png`)의 지금 모습(경로, 크기, 고친 때)을 한 문자열로 돌려준다.
  * 읽기 계층이 "지난번에 읽은 뒤로 폴더가 그대로인가"를 가리는 데 쓴다.
  */
-export function folderSignature(files: readonly string[]): string {
-  return files
+export function folderSignature(dir: string): string {
+  return listFiles(dir, [".json", ".png"])
     .map((file) => {
       const stat = statSync(file);
       return `${file}\t${stat.size}\t${stat.mtimeMs}`;
@@ -132,20 +138,24 @@ export interface ExamsFolderRead {
   entries: FolderEntry[];
   /** 오류 줄 `<파일 경로>: <path>: <메시지>`. 파일마다의 형식 오류가 먼저, 폴더 교차 검사의 줄이 뒤에 온다. */
   problems: string[];
+  /** 그림이 있는 교시 파일의 그림들. */
+  figures: ReadonlyMap<SessionFile, FigureImages>;
   /** 읽은 파일들의 지금 모습(`folderSignature`). */
   signature: string;
 }
 
 /**
- * 회차 폴더 하나를 읽고 검사한다: 그 아래의 모든 `.json`을 `kind`에 맞는 형식으로 보고 폴더 교차 검사를 한다.
+ * 회차 폴더 하나를 읽고 검사한다: 그 아래의 모든 `.json`을 `kind`에 맞는 형식으로 보고,
+ * 교시 파일이 가리키는 그림을 읽고, 폴더 교차 검사를 한다.
  * 줄의 파일 경로는 `shownDir` 아래의 경로로 적는다. 오류가 있어도 던지지 않고 줄로 돌려준다.
  */
 export function readExamsFolder(dir: string, shownDir: string): ExamsFolderRead {
   const shownAt = (segments: readonly string[]) => path.join(shownDir, ...segments);
   const files = listJsonFiles(dir);
-  const signature = folderSignature(files);
+  const signature = folderSignature(dir);
   const problems: string[] = [];
   const entries: FolderEntry[] = [];
+  const figures = new Map<SessionFile, FigureImages>();
   for (const file of files) {
     const segments = path.relative(dir, file).split(path.sep);
     const shown = shownAt(segments);
@@ -156,11 +166,16 @@ export function readExamsFolder(dir: string, shownDir: string): ExamsFolderRead 
       continue;
     }
     const { errors, ...body } = checkByKind(read.data);
+    if (body.kind === "session" && body.value !== null) {
+      const read = readFigures(body.value, path.dirname(file));
+      errors.push(...read.errors);
+      if (read.images.size > 0) figures.set(body.value, read.images);
+    }
     for (const error of errors) problems.push(`${shown}: ${error.path}: ${error.message}`);
     entries.push({ segments, ...body });
   }
   for (const problem of checkExamsFolder(entries).problems) {
     problems.push(`${shownAt(problem.segments)}: ${problem.path}: ${problem.message}`);
   }
-  return { entries, problems, signature };
+  return { entries, problems, figures, signature };
 }

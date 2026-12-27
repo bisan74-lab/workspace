@@ -244,7 +244,7 @@ writeFileSync(path.join(out, "favicon.ico"), Buffer.concat([head, ...icons.map((
 - `e2e/`, `playwright.config.ts`: 브라우저로 밟는 시험(Playwright). 아래 "브라우저로 밟는 시험"을 본다. `npm test`는 이 폴더를 보지 않는다.
 - `tests/`: Vitest 테스트. `@/`는 저장소 루트를 가리킨다(`tsconfig.json`의 `paths`).
 - `tests/fixtures/content/`: 검증기 시험용 파일. `gongin-2026-1-1.sample.json`은 V-4 표본을 정식 형식으로 바꾸고 글 규칙대로 고친 교시 파일, `*.structures.json`은 구조만 본뜬 예, `answers.sample.json`은 지어낸 정답 파일이다(실제 시험의 정답이 아니다). `render-cases.json`은 화면 시험용으로 지어낸 문항들이다(실제 자료에 없거나 드문 꼴). 콘텐츠가 아니다.
-- `content/`: 문항 데이터. 파일은 세 가지다. 교시 파일(교시 하나가 파일 하나) `content/exams/<종목>/<연도>/<차수>-<교시>.json`, 정답 파일(최종정답 PDF 하나가 파일 하나) `content/exams/<종목>/<연도>/answers.json`, 종목 정의(교시 구성, 시험 시간, 합격 기준) `content/exams/<종목>/exam.json`. `npm test`도 이 자리의 모든 `.json`을 검사하고 폴더 교차 검사를 한다. 교시 파일과 정답 파일은 `npm run content:merge`로만 쓴다(손으로 고치지 않는다). 종목 정의는 사람이 적는다. `content/pilot/`은 측정 기록이라 고치지 않는다. `content/raw/`(원본)는 커밋하지 않는다.
+- `content/`: 문항 데이터. 파일은 세 가지다. 교시 파일(교시 하나가 파일 하나) `content/exams/<종목>/<연도>/<차수>-<교시>.json`, 정답 파일(최종정답 PDF 하나가 파일 하나) `content/exams/<종목>/<연도>/answers.json`, 종목 정의(교시 구성, 시험 시간, 합격 기준) `content/exams/<종목>/exam.json`. 문항에 그림이 있으면 자른 PNG가 교시 파일 옆에 있다(`docs/content-format.md`의 "그림"). `npm test`도 이 자리의 모든 `.json`을 검사하고 폴더 교차 검사를 한다. 교시 파일과 정답 파일은 `npm run content:merge`로만 쓴다(손으로 고치지 않는다). 종목 정의는 사람이 적는다. `content/pilot/`은 측정 기록이라 고치지 않는다. `content/raw/`(원본)는 커밋하지 않는다.
 - `content/sources/`: 받을 원본의 목록. `gongin.json`에 파일마다 연도, 게시판, 게시글 번호(`artlSeq`), 첨부 번호(`fileSeq`), 이름, 바이트, SHA-256(아직 받지 않았으면 `null`)이 있고, 머리에 공공누리 제1유형 마크를 확인한 날이 있다. 커밋한다. 원본은 커밋하지 않으므로 이 목록이 어떤 파일로 작업했는지의 기록이다. 마크를 확인하지 않은 자료는 넣지 않는다. `sha256`은 `npm run content:fetch -- --download`가 채운다(손으로 고치지 않는다).
 - `content/structure/`: 원본 문제지의 구조 요약(쪽마다 글상자·표·밑줄 수). zip 하나에 파일 하나다: 문제지 zip이 하나인 회차는 `content/structure/<종목>/<연도>.json`, 교시마다 zip이 따로인 회차는 `<연도>-<차수>-<교시>.json`이고 커밋한다. 찾는 것은 파일 이름이 아니라 `sha256`과 PDF 이름이다. 문항의 글이 아니라 개수뿐이다.
 - `content/work/`: 옮기는 동안의 작업물. 원본을 그린 그림과 쪽 묶음의 부분 파일(`part-p<AA>-<BB>.json`, `recheck-p<AA>-<BB>.json`), 정답표를 옮긴 파일(`answers/answers-part.json`, `answers/answers-recheck.json`)을 둔다. 커밋하지 않는다(`.gitignore`).
@@ -258,13 +258,14 @@ npm run build
 npm run e2e
 ```
 
-빌드한 결과(`.next`)를 띄워 세 길을 본다. 스스로 빌드하지 않으므로 코드를 고쳤으면 다시 빌드한다. 빌드한 결과가 없으면 빌드하라고 말하고 멈춘다.
+빌드한 결과(`.next`)를 띄워 네 길을 본다. 스스로 빌드하지 않으므로 코드를 고쳤으면 다시 빌드한다. 빌드한 결과가 없으면 빌드하라고 말하고 멈춘다.
 
 | 길 | 파일 |
 | --- | --- |
 | 2026년 2차 2교시를 풀고, 채점하고, 틀린 문항을 다시 보고, 기록 쪽에서 찾는다 | `e2e/solve.spec.ts` |
 | 시간을 재며 풀다가 새로 고쳐 이어 푼다 | `e2e/solve.spec.ts` |
-| 이용권 없이(또는 기한이 지난 이용권으로) 잠긴 회차의 모든 주소를 요청해 문항과 정답이 나오지 않는 것을 본다 | `e2e/locked.spec.ts` |
+| 이용권 없이(또는 기한이 지난 이용권으로) 잠긴 회차의 모든 주소를 요청해 문항과 정답과 그림이 나오지 않는 것을 본다 | `e2e/locked.spec.ts` |
+| 이용권으로 연 회차의 화면 셋에서 그림이 지문과 보기 사이에 나오는 것을 본다(밝은 배색과 어두운 배색) | `e2e/locked.spec.ts` |
 
 - **잠긴 회차는 지어낸 것이다.** 저장소의 2026년에 지어낸 2025년을 더한 임시 폴더(`e2e/fake-exams.ts`)를 서버를 띄울 때만 `CONTENT_EXAMS_DIR`로 준다. 이 폴더로 빌드하지 않는다. 끝나면 지운다.
 - 공개 묶음(2026년만)의 빌드에는 2025년의 주소를 넘기는 줄이 없어 `/pass/gongin/2025/…`만 본다. 어느 주소를 몇 번 요청했는지는 출력의 `잠긴 주소: …` 줄에 있다.

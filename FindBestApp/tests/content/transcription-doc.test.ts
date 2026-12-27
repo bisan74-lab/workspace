@@ -215,8 +215,9 @@ describe("부분 파일 방식(C-4e 수용 기준 8)", () => {
     }
   });
 
-  test("content/exams를 말하는 줄은 content:merge의 --out을 말하는 줄과 \"직접 적지 않는다\"를 말하는 줄뿐이다", () => {
-    const lines = doc.split("\n").filter((line) => line.includes("content/exams"));
+  test("content/exams를 말하는 줄은 content:merge의 --out을 말하는 줄과 \"직접 적지 않는다\"를 말하는 줄뿐이다(그림 파일은 따로 본다)", () => {
+    // 문항의 그림(`.png`)은 `content:merge`가 쓰지 않는다. 메인 세션이 잘라 넣는다(C-2l).
+    const lines = doc.split("\n").filter((line) => line.includes("content/exams") && !line.includes(".png"));
     expect(lines.length).toBeGreaterThanOrEqual(3);
     for (const line of lines) {
       const aboutOut = line.includes("content:merge") && line.includes("--out");
@@ -612,7 +613,7 @@ describe("2025년 제36회 준비물(C-4f-1 수용 기준 7·8)", () => {
     expect(subsection("`headerRows`, `headerCols`(표의 머리줄·머리칸)")).toContain(
       "`구분` 뒤에 괄호 글이 붙은 칸도 `구분`으로 본다",
     );
-    expect(subsection("두 옮김 견주기")).toContain("각주의 `text`)를 견준다");
+    expect(subsection("두 옮김 견주기")).toContain("각주의 `text`, 그림의 `file`·`sha256`·`alt`)를 견준다");
   });
 
   test("정답표: 2025년의 구역 셋이 그림 이름과 함께 표에 있다", () => {
@@ -791,7 +792,7 @@ describe("다음 회차를 열기 전에 메운 절차(C-2f 수용 기준 1·2·
       expect(result.status).toBe(0);
       return result.stdout.trim().split(": ").at(-1);
     };
-    const files = ["1-1.json", "answers.json"];
+    const files = ["1-1.json", "1-1-29.png", "answers.json"];
     // 폴더 자체도 본다. git archive는 폴더에 걸린 속성으로 폴더를 통째로 뺀다(파일의 속성만 보면 폴더 줄이 빠져도 모른다).
     expect(attribute("content/exams/gongin/2026")).toBe("unspecified");
     for (let year = 2014; year <= 2025; year += 1) {
@@ -803,6 +804,28 @@ describe("다음 회차를 열기 전에 메운 절차(C-2f 수용 기준 1·2·
     for (const file of [...files.map((name) => `2026/${name}`), "exam.json"]) {
       expect(attribute(`content/exams/gongin/${file}`), file).toBe("unspecified");
     }
+  });
+});
+
+describe("문항 안의 그림(C-2l)", () => {
+  test("자르기 명령은 그린 파일을 교시 파일 옆의 `<차수>-<교시>-<번호>.png`로 옮긴다", () => {
+    const text = subsection("그림 자르기");
+    const [render, copy, hash] = commands.slice(commands.findIndex((line) => line.startsWith("F14=")) + 1);
+    const clip = /" (\d+) "\$F14" --dpi (\d+) --clip ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)$/.exec(render);
+    if (clip === null) throw new Error(render);
+    const [, page, dpi, ...ratios] = clip;
+    const drawn = `p${page.padStart(2, "0")}-clip-${ratios.join("-")}-${dpi}dpi.png`;
+    expect(copy).toBe(`cp "$F14/${drawn}" content/exams/gongin/2014/1-1-29.png`);
+    expect(hash).toBe("sha256sum content/exams/gongin/2014/1-1-29.png");
+    expect(text).toContain("같은 명령은 언제나 같은 바이트를 낸다");
+  });
+
+  test("alt를 적는 법이 있고, 받지 않은 그림은 여전히 보고한다", () => {
+    const rules = subsection("그림의 `alt`");
+    for (const piece of ["그림에 찍힌 글과 수를 빠짐없이 적는다", "`이름(딸린 글, 딸린 글).`", "`제곱미터`"]) {
+      expect(rules, piece).toContain(piece);
+    }
+    expect(section("옮기지 말고 보고할 것")).toContain("받지 않은 그림이 보이면 보고한다. 스스로 자르지 않는다");
   });
 });
 

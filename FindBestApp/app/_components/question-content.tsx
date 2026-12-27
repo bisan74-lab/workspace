@@ -41,6 +41,7 @@ export function QuestionContent({
   session,
   subjectName,
   question,
+  figures,
   answers,
 }: OpenedQuestion & { answers: SessionAnswers }) {
   const { number } = question;
@@ -60,7 +61,7 @@ export function QuestionContent({
         source={answerSource(round)}
         {...(report === null ? {} : { report })}
       >
-        <QuestionView round={round} session={session} question={question} pick />
+        <QuestionView round={round} session={session} question={question} figures={figures} pick />
       </QuestionCheck>
       <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">{gradingNotice(round)}</p>
       <nav aria-label="문항 이동" className="grid grid-cols-2 gap-2">

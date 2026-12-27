@@ -3,6 +3,7 @@ import path from "node:path";
 import { sessionPlanOf } from "../content/exam-definition.ts";
 import { periodLabel } from "../content/fields.ts";
 import { ANSWERS_FILE_NAME, type FolderEntry } from "../content/folder.ts";
+import type { FigureImages } from "../content/figures.ts";
 import type {
   AnswersFile,
   ExamDefinition,
@@ -13,7 +14,7 @@ import type {
 } from "../content/index.ts";
 import { canOpen, type Grant } from "../entitlement.ts";
 import { sessionSegment } from "./labels.ts";
-import { folderSignature, listJsonFiles, readExamsFolder } from "./read-folder.ts";
+import { folderSignature, readExamsFolder } from "./read-folder.ts";
 
 // 콘텐츠 읽기 계층(W-1). 회차 폴더를 읽어 화면이 쓸 값만 낸다: 종목, 공개 회차, 교시(시험 시간·문항 수·과목), 무료 여부,
 // 무료 회차의 문항(W-2a)과 정답(W-3a), 이용권으로 연 잠긴 회차의 문항과 정답(M-1c-2). 화면(app/)은 회차 폴더를 직접 읽지 않고 이 모듈만 부른다.
@@ -80,6 +81,8 @@ export interface OpenedSession {
   session: RoundSession;
   /** 번호 순. 교시 파일의 `questions` 그대로다. */
   questions: readonly Question[];
+  /** 이 교시의 그림들(바이트가 들어 있다). 그림이 없는 교시에는 없다. */
+  figures?: FigureImages;
 }
 
 /** 열어도 되는 것으로 판정한 문항 하나와 그것이 든 과목의 이름. 정답은 들어 있지 않다. */
@@ -88,6 +91,8 @@ export interface OpenedQuestion {
   session: RoundSession;
   subjectName: string;
   question: Question;
+  /** 이 문항이 든 교시의 그림들. 그림이 없는 교시에는 없다. */
+  figures?: FigureImages;
 }
 
 /** 잠긴 회차의 주소가 가리키는 자리. 안내 화면이 쓴다. 문항의 글과 정답은 들어 있지 않다. */
@@ -253,6 +258,11 @@ interface Loaded {
   answers: ReadonlyMap<string, SessionAnswers>;
 }
 
+interface LoadedFolder extends Loaded {
+  /** 교시 파일의 그림들. 잠긴 회차의 것도 들어 있어 이 모듈 밖으로 내지 않는다. */
+  figures: ReadonlyMap<SessionFile, FigureImages>;
+}
+
 function fileKey(examId: string, year: number, session: { stage: number; period: number }): string {
   return `${examId}/${year}/${sessionSegment(session)}`;
 }
@@ -324,20 +334,20 @@ function buildCatalog(entries: readonly FolderEntry[]): Loaded {
 // 한 빌드에서 이 계층은 쪽마다 여러 번 불린다. 폴더가 그대로면 읽고 검사하는 일을 되풀이하지 않는다.
 // 열쇠는 폴더 경로이고, 파일의 경로·크기·고친 때가 하나라도 달라지면 다시 읽는다
 // (테스트가 폴더를 바꿔 가며 불러도 앞의 값이 남지 않는다). 던진 오류는 담아 두지 않는다.
-const loaded = new Map<string, Loaded & { signature: string }>();
+const loaded = new Map<string, LoadedFolder & { signature: string }>();
 
-function load(): Loaded {
+function load(): LoadedFolder {
   const where = examsDir();
   if (where.fromEnv && !isDirectory(where.dir)) {
     throw new ExamsFolderError(where.shown, [`${where.shown}: (폴더): 폴더가 없습니다`]);
   }
   const before = loaded.get(where.dir);
-  if (before !== undefined && before.signature === folderSignature(listJsonFiles(where.dir))) {
+  if (before !== undefined && before.signature === folderSignature(where.dir)) {
     return before;
   }
   const read = readExamsFolder(where.dir, where.shown);
   if (read.problems.length > 0) throw new ExamsFolderError(where.shown, read.problems);
-  const built = buildCatalog(read.entries);
+  const built = { ...buildCatalog(read.entries), figures: read.figures };
   for (const round of built.catalog.unpublished) {
     // 경로를 잇는 함수를 쓰지 않고 글자로 잇는다(찍을 글일 뿐인데 빌드가 파일을 여는 자리로 읽어 경고한다).
     const shown = `${where.shown}/${round.examId}/${round.year}`;
@@ -387,7 +397,7 @@ export function freeSessionParams(): { exam: string; year: string; session: stri
 }
 
 /** 판정을 마친 교시의 자리. 이것이 있어야 문항과 정답을 꺼낸다. */
-type Place = Omit<OpenedSession, "questions">;
+type Place = Omit<OpenedSession, "questions" | "figures">;
 
 function placeIn(round: PublicRound, segment: string): Place | null {
   const session = round.sessions.find((candidate) => sessionSegment(candidate) === segment);
@@ -420,8 +430,11 @@ function findLockedPlace(
 
 function sessionAt(place: Place | null): OpenedSession | null {
   if (place === null) return null;
-  const file = load().files.get(fileKey(place.round.examId, place.round.year, place.session));
-  return file === undefined ? null : { ...place, questions: file.questions };
+  const { files, figures } = load();
+  const file = files.get(fileKey(place.round.examId, place.round.year, place.session));
+  if (file === undefined) return null;
+  const images = figures.get(file);
+  return { ...place, questions: file.questions, ...(images === undefined ? {} : { figures: images }) };
 }
 
 function answersAt(place: Place | null): SessionAnswers | null {
@@ -433,9 +446,9 @@ function answersAt(place: Place | null): SessionAnswers | null {
 function questionIn(found: OpenedSession | null, number: string): OpenedQuestion | null {
   const question = found?.questions.find((candidate) => String(candidate.number) === number);
   if (found === null || question === undefined) return null;
-  const { round, session } = found;
+  const { round, session, figures } = found;
   const subject = session.subjects.find(({ from, to }) => question.number >= from && question.number <= to);
-  return subject === undefined ? null : { round, session, subjectName: subject.name, question };
+  return subject === undefined ? null : { round, session, subjectName: subject.name, question, ...(figures === undefined ? {} : { figures }) };
 }
 
 /** 무료 회차의 한 교시와 그 문항. 없는 교시이거나 잠긴 회차면 null이다. */

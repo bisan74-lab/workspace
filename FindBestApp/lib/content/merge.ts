@@ -310,6 +310,7 @@ function canonicalBlock(block: Block): Block {
     return { type: "table", ...border, ...canonicalTable(block) };
   }
   if (block.type === "footnote") return { type: "footnote", text: block.text };
+  if (block.type === "figure") return { type: "figure", file: block.file, sha256: block.sha256, alt: block.alt };
   return { type: "box", items: block.items.map(canonicalItem) };
 }
 
