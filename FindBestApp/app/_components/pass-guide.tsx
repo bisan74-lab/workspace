@@ -81,7 +81,7 @@ export function GuideContent({ at, ...place }: LockedPlace & { at: At }) {
       ? questionTrail(round, session, at)
       : [...sessionTrail(round, session), ...(at === "cbt" ? [{ name: "풀기", path: cbtPath(round, session) }] : [])];
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-6 break-keep">
+    <main className="mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-5 py-6 break-keep">
       <Breadcrumb trail={trail} />
       <header className="flex flex-col items-start gap-3">
         <h1 className="text-2xl font-bold tracking-tight">{placeTitle(place, at)}</h1>

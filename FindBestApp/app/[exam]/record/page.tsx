@@ -44,7 +44,7 @@ export default async function RecordPage(props: PageProps<"/[exam]/record">) {
   const groups = groupSubjects(exam.rounds);
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-6 break-keep">
+    <main className="mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-5 py-6 break-keep">
       <Breadcrumb trail={recordTrail(exam)} />
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold tracking-tight">{`${exam.name} 학습 기록`}</h1>

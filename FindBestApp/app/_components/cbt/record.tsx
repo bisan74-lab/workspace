@@ -137,7 +137,7 @@ export function RecordView({
     notice === null ? null : (
       <div
         data-bottom-bar="fixed"
-        className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-md flex-wrap items-center gap-x-3 border-t border-neutral-300 bg-white px-5 py-2 text-base dark:border-neutral-700 dark:bg-neutral-950"
+        className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-page flex-wrap items-center gap-x-3 border-t border-neutral-300 bg-white px-5 py-2 text-base dark:border-neutral-700 dark:bg-neutral-950"
       >
         <p aria-hidden="true" className="grow font-semibold">
           {notice.text}

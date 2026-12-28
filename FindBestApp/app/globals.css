@@ -6,6 +6,9 @@
   --font-sans:
     system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic",
     "Noto Sans KR", sans-serif;
+
+  /* 모든 쪽의 본문과 바닥글, 창, 아래 막대의 최대 폭(`max-w-page`). 폭은 여기 한 곳에서만 바꾼다. */
+  --container-page: 36rem;
 }
 
 /* 한 줄에 들어가지 않는 긴 낱말은 끊는다. `break-keep`인 쪽에서 글자를 크게 키우면 낱말 하나가 상자보다 넓어진다. */

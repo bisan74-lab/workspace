@@ -49,7 +49,7 @@ export function QuestionContent({
   const report = reportOf(round, session);
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-3 py-4 break-keep">
+    <main className="mx-auto flex w-full max-w-page flex-1 flex-col gap-4 px-3 py-4 break-keep">
       <header className="flex flex-col gap-1">
         <Breadcrumb trail={questionTrail(round, session, number)} />
         <h1 className="text-xl leading-snug font-bold tracking-tight">{questionTitle(round, session, number)}</h1>

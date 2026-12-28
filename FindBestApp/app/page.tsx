@@ -18,7 +18,7 @@ export default function HomePage() {
 
   if (exams.length === 0) {
     return (
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-3 px-5 py-16 text-center">
+      <main className="mx-auto flex w-full max-w-page flex-1 flex-col items-center justify-center gap-3 px-5 py-16 text-center">
         <h1 className="text-2xl font-bold tracking-tight">{SITE_NAME}</h1>
         <p className="text-base text-neutral-600 dark:text-neutral-400">
           준비 중입니다.
@@ -28,7 +28,7 @@ export default function HomePage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-10 break-keep">
+    <main className="mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-5 py-10 break-keep">
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold tracking-tight">{SITE_NAME}</h1>
         <p className="leading-relaxed text-neutral-700 dark:text-neutral-300">{SITE_DESCRIPTION}</p>

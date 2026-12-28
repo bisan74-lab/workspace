@@ -50,7 +50,7 @@ export default async function RoundPage(props: PageProps<"/[exam]/[year]">) {
   const access = accessOf(round);
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-6 break-keep">
+    <main className="mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-5 py-6 break-keep">
       <Breadcrumb trail={roundTrail(round)} />
       <header className="flex flex-col gap-3">
         <h1 className="text-2xl font-bold tracking-tight">

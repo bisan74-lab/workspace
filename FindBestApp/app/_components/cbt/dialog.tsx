@@ -20,7 +20,7 @@ export function Dialog({
       ref={ref}
       aria-labelledby={titleId}
       onClose={onClose}
-      className="m-auto max-h-[85dvh] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto overscroll-contain rounded-xl border border-neutral-500 bg-white p-4 text-neutral-900 backdrop:bg-black/50 dark:bg-neutral-950 dark:text-neutral-100"
+      className="m-auto max-h-[85dvh] w-[calc(100%-1.5rem)] max-w-page overflow-y-auto overscroll-contain rounded-xl border border-neutral-500 bg-white p-4 text-neutral-900 backdrop:bg-black/50 dark:bg-neutral-950 dark:text-neutral-100"
     >
       <h2 id={titleId} className="text-lg font-bold">
         {title}

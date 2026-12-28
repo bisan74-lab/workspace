@@ -9,7 +9,7 @@ const focus = (heading: HTMLElement | null) => heading?.focus();
 
 export default function ErrorPage() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-3 px-5 py-16 text-center break-keep">
+    <main className="mx-auto flex w-full max-w-page flex-1 flex-col justify-center gap-3 px-5 py-16 text-center break-keep">
       {/* 서버에서 난 오류면 쪽의 제목이 없다. */}
       <title>화면을 열지 못했습니다</title>
       <h1 ref={focus} tabIndex={-1} className="text-2xl font-bold">

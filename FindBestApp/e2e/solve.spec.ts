@@ -115,3 +115,20 @@ test("새로 고쳐 이어 풀고, 홈에서 풀던 교시로 돌아와 이어 �
   await expect(choice(page, 2, 4)).toBeChecked();
   await expect(page.getByRole("button", { name: "답안 표 2/40 답함" })).toBeVisible();
 });
+
+test("넓은 화면에서 본문과 바닥글과 아래 막대가 함께 넓어지고 40번의 표가 밀지 않아도 다 보이기", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto(`${ROUND}/1-1/cbt`);
+  await press(page, "시간 없이 풀기");
+  await page.getByRole("button", { name: /^답안 표/ }).click();
+  await page.getByRole("dialog", { name: "답안 표" }).getByRole("button", { name: /^40번/ }).click();
+
+  const table = page.getByRole("group", { name: "40번 표", exact: true });
+  await expect(table).toBeVisible();
+  const widthOf = async (selector: string) => (await page.locator(selector).boundingBox())?.width ?? 0;
+  const main = await widthOf("main");
+  expect(main, "휴대폰의 폭(448px)에 묶이지 않는다").toBeGreaterThan(448);
+  expect(await widthOf("footer ul"), "바닥글").toBeCloseTo(main, 0);
+  expect(await widthOf("[data-bottom-bar]"), "아래 막대").toBeCloseTo(main, 0);
+  expect(await table.evaluate((area) => area.scrollWidth - area.clientWidth), "표의 가려진 폭").toBeLessThanOrEqual(0);
+});

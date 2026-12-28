@@ -29,7 +29,7 @@ export function sessionTexts(found: OpenedSession): { title: string; description
 /** 교시 쪽의 몸. */
 export function SessionContent({ round, session, questions, figures }: OpenedSession) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-6 break-keep">
+    <main className="mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-5 py-6 break-keep">
       <Breadcrumb trail={sessionTrail(round, session)} />
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold tracking-tight">{pageTitle({ round, session })}</h1>

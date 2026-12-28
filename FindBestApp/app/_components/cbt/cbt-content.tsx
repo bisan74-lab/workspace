@@ -70,7 +70,7 @@ export function CbtContent({ round, session, questions, figures, passing }: Open
 
   return (
     // 높이가 화면 하나보다 작아지지 않아야 아래에 붙은 단추 줄이 짧은 문항에서도 같은 자리에 있다.
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-3 pt-4 break-keep">
+    <main className="mx-auto flex min-h-dvh w-full max-w-page flex-col gap-4 px-3 pt-4 break-keep">
       <header className="flex flex-col gap-1">
         <nav aria-label="위치">
           <Link
