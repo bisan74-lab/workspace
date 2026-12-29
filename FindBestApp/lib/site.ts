@@ -20,7 +20,8 @@ export const SITE_DESCRIPTION =
 export const INDEX_QUESTION_PAGES: boolean = true;
 
 /**
- * 오프라인 안내(서비스 워커)를 켤지. 켜면 모든 쪽이 `/sw.js`를 등록하고, 연결이 끊긴 채 쪽을 열면 안내가 나온다.
+ * 오프라인 안내(서비스 워커)를 켤지. 켜면 모든 쪽이 `/sw.js`를 등록하고, 연결이 끊긴 채 쪽을 열면 안내가 나오고,
+ * 무료 교시를 받아 둘 수 있다.
  * 끄려면 이 값을 `false`로 바꾼 빌드를 올린다. 그 빌드의 `/sw.js`가 켠 적이 있는 브라우저의 캐시와 등록을 지운다.
  * 환경 변수로 두지 않는다: 배포할 때 빠뜨리면 켜 둔 사람의 것이 조용히 지워진다. README "오프라인 안내"를 본다.
  */
@@ -72,7 +73,9 @@ export function reportEmail(): string | null {
 /**
  * 빌드에 굳히는 값(`next.config.ts`의 `env`). 잠긴 회차의 쪽은 요청 때 그리므로, 굳히지 않으면 띄울 때의 값을 읽어
  * 미리 만든 쪽과 달라진다. 없는 값은 빈 글자로 굳힌다. 빼면 띄울 때 준 값이 들어온다.
+ * `OFFLINE_ENABLED`는 환경에서 받지 않고 위의 상수를 옮긴 것이다. 상수로 가르면 끈 빌드에도 받아 두는 조각이 실려,
+ * 푸는 화면(`cbt/page.tsx`)이 이 값으로 갈라 조각을 뗀다.
  */
 export function buildEnv(): Record<string, string> {
-  return { SITE_URL: siteUrl() ?? "", REPORT_EMAIL: reportEmail() ?? "" };
+  return { SITE_URL: siteUrl() ?? "", REPORT_EMAIL: reportEmail() ?? "", OFFLINE_ENABLED: String(OFFLINE_ENABLED) };
 }

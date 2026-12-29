@@ -87,7 +87,7 @@ test("공공누리 마크 그림과 공단·큐넷의 로고 그림을 쓰지 �
   ]);
 });
 
-test("글을 HTML로 넣는 곳은 구조화 데이터의 조각과 워커를 등록하는 글에 한 줄씩뿐이고, 브라우저 조각은 푸는 화면, 문항 쪽, 기록 쪽, 홈의 하나씩과 오류 화면 둘뿐이다", () => {
+test("글을 HTML로 넣는 곳은 구조화 데이터의 조각과 워커를 등록하는 글에 한 줄씩뿐이고, 브라우저 조각은 푸는 화면, 문항 쪽, 기록 쪽, 홈의 하나씩과 받아 두는 단추와 오류 화면 둘뿐이다", () => {
   const raw = grep(["app", "lib"], /dangerouslySetInnerHTML/);
   expect(raw.map((hit) => hit.file)).toEqual(["app/_components/breadcrumb.tsx", "app/layout.tsx"]);
   // W-7b-1: 켠 빌드에만 넣는 정해진 글이다. 문항이나 요청에서 온 것을 넣지 않는다.
@@ -98,6 +98,8 @@ test("글을 HTML로 넣는 곳은 구조화 데이터의 조각과 워커를 �
     "app/_components/cbt/player.tsx",
     "app/_components/cbt/question-check.tsx",
     "app/_components/cbt/record.tsx",
+    // W-7b-2: 켠 빌드의 무료 회차에만 놓인다.
+    "app/_components/cbt/save-session.tsx",
     // W-18: Next.js가 오류 화면을 브라우저 조각으로만 받는다.
     "app/error.tsx",
     "app/global-error.tsx",
@@ -166,6 +168,16 @@ test("홈의 브라우저 조각은 저장을 읽는 가벼운 모듈만 가져�
     "lib/cbt/run.ts",
     "lib/cbt/watch.ts",
   ]);
+});
+
+test("캐시에 넣는 코드는 lib/offline-save.ts에만 있고, 받아 두는 단추는 무료 회차의 푸는 화면만 넘긴다", () => {
+  const files = (pattern: RegExp) => Array.from(new Set(grep(["app", "lib"], pattern).filter((hit) => !inComment(hit)).map((hit) => hit.file)));
+  expect(files(/\bcaches\b|CacheStorage/)).toEqual(["lib/offline-save.ts", "lib/offline.ts"]);
+  expect(files(/\.\s*(put|addAll)\b/)).toEqual(["lib/offline-save.ts"]);
+  expect(shown(grep(["lib"], /\.\s*add\b/).filter((hit) => hit.file.startsWith("lib/offline")))).toEqual([]);
+  expect(files(/offline-save"/)).toEqual(["app/_components/cbt/save-session.tsx"]);
+  expect(files(/save-session"/)).toEqual(["app/[exam]/[year]/[session]/cbt/page.tsx"]);
+  expect(files(/<CbtContent.* save=/)).toEqual(["app/[exam]/[year]/[session]/cbt/page.tsx"]);
 });
 
 test("문항을 내는 함수는 교시 쪽과 푸는 화면과 문항 쪽만 부른다", () => {

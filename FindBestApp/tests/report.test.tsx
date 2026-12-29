@@ -156,11 +156,11 @@ describe("REPORT_EMAIL", () => {
 
   test("next.config.ts가 빌드에 준 값을 굳힌다. 없는 값도 빈 글자로 굳혀, 띄울 때 준 값이 들어오지 않는다", async () => {
     vi.resetModules();
-    expect((await import("@/next.config")).default.env).toEqual({ SITE_URL: SITE, REPORT_EMAIL: TO });
+    expect((await import("@/next.config")).default.env).toEqual({ SITE_URL: SITE, REPORT_EMAIL: TO, OFFLINE_ENABLED: "false" });
     vi.stubEnv("REPORT_EMAIL", undefined);
     vi.stubEnv("SITE_URL", undefined);
     vi.resetModules();
-    expect((await import("@/next.config")).default.env).toEqual({ SITE_URL: "", REPORT_EMAIL: "" });
+    expect((await import("@/next.config")).default.env).toEqual({ SITE_URL: "", REPORT_EMAIL: "", OFFLINE_ENABLED: "false" });
   });
 });
 

@@ -1,11 +1,13 @@
 import { createServer, request as forward, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, type Page, test } from "@playwright/test";
+import { signPass } from "../lib/entitlement.ts";
+import { saveSession } from "../lib/offline-save.ts";
 import { workerSource } from "../lib/offline.ts";
 import { OFFLINE_ENABLED } from "../lib/site.ts";
 import { EXAM_ID, FREE_YEAR, LOCKED_YEAR } from "./fake-exams.ts";
 
-// 오프라인 안내(W-7b-1). 저장소의 스위치를 읽어 끈 빌드와 켠 빌드에서 서로 다른 것을 본다.
+// 오프라인 안내(W-7b-1)와 무료 교시 받아 두기(W-7b-2). 저장소의 스위치를 읽어 끈 빌드와 켠 빌드에서 서로 다른 것을 본다.
 // 브라우저와 서버 사이에 중계 서버를 두어 연결을 끊는다. 워커가 보내는 요청도 여기를 지난다.
 
 const SESSION = `/${EXAM_ID}/${FREE_YEAR}/1-1`;
@@ -114,6 +116,70 @@ if (OFFLINE_ENABLED) {
     await expect(page.getByRole("heading", { name: "시작하기 전에" })).toBeVisible();
     await expect(page).toHaveURL(`${relay.url}${SESSION}/cbt`);
     expect(await kept(page)).toEqual({ registrations: 1, caches: 0 });
+  });
+
+  test("무료 교시를 받아 두고, 끊긴 채 안내의 목록에서 열어 풀고, 지운다", async ({ page, context }) => {
+    const errors = watchErrors(page);
+    const cbt = relay.url + SESSION + "/cbt";
+    const press = (on: Page, name: string) => on.getByRole("button", { name, exact: true }).click();
+    const choice = (on: Page, number: number, value: number) => on.locator(`input[name="q-${number}"][value="${value}"]`);
+    await page.goto(cbt);
+    await press(page, "받아 두기");
+    await expect(page.getByText(/일에 받아 두었습니다\./)).toBeVisible();
+    expect(await kept(page)).toEqual({ registrations: 1, caches: 1 });
+    expect(relay.seen.filter((url) => url.includes("answers.json")), "받아 두어도 정답은 받지 않는다").toEqual([]);
+
+    relay.cut = true;
+    const before = relay.seen.length;
+    const tab = await context.newPage();
+    const offline = watchErrors(tab);
+    await tab.goto(relay.url);
+    await expect(tab.getByRole("heading", { name: "받아 둔 교시" })).toBeVisible();
+    await tab.getByRole("link", { name: /1차 1교시 풀기 .*일에 받음$/ }).click();
+    await expect(tab).toHaveURL(cbt);
+    await press(tab, "시간 재고 풀기");
+    await choice(tab, 1, 3).check();
+    await press(tab, "다음");
+    await choice(tab, 2, 4).check();
+    await tab.reload();
+    await expect(choice(tab, 2, 4)).toBeVisible();
+    await expect(choice(tab, 2, 4)).toBeChecked();
+    await expect(tab.getByRole("button", { name: "답안 표 2/80 답함" })).toBeVisible();
+    expect(offline, "끊긴 동안의 콘솔 오류").toEqual([]);
+    expect(relay.seen.length, "끊긴 동안 서버에 간 요청").toBe(before);
+    await tab.close();
+
+    relay.cut = false;
+    await page.goto(relay.url);
+    await expect(page.getByRole("region", { name: "이어 풀기" }).getByRole("link")).toContainText("답한 문항 2개");
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(cbt);
+    await press(page, "받은 것 지우기");
+    await expect(page.getByRole("button", { name: "받아 두기", exact: true })).toBeVisible();
+    expect(await kept(page)).toEqual({ registrations: 1, caches: 0 });
+    relay.cut = true;
+    await page.goto(relay.url);
+    await expect(page.getByRole("heading", { name: "연결이 끊겨 화면을 열지 못했습니다" })).toBeVisible();
+    await expect(page.getByText("받아 둔 교시")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("이용권으로 연 잠긴 회차에는 받아 두는 단추가 없고, 어느 주소를 받아 두려 해도 남지 않는다", async ({ page, context }) => {
+    const value = signPass({ examId: EXAM_ID, expiresAt: Date.now() + 60 * 60_000 }, process.env.E2E_PASS_SECRET ?? "");
+    await context.addCookies([{ name: "pass", value, url: relay.url }]);
+    const locked = `/pass/${EXAM_ID}/${LOCKED_YEAR}/1-1`;
+    await page.goto(`${relay.url}${locked}/cbt`);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await expect(page.getByRole("button", { name: "시간 없이 풀기" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "받아 두기" })).toHaveCount(0);
+    for (const path of ["", "/cbt", "/1", "/answers.json"]) {
+      // 이용권이 있는 브라우저는 이 주소를 열 수 있다. 저장하는 함수만 받지 못한다.
+      expect(await page.evaluate(async (url) => (await fetch(url)).status, locked + path), path).toBe(200);
+      expect(await page.evaluate(saveSession, locked + path), path).toBe("failed");
+    }
+    expect(await kept(page)).toEqual({ registrations: 1, caches: 0 });
+    // 같은 함수가 무료 교시는 받는다(위의 거절이 헛돌지 않는다).
+    expect(await page.evaluate(saveSession, `${SESSION}/cbt`)).toBe("saved");
   });
 } else {
   test("끈 빌드는 어느 화면에서도 워커를 찾지 않고 등록과 캐시가 없다", async ({ page }) => {

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { resultNotices } from "@/lib/attribution";
 import { logKey, progressKey } from "@/lib/cbt/progress";
 import {
@@ -62,8 +63,18 @@ function Intro({ minutes, questionCount, subjects }: OpenedSession["session"]) {
   );
 }
 
-/** 푸는 화면의 몸. `passing`은 그 종목의 합격 기준이다. */
-export function CbtContent({ round, session, questions, figures, passing }: OpenedSession & Pick<PublicExam, "passing">) {
+/**
+ * 푸는 화면의 몸. `passing`은 그 종목의 합격 기준이다. `save`는 받아 두는 단추이고 시작 화면에 놓인다.
+ * 켠 빌드의 무료 회차의 쪽만 넘긴다. 잠긴 회차의 쪽(`app/pass/`)은 넘기지 않아 단추가 생길 길이 없다.
+ */
+export function CbtContent({
+  round,
+  session,
+  questions,
+  figures,
+  passing,
+  save,
+}: OpenedSession & Pick<PublicExam, "passing"> & { save?: ReactNode }) {
   const storageKey = progressKey({ ...round, ...session });
   const readPath = sessionPath(round, session);
   const report = reportOf(round, session);
@@ -94,7 +105,16 @@ export function CbtContent({ round, session, questions, figures, passing }: Open
         logKey={logKey({ ...round, ...session })}
         minutes={session.minutes}
         subjects={session.subjects}
-        intro={<Intro {...session} />}
+        intro={
+          save === undefined ? (
+            <Intro {...session} />
+          ) : (
+            <>
+              <Intro {...session} />
+              {save}
+            </>
+          )
+        }
         answersPath={answersPath(round, session)}
         {...(round.free ? {} : { refused: REFUSED })}
         {...(report === null ? {} : { report })}

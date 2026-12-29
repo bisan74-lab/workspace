@@ -23,5 +23,16 @@ export default async function CbtPage(props: PageProps<"/[exam]/[year]/[session]
   const found = findFreeSession(exam, year, session);
   const passing = findExam(exam)?.passing;
   if (found === null || passing === undefined) notFound();
+  // `lib/site.ts`의 `OFFLINE_ENABLED`가 빌드에 굳은 값이다. 끈 빌드에서는 이 갈래가 통째로 빠져, 받아 두는 조각이 실리지 않는다.
+  if (process.env.OFFLINE_ENABLED === "true") {
+    const { RenewSession, SaveSession } = await import("@/app/_components/cbt/save-session");
+    const path = cbtPath(found.round, found.session);
+    return (
+      <>
+        <CbtContent {...found} passing={passing} save={<SaveSession path={path} />} />
+        <RenewSession path={path} />
+      </>
+    );
+  }
   return <CbtContent {...found} passing={passing} />;
 }
