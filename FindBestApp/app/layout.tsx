@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
+import { REGISTER_WORKER } from "@/lib/offline";
+import { OFFLINE_ENABLED, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 import { SiteFooter } from "./_components/site-footer";
 import "./globals.css";
 
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="flex min-h-dvh flex-col bg-white text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100">
         {children}
         <SiteFooter />
+        {OFFLINE_ENABLED && <script dangerouslySetInnerHTML={{ __html: REGISTER_WORKER }} />}
       </body>
     </html>
   );

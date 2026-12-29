@@ -87,8 +87,11 @@ test("공공누리 마크 그림과 공단·큐넷의 로고 그림을 쓰지 �
   ]);
 });
 
-test("글을 HTML로 넣는 곳은 구조화 데이터의 조각에 한 줄뿐이고, 브라우저 조각은 푸는 화면, 문항 쪽, 기록 쪽, 홈의 하나씩과 오류 화면 둘뿐이다", () => {
-  expect(grep(["app", "lib"], /dangerouslySetInnerHTML/).map((hit) => hit.file)).toEqual(["app/_components/breadcrumb.tsx"]);
+test("글을 HTML로 넣는 곳은 구조화 데이터의 조각과 워커를 등록하는 글에 한 줄씩뿐이고, 브라우저 조각은 푸는 화면, 문항 쪽, 기록 쪽, 홈의 하나씩과 오류 화면 둘뿐이다", () => {
+  const raw = grep(["app", "lib"], /dangerouslySetInnerHTML/);
+  expect(raw.map((hit) => hit.file)).toEqual(["app/_components/breadcrumb.tsx", "app/layout.tsx"]);
+  // W-7b-1: 켠 빌드에만 넣는 정해진 글이다. 문항이나 요청에서 온 것을 넣지 않는다.
+  expect(raw[1].text.trim()).toBe("{OFFLINE_ENABLED && <script dangerouslySetInnerHTML={{ __html: REGISTER_WORKER }} />}");
   expect(grep(["app", "lib"], /["']use client["']/).map((hit) => hit.file)).toEqual([
     // W-17: 홈이 풀던 교시를 이 브라우저의 저장에서 읽는다. 서버는 풀던 것이 있는지 모른다.
     "app/_components/cbt/ongoing-list.tsx",
