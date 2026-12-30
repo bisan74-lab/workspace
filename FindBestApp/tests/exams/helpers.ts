@@ -10,7 +10,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { EXAMS_DIR_ENV } from "@/lib/exams";
-import type { Question, SessionFile } from "@/lib/content";
+import type { ExamDefinition, Question, SessionFile } from "@/lib/content";
 import { fakePng, FIGURE_ALT, figureBlock } from "../fake-figure";
 import { type Draft, FIXTURES, readJson, ROOT } from "../content/helpers";
 
@@ -22,6 +22,9 @@ export const REAL_EXAMS_DIR = path.join(ROOT, "content", "exams");
 
 /** 실제 콘텐츠에 있는 종목의 폴더 이름. */
 export const EXAM_ID = "gongin";
+
+/** 한 차수만 싣는 종목(`onlyStage`)의 폴더 이름. 종목 정의는 실제 것이고 시험에 쓰는 회차는 모두 지어낸 것이다. */
+export const SECOND_EXAM_ID = "jutaek";
 
 /** 지어낸 문항들. 실제 자료에 없거나 드문 꼴을 모았다(W-2a 수용 기준 5). */
 export const RENDER_CASES = readJson(path.join(FIXTURES, "render-cases.json")) as Question[];
@@ -97,23 +100,28 @@ export const DIVIDED_SESSIONS: InventedSession[] = [
   { stage: 2, period: 2, subjects: ["지어낸 과목 마"] },
 ];
 
+/** 1차만 싣는 종목의 꼴: 1차가 80문항과 40문항 두 교시다. */
+export const ONLY_FIRST_STAGE_SESSIONS: InventedSession[] = [
+  UNDIVIDED_SESSIONS[0],
+  { stage: 1, period: 2, subjects: ["지어낸 과목 다"] },
+];
+
+/** 종목마다 연도에서 회차를 셈하는 수(2026년이 공인중개사 제37회, 주택관리사보 제29회). */
+const FIRST_YEARS: Record<string, number> = { [EXAM_ID]: 1989, [SECOND_EXAM_ID]: 1997 };
+
 /**
  * 모두 지어낸 한 회차를 `dir`에 더한다(C-2j). 종목 정의는 실제 것의 사본이고, 문항과 정답은 독립 대조를 마친 것으로 적는다.
  * 글에 `교시`라는 말이 없다. 그 말이 화면에 나오면 우리 코드가 적은 것이다.
  */
-export function makeInventedRound(dir: string, year = 2016, sessions = UNDIVIDED_SESSIONS): string {
-  const folder = path.join(dir, EXAM_ID, String(year));
+export function makeInventedRound(dir: string, year = 2016, sessions = UNDIVIDED_SESSIONS, examId = EXAM_ID): string {
+  const folder = path.join(dir, examId, String(year));
   mkdirSync(folder, { recursive: true });
-  cpSync(path.join(REAL_EXAMS_DIR, EXAM_ID, "exam.json"), path.join(dir, EXAM_ID, "exam.json"));
+  const definition = path.join(REAL_EXAMS_DIR, examId, "exam.json");
+  cpSync(definition, path.join(dir, examId, "exam.json"));
+  const { name, publisher } = readJson(definition) as ExamDefinition;
   const write = (name: string, file: unknown) =>
     writeFileSync(path.join(folder, name), `${JSON.stringify(file, null, 2)}\n`);
-  const exam = {
-    id: EXAM_ID,
-    name: "공인중개사",
-    year,
-    round: year - 1989,
-    publisher: "한국산업인력공단",
-  };
+  const exam = { id: examId, name, year, round: year - FIRST_YEARS[examId], publisher };
   const source = { artlSeq: 1, download: "지어낸 자료.zip", sha256: "0".repeat(64), pageCount: 16 };
   for (const { stage, period, subjects } of sessions) {
     write(`${stage}-${period}.json`, {
@@ -149,6 +157,18 @@ export function makeInventedRound(dir: string, year = 2016, sessions = UNDIVIDED
       answers: Array.from({ length: subjects.length * 40 }, (_, i) => [(i % 5) + 1]),
     })),
   });
+  return dir;
+}
+
+/**
+ * 종목 둘이 든 폴더를 `dir`에 만든다(S-6). 회차는 모두 지어낸 것이고 두 종목 다 2026년이 무료, 2025년이 잠긴 회차다.
+ * 공인중개사의 2025년은 이용권으로 열리고, 둘째 종목의 2025년은 아직 열지 않은 회차다.
+ */
+export function makeTwoExams(dir: string): string {
+  for (const year of [2025, 2026]) {
+    makeInventedRound(dir, year, DIVIDED_SESSIONS);
+    makeInventedRound(dir, year, ONLY_FIRST_STAGE_SESSIONS, SECOND_EXAM_ID);
+  }
   return dir;
 }
 

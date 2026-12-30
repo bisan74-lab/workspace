@@ -6,12 +6,16 @@ import type { ContentError, Question, RichText, SessionFile, TableBody } from ".
 // 찾는 것은 파일 이름이 아니라 sha256과 PDF 이름이다.
 // 구조 요약은 문제지 PDF의 쪽마다 굵은 선 묶음을 센 것이다(scripts/py/page_structure.py가 만든다).
 // 문항의 글이 아니라 개수뿐이라 원본과 가상환경이 없는 곳에서도 옮긴 파일의 구조를 기계로 견줄 수 있다.
-// 견주는 것은 쪽마다 셋이다: 글상자 수, 표의 행 × 열 묶음, 밑줄 수(요약의 것에서 문항 밖 밑줄을 뺀 수).
+// 견주는 것은 쪽마다 셋이다: 글상자 수(요약의 것에서 문항 밖 글상자를 뺀 수), 표의 행 × 열 묶음(사람이 본 표가 있으면 그것),
+// 밑줄 수(요약의 것에서 문항 밖 밑줄을 뺀 수).
 // 이 모듈은 파일을 읽지 않는다. 명령은 scripts/content-structure.ts다.
 
-export interface StructureTable {
+export interface TableSize {
   rows: number;
   cols: number;
+}
+
+export interface StructureTable extends TableSize {
   /** 끊긴 선이 있다(병합된 칸). 그때 rows·cols는 병합을 펼친 격자의 크기다. */
   merged: boolean;
 }
@@ -21,6 +25,11 @@ export interface StructurePage {
   page: number;
   /** 테두리 글상자 수(표가 든 글상자도 하나로 센다). */
   boxes: number;
+  /**
+   * `boxes` 가운데 문항의 글상자가 아닌 것(가는 선으로 그린 과목 제목 상자, 과목 안내, 표의 테두리)의 수.
+   * 1 이상 `boxes` 이하이고, 없는 쪽에는 키가 없다. 견줄 때 `boxes`에서 뺀다. 사람이 세어 인자로 준 값이다.
+   */
+  outsideBoxes?: number;
   /** 밑줄 수. 문항에 딸리지 않은 것도 들어 있다. */
   underlines: number;
   /**
@@ -30,6 +39,11 @@ export interface StructurePage {
   outsideUnderlines?: number;
   /** 표. 글상자 안의 표와 밖의 표를 가리지 않는다. 읽는 순서다. */
   tables: StructureTable[];
+  /**
+   * 선만으로 행·열을 셀 수 없는 쪽에서 사람이 본 표 전부(1개 이상). 있으면 `tables` 대신 이것과 견준다.
+   * 없는 쪽에는 키가 없다.
+   */
+  seenTables?: TableSize[];
   /** 과목 제목 상자 수. 문항에 딸리지 않으므로 견주지 않는다. */
   subjectBoxes: number;
   /** 단 구분선 수. 견주지 않는다. */
@@ -69,6 +83,11 @@ function isCount(value: unknown, min: number): value is number {
 
 const SHA256 = /^[0-9a-f]{64}$/;
 const PAGE_COUNT_KEYS = ["boxes", "underlines", "subjectBoxes", "columnRules", "other"] as const;
+/** 사람이 세어 준 문항 밖의 수와, 그것을 뺄 수. */
+const OUTSIDE_KEYS = [
+  ["outsideBoxes", "boxes"],
+  ["outsideUnderlines", "underlines"],
+] as const;
 
 /** 구조 요약 파일의 꼴을 본다. 스크립트가 만든 파일이지만 읽는 쪽이 믿고 쓰기 전에 한 번 본다. */
 export function validateStructureFile(data: unknown): StructureFileResult {
@@ -130,7 +149,11 @@ export function validateStructureFile(data: unknown): StructureFileResult {
         report(pagePath, "객체여야 합니다");
         return;
       }
-      expectKeys(page, `${pagePath}.`, ["page", ...PAGE_COUNT_KEYS, "tables"], ["outsideUnderlines"]);
+      expectKeys(page, `${pagePath}.`, ["page", ...PAGE_COUNT_KEYS, "tables"], [
+        "outsideBoxes",
+        "outsideUnderlines",
+        "seenTables",
+      ]);
       // 쪽은 1부터 빠짐없이 차례로 적는다. 그래야 pages[쪽 - 1]로 찾을 수 있다.
       if (has(page, "page") && page.page !== i + 1) {
         report(`${pagePath}.page`, `${i + 1}이어야 합니다(1부터 차례로)`);
@@ -140,12 +163,39 @@ export function validateStructureFile(data: unknown): StructureFileResult {
           report(`${pagePath}.${name}`, "0 이상 정수여야 합니다");
         }
       }
-      if (has(page, "outsideUnderlines")) {
-        const outside = page.outsideUnderlines;
+      for (const [name, all] of OUTSIDE_KEYS) {
+        if (!has(page, name)) continue;
+        const outside = page[name];
+        const counted = page[all];
         if (!isCount(outside, 1)) {
-          report(`${pagePath}.outsideUnderlines`, "1 이상 정수여야 합니다(없으면 키를 적지 않습니다)");
-        } else if (isCount(page.underlines, 0) && outside > page.underlines) {
-          report(`${pagePath}.outsideUnderlines`, `underlines(${page.underlines})보다 클 수 없습니다`);
+          report(`${pagePath}.${name}`, "1 이상 정수여야 합니다(없으면 키를 적지 않습니다)");
+        } else if (isCount(counted, 0) && outside > counted) {
+          report(`${pagePath}.${name}`, `${all}(${counted})보다 클 수 없습니다`);
+        }
+      }
+      /** 표 하나의 꼴. `merged`는 센 표에만 있다. */
+      const checkTable = (table: unknown, tablePath: string, keys: readonly string[]) => {
+        if (!isRecord(table)) {
+          report(tablePath, "객체여야 합니다");
+          return;
+        }
+        expectKeys(table, `${tablePath}.`, keys);
+        for (const name of ["rows", "cols"] as const) {
+          if (has(table, name) && !isCount(table[name], 1)) {
+            report(`${tablePath}.${name}`, "1 이상 정수여야 합니다");
+          }
+        }
+        if (keys.includes("merged") && has(table, "merged") && typeof table.merged !== "boolean") {
+          report(`${tablePath}.merged`, "true 또는 false여야 합니다");
+        }
+      };
+      if (has(page, "seenTables")) {
+        if (!Array.isArray(page.seenTables) || page.seenTables.length === 0) {
+          report(`${pagePath}.seenTables`, "표가 1개 이상인 배열이어야 합니다(없으면 키를 적지 않습니다)");
+        } else {
+          page.seenTables.forEach((table: unknown, t) =>
+            checkTable(table, `${pagePath}.seenTables[${t}]`, ["rows", "cols"]),
+          );
         }
       }
       if (!has(page, "tables")) return;
@@ -153,22 +203,9 @@ export function validateStructureFile(data: unknown): StructureFileResult {
         report(`${pagePath}.tables`, "배열이어야 합니다");
         return;
       }
-      page.tables.forEach((table: unknown, t) => {
-        const tablePath = `${pagePath}.tables[${t}]`;
-        if (!isRecord(table)) {
-          report(tablePath, "객체여야 합니다");
-          return;
-        }
-        expectKeys(table, `${tablePath}.`, ["rows", "cols", "merged"]);
-        for (const name of ["rows", "cols"] as const) {
-          if (has(table, name) && !isCount(table[name], 1)) {
-            report(`${tablePath}.${name}`, "1 이상 정수여야 합니다");
-          }
-        }
-        if (has(table, "merged") && typeof table.merged !== "boolean") {
-          report(`${tablePath}.merged`, "true 또는 false여야 합니다");
-        }
-      });
+      page.tables.forEach((table: unknown, t) =>
+        checkTable(table, `${pagePath}.tables[${t}]`, ["rows", "cols", "merged"]),
+      );
     });
   });
 
@@ -278,7 +315,10 @@ export interface StructureComparison {
   /** 견준 쪽(오름차순). */
   pages: number[];
   mismatches: StructureMismatch[];
-  /** 어긋남은 아니지만 눈으로 확인할 것(요약의 병합 칸 표, 가르지 못한 묶음)과 견주기에서 뺀 것(문항 밖 밑줄). */
+  /**
+   * 어긋남은 아니지만 눈으로 확인할 것(요약의 병합 칸 표, 가르지 못한 묶음)과, 센 값 대신 사람이 본 값으로 견준 것
+   * (문항 밖 글상자와 밑줄, 본 표).
+   */
   notices: string[];
 }
 
@@ -378,18 +418,27 @@ export function compareStructure(
         line: `${page}쪽 ${kind}: 원본 ${sourceValue}, 옮긴 파일 ${transcribedValue}(${who})`,
       });
     };
-    check("글상자", String(source.boxes), String(mine.boxes));
-    check(
-      "표",
-      tablesLabel(source.tables.map((table) => sizeLabel(table.rows, table.cols))),
-      tablesLabel(mine.tables),
-    );
-    const outside = source.outsideUnderlines ?? 0;
-    check("밑줄", String(source.underlines - outside), String(mine.underlines));
+    const sourceTables = (tables: readonly TableSize[]) =>
+      tablesLabel(tables.map((table) => sizeLabel(table.rows, table.cols)));
+    const outsideBoxes = source.outsideBoxes ?? 0;
+    const outsideUnderlines = source.outsideUnderlines ?? 0;
+    check("글상자", String(source.boxes - outsideBoxes), String(mine.boxes));
+    check("표", sourceTables(source.seenTables ?? source.tables), tablesLabel(mine.tables));
+    check("밑줄", String(source.underlines - outsideUnderlines), String(mine.underlines));
 
-    if (outside > 0) {
+    if (outsideBoxes > 0) {
       notices.push(
-        `${page}쪽 알림: 원본의 밑줄 ${source.underlines}개 가운데 문항 밖의 ${outside}개를 빼고 견줬습니다`,
+        `${page}쪽 알림: 원본의 글상자 ${source.boxes}개 가운데 문항 밖의 ${outsideBoxes}개를 빼고 견줬습니다`,
+      );
+    }
+    if (outsideUnderlines > 0) {
+      notices.push(
+        `${page}쪽 알림: 원본의 밑줄 ${source.underlines}개 가운데 문항 밖의 ${outsideUnderlines}개를 빼고 견줬습니다`,
+      );
+    }
+    if (source.seenTables !== undefined) {
+      notices.push(
+        `${page}쪽 알림: 원본의 표는 선으로 센 것(${sourceTables(source.tables)}) 대신 사람이 본 것(${sourceTables(source.seenTables)})과 견줬습니다`,
       );
     }
 

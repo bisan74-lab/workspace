@@ -13,6 +13,7 @@ import {
   SOURCE_SITE_URL,
   sourceNotice,
 } from "@/lib/attribution";
+import { examDefinitionDraft } from "./content/helpers";
 import { FORBIDDEN_EXPRESSIONS } from "./exams/helpers";
 
 // 출처 표시와 꼬리말의 글(W-1 수용 기준 10). 글은 lib/attribution.ts 한 곳에 있다.
@@ -20,11 +21,20 @@ import { FORBIDDEN_EXPRESSIONS } from "./exams/helpers";
 const sentenceText = (sentence: NoticeSentence) => sentence.map((part) => part.text).join("");
 
 const ROUND = {
-  examId: "gongin",
   examName: "공인중개사",
   publisher: "한국산업인력공단",
   year: 2026,
   round: 37,
+  attribution: examDefinitionDraft().attribution,
+};
+/** 한 차수만 싣는 종목의 회차. */
+const ONLY_FIRST = {
+  examName: "주택관리사보",
+  publisher: "한국산업인력공단",
+  year: 2026,
+  round: 29,
+  attribution: { author: "지어낸 부서", archive: "지어낸 자료실" },
+  onlyStage: 1,
 };
 
 describe("꼬리말", () => {
@@ -95,8 +105,18 @@ describe("회차의 출처 표시", () => {
     expect(first("ABC")).toContain("ABC이(가) 2026년에");
   });
 
-  test("작성자 값이 없는 종목이면 던진다(출처 표시의 칸을 비운 채 내지 않는다)", () => {
-    expect(() => sourceNotice({ ...ROUND, examId: "sample" })).toThrow(/sample/);
+  test("한 차수만 싣는 종목은 저작물 이름에 차수가 들고, 작성자와 자료실은 받은 값이다", () => {
+    expect(sourceNotice(ONLY_FIRST).map(sentenceText)).toEqual([
+      "이 회차의 문제와 정답은 한국산업인력공단이 2026년에 작성하여 공공누리 제1유형으로 개방한 「2026년 제29회 주택관리사보 1차 시험문제지」와 「2026년 제29회 주택관리사보 1차 최종정답」(작성자: 지어낸 부서)을 옮겨 적은 것입니다.",
+      "원본은 한국산업인력공단 큐넷(q-net.or.kr)의 지어낸 자료실에서 무료로 내려받을 수 있습니다.",
+    ]);
+    expect(answerSource(ONLY_FIRST)).toBe(
+      "한국산업인력공단이 공개한 「2026년 제29회 주택관리사보 1차 최종정답」을 옮겨 적은 것입니다.",
+    );
+    expect(resultNotices(ONLY_FIRST, 1).map(sentenceText)).toEqual([
+      "점수와 판정은 이 사이트가 셈한 것입니다. 한국산업인력공단의 공식 채점 결과가 아닙니다.",
+      "정답의 출처: 2026년 제29회 주택관리사보 1차 최종정답, 한국산업인력공단 큐넷(q-net.or.kr)",
+    ]);
   });
 });
 

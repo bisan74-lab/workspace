@@ -133,6 +133,8 @@ const TABLE_A: CharLine[] = [
     codes: [0x00b2, 0x00b3, 0x00b9, 0x2070, 0x2079, 0x2082, 0x209f, 0x3300, 0x33a1, 0x33ff],
     any: ["<sup>", "<sub>"],
   },
+  { line: "원화 기호", codes: [0xffe6], all: ["₩(U+20A9)"] },
+  { line: "도·섭씨", codes: [0x2103, 0x00ba, 0x02da], all: ["°(U+00B0)", "°C"] },
   {
     line: "공백·제어 문자",
     codes: [0x0009, 0x000a, 0x000d, 0x00a0, 0x2003, 0x200b, 0x3000, 0xfeff],
@@ -396,6 +398,47 @@ describe("표 C: 공백·좁은 틈·그 밖을 지문에 바꿔 넣으면 걸�
     for (const text of ["5 major", "3 kgs", "2 mmHg", "10 hands", "7 cmd", "9 kmph"]) {
       expect({ text, errors: replaced(STEM, text) }).toEqual({ text, errors: [] });
     }
+  });
+});
+
+describe("원화 기호, 도, 곱셈표, 단위(S-7a-1 수용 기준 5)", () => {
+  test.each([
+    { text: "￦1,000", says: ["U+FFE6", "₩(U+20A9)"] },
+    { text: "₩ 1,000", says: ["원화 기호(₩)와 숫자 사이"] },
+    { text: "25℃", says: ["U+2103", "°C"] },
+    { text: "25 °C", says: ["숫자와 도(°) 사이"] },
+    { text: "45 °", says: ["숫자와 도(°) 사이"] },
+    { text: "45º", says: ["U+00BA", "°(U+00B0)"] },
+    { text: "45˚", says: ["U+02DA", "°(U+00B0)"] },
+    { text: "20x1년", says: ["×(U+00D7)", "1곳(첫 자리: 3번째 글자)"] },
+    { text: "20X1년", says: ["×(U+00D7)"] },
+    { text: "20 x 1", says: ["×(U+00D7)"] },
+    { text: "3x4X5", says: ["×(U+00D7)", "2곳(첫 자리: 2번째 글자)"] },
+    { text: "30 MPa", says: ["숫자와 단위 기호 사이"] },
+    { text: "22 kV", says: ["숫자와 단위 기호 사이"] },
+  ])("오류 한 줄: $text", ({ text, says }) => {
+    const errors = replaced(STEM, text);
+    expect(errors.map((error) => error.path)).toEqual([STEM]);
+    for (const piece of says) expect(errors[0].message).toContain(piece);
+  });
+
+  test.each([
+    "₩1,000",
+    "연필 ₩70",
+    "25°C",
+    "45°",
+    "각도 °",
+    "20×1년",
+    "x축",
+    "점 3 x축",
+    "30MPa",
+    "22kV",
+    "2.0B 두께",
+    "가로 8m × 세로 3m",
+    "300×150×6",
+    "$2x3$",
+  ])("통과: %s", (text) => {
+    for (const place of [STEM, CHOICE_4, BOX_ITEM, CELL]) expect(replaced(place, text)).toEqual([]);
   });
 });
 

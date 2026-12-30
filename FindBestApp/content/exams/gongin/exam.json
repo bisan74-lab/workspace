@@ -4,6 +4,13 @@
   "id": "gongin",
   "name": "공인중개사",
   "publisher": "한국산업인력공단",
+  "attribution": {
+    "author": "인문교육출제부",
+    "archive": "자격별 자료실",
+    "stageNotes": {
+      "2": "실제 시험에서 1차와 2차를 함께 본 경우, 1차에 합격하지 못하면 2차는 무효입니다. 여기의 판정에는 넣지 않았습니다."
+    }
+  },
   "sessions": [
     { "stage": 1, "period": 1, "minutes": 100, "questionCount": 80 },
     { "stage": 2, "period": 1, "minutes": 100, "questionCount": 80 },

@@ -1,0 +1,51 @@
+{
+  "kind": "structure",
+  "download": "2026년 제29회 주택관리사보 1차시험 문제지.zip",
+  "sha256": "b247a0d7b1a1930ab63758966e46513416a67a1b22cf6cbaf7b7fd1a194c8a9f",
+  "pdfs": [
+    {
+      "pdf": "2026년 제29회 주택관리사보 1차시험 1교시(회계원리,공동주택시설개론).pdf",
+      "pages": [
+        {"page": 1, "boxes": 2, "outsideBoxes": 2, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 2, "boxes": 2, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 3, "boxes": 3, "underlines": 4, "outsideUnderlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 4, "boxes": 2, "underlines": 0, "tables": [{"rows": 5, "cols": 5, "merged": false}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 5, "boxes": 0, "underlines": 4, "outsideUnderlines": 2, "tables": [{"rows": 2, "cols": 4, "merged": false}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 6, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 7, "boxes": 1, "underlines": 6, "outsideUnderlines": 4, "tables": [{"rows": 3, "cols": 5, "merged": true}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 8, "boxes": 1, "underlines": 4, "outsideUnderlines": 2, "tables": [{"rows": 3, "cols": 5, "merged": true}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 9, "boxes": 0, "underlines": 4, "outsideUnderlines": 2, "tables": [{"rows": 2, "cols": 4, "merged": false}], "seenTables": [{"rows": 3, "cols": 4}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 10, "boxes": 2, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 11, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 12, "boxes": 2, "outsideBoxes": 2, "underlines": 14, "outsideUnderlines": 14, "tables": [], "seenTables": [{"rows": 5, "cols": 5}, {"rows": 2, "cols": 5}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 13, "boxes": 1, "outsideBoxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 14, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 15, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 16, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 17, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 18, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 19, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 20, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 21, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 22, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0}
+      ]
+    },
+    {
+      "pdf": "2026년 제29회 주택관리사보 1차시험 2교시(민법).pdf",
+      "pages": [
+        {"page": 1, "boxes": 1, "outsideBoxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 2, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 3, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 4, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 5, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 6, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 7, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 8, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 9, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 10, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 11, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 12, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0}
+      ]
+    }
+  ]
+}

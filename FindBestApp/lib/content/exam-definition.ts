@@ -23,6 +23,7 @@ import type {
 // 종목 정의(`content/exams/<종목>/exam.json`)의 검증기(C-2c).
 // 종목에 딸린 값을 담는다: 교시 구성, 교시별 문항 수와 시험 시간, 합격 기준, 그 값을 확인한 곳.
 // 시험 시간과 합격 기준은 문제지에 없는 값이라 교시 파일에 넣지 않는다(docs/facts.md "시험 시간").
+// 출처 표시에 적는 종목의 값(`attribution`)과 한 차수만 싣는 종목이라는 표시(`onlyStage`)도 담는다(S-6).
 // 교시 구성이 다른 해는 `byYear`에 적고, 어느 해에 어느 구성을 쓰는지는 `sessionPlanOf`만 정한다(C-2j).
 // 합격 판정을 차수별로 묶는 방법(1차 2과목 / 2차 3과목)은 담지 않는다(확인된 것이 "1차·2차 같음"까지다).
 // 형식을 풀어 쓴 글은 docs/content-format.md "종목 정의"다. 이 모듈은 파일을 읽지 않는다.
@@ -107,6 +108,50 @@ function checkSource(report: Report, value: unknown, path: string): void {
   readName(report, source, path, "appliesTo");
 }
 
+/** 맨 위의 `sessions`와 `byYear`의 `sessions`. 배열이 아닌 것은 뺀다(그 오류는 다른 검사가 낸다). */
+function sessionLists(root: Rec): { path: string; sessions: unknown[] }[] {
+  const byYear: unknown[] = Array.isArray(root.byYear) ? root.byYear : [];
+  return [
+    { path: "sessions", sessions: root.sessions },
+    ...byYear.map((item, i) => ({
+      path: key(at("byYear", i), "sessions"),
+      sessions: isRecord(item) ? item.sessions : undefined,
+    })),
+  ].flatMap(({ path, sessions }) => (Array.isArray(sessions) ? [{ path, sessions }] : []));
+}
+
+function checkAttribution(report: Report, root: Rec): void {
+  const attribution = expectObject(report, root.attribution, "attribution", ["author", "archive"], ["stageNotes"]);
+  if (attribution === null) return;
+  readName(report, attribution, "attribution", "author");
+  readName(report, attribution, "attribution", "archive");
+  if (!has(attribution, "stageNotes")) return;
+  const path = key("attribution", "stageNotes");
+  const notes = attribution.stageNotes;
+  if (!isRecord(notes)) {
+    report(path, `객체여야 합니다(지금 ${show(notes)})`);
+    return;
+  }
+  const stages = sessionLists(root).flatMap(({ sessions }) => sessions.map((session) => isRecord(session) && String(session.stage)));
+  for (const name of Object.keys(notes)) {
+    if (!stages.includes(name)) {
+      report(key(path, name), "키는 이 종목의 교시에 있는 차수여야 합니다(예: 2)");
+    } else readName(report, notes, path, name);
+  }
+}
+
+/** `onlyStage`를 적은 종목의 교시는 모두 그 차수다. */
+function checkOnlyStage(report: Report, root: Rec): void {
+  const only = readInt(report, root, "", "onlyStage", 1);
+  if (only === undefined) return;
+  for (const { path, sessions } of sessionLists(root)) {
+    sessions.forEach((session, i) => {
+      if (!isRecord(session) || !Number.isSafeInteger(session.stage) || session.stage === only) return;
+      report(key(at(path, i), "stage"), `onlyStage(${only})와 같은 차수여야 합니다(지금 ${show(session.stage)})`);
+    });
+  }
+}
+
 /** 네 자리 연도. 폴더 이름의 연도와 견주는 값이라 자릿수가 다르면 잘못 적은 것이다. */
 function readYear(report: Report, obj: Rec, path: string, name: string): number | undefined {
   const year = readInt(report, obj, path, name, 1000);
@@ -180,8 +225,8 @@ export function validateExamDefinition(data: unknown): ExamDefinitionResult {
     report,
     data,
     "",
-    ["kind", "schemaVersion", "id", "name", "publisher", "sessions", "passing", "source"],
-    ["byYear"],
+    ["kind", "schemaVersion", "id", "name", "publisher", "attribution", "sessions", "passing", "source"],
+    ["byYear", "onlyStage"],
   );
   if (root === null) return { ok: false, errors };
 
@@ -192,6 +237,8 @@ export function validateExamDefinition(data: unknown): ExamDefinitionResult {
   }
   readName(report, root, "", "name");
   readName(report, root, "", "publisher");
+  if (has(root, "attribution")) checkAttribution(report, root);
+  checkOnlyStage(report, root);
   if (has(root, "sessions")) checkSessions(report, root.sessions, "sessions");
   if (has(root, "byYear")) checkByYear(report, root.byYear);
   if (has(root, "passing")) checkPassing(report, root.passing);

@@ -3,17 +3,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessBadge } from "@/app/_components/access-badge";
 import { Breadcrumb } from "@/app/_components/breadcrumb";
+import { PageTitle } from "@/app/_components/page-title";
 import { accessLine, PassGuide } from "@/app/_components/pass-guide";
 import { SourceSection } from "@/app/_components/source-section";
 import {
   accessOf,
   cbtPath,
+  examTitle,
   findExam,
   findRound,
   listExams,
   minutesLabel,
   numberRangeLabel,
   pageMetadata,
+  type PublicRound,
   questionCountLabel,
   roundPath,
   roundTitle,
@@ -31,11 +34,15 @@ export function generateStaticParams() {
   );
 }
 
+function pageTitle(round: PublicRound): string {
+  return `${roundTitle(round)} ${examTitle({ name: round.examName, onlyStage: round.onlyStage })}`;
+}
+
 export async function generateMetadata(props: PageProps<"/[exam]/[year]">): Promise<Metadata> {
   const { exam: examId, year } = await props.params;
   const round = findRound(examId, year);
   if (round === null) return {};
-  const title = `${roundTitle(round)} ${round.examName} 기출문제`;
+  const title = pageTitle(round);
   return pageMetadata(roundPath(round), {
     title,
     description: `${title}의 교시별 시험 시간, 문항 수, 과목과 출처`,
@@ -53,9 +60,7 @@ export default async function RoundPage(props: PageProps<"/[exam]/[year]">) {
     <main className="mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-5 py-6 break-keep">
       <Breadcrumb trail={roundTrail(round)} />
       <header className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">
-          {`${roundTitle(round)} ${round.examName} 기출문제`}
-        </h1>
+        <PageTitle title={pageTitle(round)} onlyStage={round.onlyStage} />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <AccessBadge round={round} />
           <span className="text-sm text-neutral-700 dark:text-neutral-300">

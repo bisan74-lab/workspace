@@ -1,0 +1,19 @@
+{
+  "kind": "exam",
+  "schemaVersion": 1,
+  "id": "jutaek",
+  "name": "주택관리사보",
+  "publisher": "한국산업인력공단",
+  "attribution": { "author": "인문교육출제부", "archive": "자격별 자료실" },
+  "onlyStage": 1,
+  "sessions": [
+    { "stage": 1, "period": 1, "minutes": 100, "questionCount": 80 },
+    { "stage": 1, "period": 2, "minutes": 50, "questionCount": 40 }
+  ],
+  "passing": { "subjectFullScore": 100, "subjectMin": 40, "averageMin": 60 },
+  "source": {
+    "url": "https://www.q-net.or.kr/crf005.do?id=crf00503s02&gSite=L&gId=59&jmCd=9744&jmInfoDivCcd=B0&jmNm=주택관리사보&seriesCd=59",
+    "checkedOn": "2026-12-29",
+    "appliesTo": "2026년 제29회"
+  }
+}

@@ -54,9 +54,9 @@ test("읽기 계층과 화면은 scripts/의 모듈을 가져오지 않는다(�
   expect(shown(grep(["lib/exams", "app"], /scripts\//))).toEqual([]);
 });
 
-test("종목 이름·회차·과목 이름은 코드에 박혀 있지 않다(주석, 사이트 설명, 출처의 글 파일, 이용권으로 여는 회차의 목록만 예외)", () => {
-  const hits = grep(["app", "lib"], /공인중개사|gongin|제37회|부동산학개론/).filter(
-    (hit) => !inComment(hit) && !["lib/site.ts", "lib/attribution.ts", "lib/open-rounds.ts"].includes(hit.file),
+test("종목 이름·회차·과목 이름은 코드에 박혀 있지 않다(주석, 사이트 설명, 이용권으로 여는 회차의 목록만 예외)", () => {
+  const hits = grep(["app", "lib"], /공인중개사|gongin|제37회|부동산학개론|주택관리사|jutaek|회계원리|시설개론/).filter(
+    (hit) => !inComment(hit) && !["lib/site.ts", "lib/open-rounds.ts"].includes(hit.file),
   );
   expect(shown(hits)).toEqual([]);
 });

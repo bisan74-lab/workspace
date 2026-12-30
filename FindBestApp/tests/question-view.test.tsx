@@ -6,6 +6,7 @@ import { QuestionView } from "@/app/_components/question/question-view";
 import { questionSource } from "@/lib/attribution";
 import type { Question } from "@/lib/content";
 import { checkExamsDir } from "@/scripts/content-files";
+import { examDefinitionDraft } from "./content/helpers";
 import {
   editJson,
   EXAM_ID,
@@ -22,7 +23,8 @@ import { expectSameText } from "./question-helpers";
 const root = makeTempRoot("question-view");
 afterAll(() => removeDir(root));
 
-const ROUND = { examId: EXAM_ID, examName: "공인중개사", publisher: "한국산업인력공단", year: 2026, round: 37 };
+const { attribution } = examDefinitionDraft();
+const ROUND = { examName: "공인중개사", publisher: "한국산업인력공단", year: 2026, round: 37, attribution };
 const SESSION = { stage: 1, period: 1 };
 
 const view = (question: Question) => <QuestionView round={ROUND} session={SESSION} question={question} />;
@@ -162,6 +164,22 @@ describe("지어낸 예(render-cases.json)", () => {
     expect(children[at + 1].tagName).toBe("OL");
     expect(note.querySelector("u")?.textContent).toBe("해마다");
     expect(article.querySelector('th[scope="col"] sup')?.textContent).toBe("1)");
+  });
+
+  test("글상자 뒤의 글: 지문 → 글상자 → 글 → 보기 순이고 글상자 밖에 나온다(S-7a-1)", () => {
+    const question = made({
+      blocks: [
+        { type: "box", items: [{ type: "text", level: 0, text: "○ 지어낸 항목 ₩1,000" }] },
+        { type: "footnote", text: "위 자료로 셈한 값은?" },
+      ],
+    });
+    const article = show(question);
+    expect(expectSameText(article, question)).toBe(8);
+    const parts = Array.from(article.children);
+    const at = (selector: string) => parts.findIndex((child) => child.matches(selector));
+    const order = ['[data-part="stem"]', '[data-part="box"]', '[data-part="footnote"]', "ol"].map(at);
+    expect(order[0]).toBeGreaterThan(-1);
+    expect(order).toEqual([0, 1, 2, 3].map((step) => order[0] + step));
   });
 
   test("테두리 없는 표: 칸의 선과 바탕색이 없고, 표와 머리 칸의 짜임과 밀리는 칸은 같다(C-2k)", () => {

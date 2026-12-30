@@ -84,13 +84,13 @@ function folderError(): ExamsFolderError {
 
 describe("실제 content/exams/", () => {
   // 다른 회차를 옮기는 동안에도 통과해야 한다: 옮기는 중인 회차(unpublished와 알림 줄)와 뒤따르는 공개 회차가 있어도 된다.
-  test("종목 1개(gongin), 맨 앞 공개 회차는 2026년 제37회(무료, 교시 3개, 200문항)이고 그 뒤는 모두 무료가 아닌 200문항이다", () => {
+  test("공인중개사: 맨 앞 공개 회차는 2026년 제37회(무료, 교시 3개, 200문항)이고 그 뒤는 모두 무료가 아닌 200문항이다", () => {
     setExamsDir(null);
     const catalog = loadCatalog();
-    expect(catalog.exams.map((exam) => exam.id)).toEqual(["gongin"]);
-
-    const exam = catalog.exams[0];
+    const exam = catalog.exams.find(({ id }) => id === "gongin");
+    if (exam === undefined) throw new Error("공인중개사가 목록에 없다");
     expect(exam.name).toBe("공인중개사");
+    expect(exam).not.toHaveProperty("onlyStage");
     expect(exam.publisher).toBe("한국산업인력공단");
     expect(exam.passing).toEqual({ subjectFullScore: 100, subjectMin: 40, averageMin: 60 });
 
@@ -128,7 +128,7 @@ describe("실제 content/exams/", () => {
       older.map(({ year }) => ({ year, free: false, questionCount: 200 })),
     );
     // 2026년은 옮기는 중인 회차가 아니다. 알림 줄이 있다면 옮기는 중인 회차의 것뿐이다.
-    expect(catalog.unpublished.map(({ year }) => year)).not.toContain(2026);
+    expect(catalog.unpublished.filter(({ examId }) => examId === "gongin").map(({ year }) => year)).not.toContain(2026);
     expect(logged.filter((line) => !line.includes("화면에 내지 않는 회차입니다("))).toEqual([]);
   });
 

@@ -33,6 +33,7 @@ export type {
   AnswersFileResult,
   AnswersSession,
   AnswersSource,
+  ExamAttribution,
   ExamDefinition,
   ExamDefinitionResult,
   ExamDefinitionSource,

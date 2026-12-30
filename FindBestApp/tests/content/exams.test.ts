@@ -1,8 +1,10 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "vitest";
 import { validateExamDefinition } from "@/lib/content";
 import { checkExamsDir, EXAMS_DIR, listJsonFiles } from "@/scripts/content-files";
-import { type Draft, EXAM_DEFINITION_PATH, readJson } from "./helpers";
+import { type Draft, EXAM_DEFINITION_PATH, readJson, ROOT } from "./helpers";
 
 // 실제 콘텐츠 자리(content/exams/)의 모든 .json이 kind에 맞는 형식이고 폴더 교차 검사를 통과하는지 본다
 // (교시 파일·정답 파일·종목 정의. `npm run content:check`를 인자 없이 돌릴 때와 같은 검사다).
@@ -34,6 +36,13 @@ test("종목 정의 content/exams/gongin/exam.json: 교시 구성, 시험 시간
     id: "gongin",
     name: "공인중개사",
     publisher: "한국산업인력공단",
+    attribution: {
+      author: "인문교육출제부",
+      archive: "자격별 자료실",
+      stageNotes: {
+        2: "실제 시험에서 1차와 2차를 함께 본 경우, 1차에 합격하지 못하면 2차는 무효입니다. 여기의 판정에는 넣지 않았습니다.",
+      },
+    },
     sessions: [
       { stage: 1, period: 1, minutes: 100, questionCount: 80 },
       { stage: 2, period: 1, minutes: 100, questionCount: 80 },
@@ -81,6 +90,37 @@ test("종목 정의 content/exams/gongin/exam.json: 교시 구성, 시험 시간
       appliesTo: "2026년 제37회",
     },
   });
+});
+
+test("종목 정의 content/exams/jutaek/exam.json: 1차만 싣는 종목이고 값이 docs/facts.md의 것이다(S-6)", () => {
+  const data = readJson(path.join(EXAMS_DIR, "jutaek", "exam.json")) as Draft;
+  expect(validateExamDefinition(data)).toEqual({ ok: true, value: data });
+  expect(data).toEqual({
+    kind: "exam",
+    schemaVersion: 1,
+    id: "jutaek",
+    name: "주택관리사보",
+    publisher: "한국산업인력공단",
+    attribution: { author: "인문교육출제부", archive: "자격별 자료실" },
+    onlyStage: 1,
+    sessions: [
+      { stage: 1, period: 1, minutes: 100, questionCount: 80 },
+      { stage: 1, period: 2, minutes: 50, questionCount: 40 },
+    ],
+    passing: { subjectFullScore: 100, subjectMin: 40, averageMin: 60 },
+    source: {
+      url: "https://www.q-net.or.kr/crf005.do?id=crf00503s02&gSite=L&gId=59&jmCd=9744&jmInfoDivCcd=B0&jmNm=주택관리사보&seriesCd=59",
+      checkedOn: "2026-12-29",
+      appliesTo: "2026년 제29회",
+    },
+  });
+  const facts = readFileSync(path.join(ROOT, "docs", "facts.md"), "utf8");
+  const start = facts.indexOf("\n## 주택관리사보 1차 자료 위치 (S-4)\n");
+  expect(start).toBeGreaterThan(-1);
+  const section = facts.slice(start + 1).split("\n## ")[0];
+  for (const piece of [`\`${data.source.url}\``, `(작성자: ${data.attribution.author})`, data.attribution.archive]) {
+    expect(section).toContain(piece);
+  }
 });
 
 /** 값 안의 모든 글자열. */

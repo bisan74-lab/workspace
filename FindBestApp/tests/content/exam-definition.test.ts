@@ -225,3 +225,55 @@ describe("연도별 교시 구성 byYear(C-2j)", () => {
     ).toEqual([]);
   });
 });
+
+describe("출처 표시의 값 attribution과 한 차수만 싣는 종목 onlyStage(S-6)", () => {
+  /** 실제 종목 정의에서 1차만 남긴 것. */
+  const onlyFirst = () => {
+    const draft = examDefinitionDraft();
+    draft.onlyStage = 1;
+    delete draft.attribution.stageNotes;
+    for (const plan of [draft, ...draft.byYear]) {
+      plan.sessions = plan.sessions.filter(({ stage }: Draft) => stage === 1);
+    }
+    return draft;
+  };
+
+  test("stageNotes와 onlyStage는 없어도 되고, 모든 교시가 그 차수면 onlyStage를 적을 수 있다", () => {
+    expect(messagesAfter((d) => delete d.attribution.stageNotes)).toEqual([]);
+    expect(messages(onlyFirst())).toEqual([]);
+  });
+
+  test.each([
+    { what: "attribution이 없다", change: (d: Draft) => delete d.attribution, line: "attribution: 필요한 키가 없습니다" },
+    { what: "attribution이 글이다", change: (d: Draft) => (d.attribution = "가"), line: 'attribution: 객체여야 합니다(지금 "가")' },
+    { what: "author가 없다", change: (d: Draft) => delete d.attribution.author, line: "attribution.author: 필요한 키가 없습니다" },
+    { what: "author가 빈 글이다", change: (d: Draft) => (d.attribution.author = ""), line: 'attribution.author: 비어 있지 않은 문자열이어야 합니다(지금 "")' },
+    { what: "archive가 없다", change: (d: Draft) => delete d.attribution.archive, line: "attribution.archive: 필요한 키가 없습니다" },
+    { what: "archive가 빈 글이다", change: (d: Draft) => (d.attribution.archive = ""), line: 'attribution.archive: 비어 있지 않은 문자열이어야 합니다(지금 "")' },
+    { what: "모르는 키가 있다", change: (d: Draft) => (d.attribution.note = "가"), line: "attribution.note: 모르는 키입니다" },
+    { what: "stageNotes가 배열이다", change: (d: Draft) => (d.attribution.stageNotes = []), line: "attribution.stageNotes: 객체여야 합니다(지금 [])" },
+    ...["2차", "0", "02", "-1", "1.5", "3"].map((name) => ({
+      what: `stageNotes의 키가 이 종목의 차수가 아니다(${name})`,
+      change: (d: Draft) => (d.attribution.stageNotes = { [name]: "가" }),
+      line: `attribution.stageNotes.${name}: 키는 이 종목의 교시에 있는 차수여야 합니다(예: 2)`,
+    })),
+    { what: "stageNotes의 문장이 빈 글이다", change: (d: Draft) => (d.attribution.stageNotes["2"] = ""), line: 'attribution.stageNotes.2: 비어 있지 않은 문자열이어야 합니다(지금 "")' },
+  ])("$what → $line", ({ change, line }) => {
+    expect(messagesAfter(change)).toEqual([line]);
+  });
+
+  test.each([0, -1, 1.5, "1", null])("onlyStage가 1 이상 정수가 아니다: %j", (value) => {
+    const draft = onlyFirst();
+    draft.onlyStage = value;
+    expect(messages(draft)).toEqual([`onlyStage: 1 이상 정수여야 합니다(지금 ${JSON.stringify(value)})`]);
+  });
+
+  test.each([
+    { where: "맨 위", path: "sessions[1]", push: (d: Draft, session: Draft) => d.sessions.push(session) },
+    { where: "byYear", path: "byYear[2].sessions[1]", push: (d: Draft, session: Draft) => d.byYear[2].sessions.push(session) },
+  ])("$where에 onlyStage와 다른 차수의 교시가 있다", ({ path: place, push }) => {
+    const draft = onlyFirst();
+    push(draft, { stage: 2, period: 1, minutes: 50, questionCount: 40 });
+    expect(messages(draft)).toEqual([`${place}.stage: onlyStage(1)와 같은 차수여야 합니다(지금 2)`]);
+  });
+});

@@ -71,6 +71,8 @@ describe("무료 회차", () => {
     const known = [
       ...["round", "session", "questions"],
       ...["examId", "examName", "publisher", "year", "free", "questionCount", "sessions"],
+      // 종목 정의의 출처 값(S-6). `2`는 `stageNotes`의 차수다.
+      ...["attribution", "author", "archive", "stageNotes", "2"],
       ...["stage", "period", "minutes", "subjects", "name", "from", "to"],
       ...["number", "page", "verification", "stem", "blocks", "choices", "choiceHeaders"],
       ...["type", "items", "level", "text", "headerRows", "headerCols", "rows", "colSpan", "rowSpan"],

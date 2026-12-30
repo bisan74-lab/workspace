@@ -25,7 +25,10 @@ export interface Session {
   stage: number;
   /** 교시. */
   period: number;
-  /** 형별. 문제지에 형별 표시가 없으면 null. */
+  /**
+   * 형별. 문제지에 형별 표시가 없으면 null. 같은 회차의 정답 파일과 같은 값이다. 문제지에는 형별이 없고 정답표에만 있으면,
+   * 표본 문항을 풀어 순서가 같음을 확인한 회차에서만 두 파일에 정답표의 형을 적는다.
+   */
   form: "A" | "B" | null;
 }
 
@@ -99,8 +102,8 @@ export interface TableBlock extends TableBody {
 }
 
 /**
- * 글상자 밖의 표 바로 뒤에 테두리 없이 이어지는 글 하나(각주, 번호를 달고 이어지는 자료 항목).
- * `table`이나 다른 `footnote` 바로 뒤에만 온다.
+ * 글상자 밖의 표나 글상자 바로 뒤에 테두리 없이 이어지는 글 하나(각주, 번호를 달고 이어지는 자료 항목, 묻는 문장).
+ * `table`이나 `box`, 다른 `footnote` 바로 뒤에만 온다.
  */
 export interface FootnoteBlock {
   type: "footnote";
@@ -216,6 +219,7 @@ export interface AnswersSession {
    * 형별. 이 정답표가 맞는 문제지의 형이다. 정답표에 형별이 적혀 있으면 그것을 적는다.
    * 문제지에도 정답표에도 없으면 null이다. 문제지에만 있으면 표본 문항을 풀어 순서가 같음을 확인한 회차에서만
    * 문제지의 형을 적고, 확인하지 못했으면 옮기지 말고 보고한다. 2025년은 "A"다(10문항 확인. docs/facts.md).
+   * 정답표에만 있을 때도 표본 문항을 풀어 순서가 같음을 확인한 회차에서만 적는다. 교시 파일의 `form`과 같은 값이다.
    */
   form: "A" | "B" | null;
   /** `answers[i]`가 `i + 1`번의 정답이다. */
@@ -283,6 +287,16 @@ export interface ExamYearRange {
   source: ExamDefinitionSource;
 }
 
+/** 출처 표시에 적는 종목의 값. 작성자와 자료실은 공단이 그 종목의 자료를 개방하며 적은 것이다. */
+export interface ExamAttribution {
+  /** 공단이 출처 표시 문장에 적은 작성자. */
+  author: string;
+  /** 큐넷에서 원본을 받을 수 있는 곳의 이름. */
+  archive: string;
+  /** 그 차수의 결과 화면에만 붙는 말(차수 → 문장). 우리 판정에 넣지 않은 규칙을 알린다. */
+  stageNotes?: Readonly<Record<string, string>>;
+}
+
 /** 종목 정의. 자리는 `content/exams/<종목>/exam.json`. */
 export interface ExamDefinition {
   kind: "exam";
@@ -291,6 +305,9 @@ export interface ExamDefinition {
   id: string;
   name: string;
   publisher: string;
+  attribution: ExamAttribution;
+  /** 이 차수만 싣는 종목이면 그 차수. `sessions`와 `byYear`의 모든 교시가 이 차수다. */
+  onlyStage?: number;
   /** 교시 구성. `byYear`에 든 해에는 그쪽의 것을 쓴다(고르는 일은 `sessionPlanOf` 한곳에서 한다). */
   sessions: ExamSessionDefinition[];
   /** 교시 구성이 다른 해. 연도가 서로 겹치지 않는다. */

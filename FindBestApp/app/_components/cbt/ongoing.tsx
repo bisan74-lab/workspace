@@ -9,7 +9,7 @@ export function Ongoing({ exams }: { exams: readonly PublicExam[] }) {
     <OngoingList
       sessions={rounds.flatMap((round) =>
         round.sessions.map((session) => ({
-          title: `${roundTitle(round)} ${sessionTitle(session)}`,
+          title: `${roundTitle(round)} ${round.examName} ${sessionTitle(session)}`,
           path: cbtPath(round, session),
           storageKey: progressKey({ ...round, ...session }),
           minutes: session.minutes,

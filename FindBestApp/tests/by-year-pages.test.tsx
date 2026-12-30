@@ -6,6 +6,7 @@ import SessionPage, * as sessionPage from "@/app/[exam]/[year]/[session]/page";
 import RoundPage from "@/app/[exam]/[year]/page";
 import { questionSource } from "@/lib/attribution";
 import { findRound, loadCatalog, sessionTitle } from "@/lib/exams";
+import { examDefinitionDraft } from "./content/helpers";
 import {
   EXAM_ID,
   makeInventedRound,
@@ -83,7 +84,8 @@ describe("목록", () => {
 });
 
 test("periodNames가 false일 때만 이름에서 교시를 뺀다. 차수와 교시만 주면 전과 같은 글이다", () => {
-  const round = { examId: EXAM_ID, examName: "공인중개사", publisher: "한국산업인력공단", year: 2016, round: 27 };
+  const { attribution } = examDefinitionDraft();
+  const round = { examName: "공인중개사", publisher: "한국산업인력공단", year: 2016, round: 27, attribution };
   expect(sessionTitle({ stage: 2, period: 1, periodNames: false })).toBe("2차");
   expect(sessionTitle({ stage: 2, period: 1 })).toBe("2차 1교시");
   expect(questionSource(round, { stage: 2, period: 1, periodNames: false }, 120)).toBe(

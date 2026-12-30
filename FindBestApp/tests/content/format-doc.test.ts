@@ -71,7 +71,7 @@ test("예 글자열이 절에 글자 그대로 있다", () => {
 });
 
 describe("대표 글자 표", () => {
-  // `| 종류 | 대표 | 잡는 코드 | 보는 곳 |` 표의 몸 12줄.
+  // `| 종류 | 대표 | 잡는 코드 | 보는 곳 |` 표의 몸 15줄.
   const rows = section
     .slice(section.indexOf("| 종류 | 대표"), section.indexOf("### 2."))
     .split("\n")
@@ -88,6 +88,9 @@ describe("대표 글자 표", () => {
       "큰따옴표",
       "낫표",
       "위첨자·단위",
+      "원화 기호",
+      "도·섭씨",
+      "곱셈표",
       "전각 영숫자·부호",
       "로마 숫자",
       "공백",
@@ -107,8 +110,8 @@ describe("대표 글자 표", () => {
 
   test("잡는 코드가 수용 기준의 표 A만큼 적혀 있다", () => {
     // 낱개 코드와 범위를 합친 개수: 가운뎃점 8, 붙임표 4, 물결표 3, 동그라미 4, 작은따옴표 4, 큰따옴표 2,
-    // 낫표 2, 위첨자·단위 5, 전각 1, 로마 숫자 1, 공백 8, 그 밖 3.
-    expect(caught).toHaveLength(45);
+    // 낫표 2, 위첨자·단위 5, 원화 1, 도·섭씨 3, 전각 1, 로마 숫자 1, 공백 8, 그 밖 3.
+    expect(caught).toHaveLength(49);
   });
 
   test.each(caught)("$kind: 표에 적힌 $written(범위면 양 끝)을 검증기가 잡는다", ({ from, to }) => {
@@ -145,13 +148,16 @@ describe("공백과 좁은 틈 표", () => {
   const examples = (cell: string) => Array.from(cell.matchAll(/`([^`]+)`/g), (match) => match[1]);
 
   test("공백, %, 단위, 물결표, 빈 괄호, 수식 쉼표, NFC 줄이 있다", () => {
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(11);
     const heads = rows.map((cells) => cells[0]).join("\n");
-    for (const word of ["공백", "`%`", "단위", "물결표", "빈 괄호", "수식 쉼표", "NFC"]) {
+    for (const word of ["공백", "`%`", "단위", "도(`°`)", "원화 기호", "곱셈표", "물결표", "빈 괄호", "수식 쉼표", "NFC"]) {
       expect(heads).toContain(word);
     }
     expect(rows.map((cells) => cells[3])).toEqual([
       "글 전체",
+      "수식 밖",
+      "수식 밖",
+      "수식 밖",
       "수식 밖",
       "수식 밖",
       "수식 밖",
@@ -164,7 +170,7 @@ describe("공백과 좁은 틈 표", () => {
 
   test("'오류인 꼴'에 적은 예는 모두 걸리고 '바른 꼴'에 적은 예는 모두 통과한다", () => {
     // NFC 줄의 예는 코드로 적혀 있어(코드 글이 `e` 하나뿐) 여기서 빼고 text-rules.test.ts에서 본다.
-    const checked = rows.slice(0, 6);
+    const checked = rows.slice(0, 9);
     const wrong = checked.flatMap((cells) => examples(cells[1]));
     const right = checked.flatMap((cells) => examples(cells[2]));
     expect(wrong.length).toBeGreaterThanOrEqual(12);
@@ -257,8 +263,8 @@ describe("표 아래의 각주(C-2g 수용 기준 10)", () => {
     for (const piece of [
       "종류는 넷이다: `box`",
       "`table`(글상자 밖의 표",
-      "`footnote`(그 표 바로 뒤에 테두리 없이 이어지는 글",
-      "**`table` 블록이나 다른 `footnote` 블록 바로 뒤에만 온다.**",
+      "`footnote`(그 표나 글상자 바로 뒤에 테두리 없이 이어지는 글",
+      "**`table`이나 `box`, 다른 `footnote` 블록 바로 뒤에만 온다.**",
       "번호나 머리 기호마다 블록 하나씩, 위에서부터 적는다",
       "떼지 않고 그 뒤는 한 칸 띈다",
       "`값<sup>1)</sup>`",
@@ -400,15 +406,21 @@ describe("정답 파일, 종목 정의, 폴더 교차 검사(C-2c 수용 기준 
       ...after((d) => (d.sessions[2].period = 1)),
       ...after((d) => (d.byYear[1].from = 2014)),
       ...after((d) => d.byYear[0].sessions.push({ stage: 2, period: 2, minutes: 50, questionCount: 40 })),
+      ...after((d) => (d.attribution.stageNotes = { "2차": "가" })),
+      ...after((d) => {
+        d.onlyStage = 1;
+        delete d.byYear;
+        d.sessions.pop();
+      }),
     ];
-    expect(produced).toHaveLength(5);
+    expect(produced).toHaveLength(7);
     for (const line of produced) expect(examSection, line).toContain(`\`${line}\``);
   });
 
   test("종목 정의 절이 연도별 교시 구성(byYear)과 periodNames를 말한다(C-2j 수용 기준 9)", () => {
     expect(examSection).not.toContain("생략할 수 있는 키는 없다");
     for (const piece of [
-      "생략할 수 있는 키는 `byYear`와 그 항목의 `periodNames`뿐이다",
+      "생략할 수 있는 키는 `attribution.stageNotes`, `onlyStage`, `byYear`와 그 항목의 `periodNames`뿐이다",
       "회차의 연도가 `from`~`to`(두 끝 포함)에 들면 그 항목의 `sessions`를, 어느 항목에도 들지 않으면 맨 위의 `sessions`를 쓴다",
       "`from`이 `to`보다 크지 않으며, 항목끼리 연도가 겹치지 않는다",
       "`periodNames`는 `false`만 된다",
@@ -1305,13 +1317,12 @@ describe("쌓인 글 규칙(C-2i)", () => {
     }
   });
 
-  test("표의 17번: footnote는 글상자 밖의 표 바로 뒤에 테두리 없이 이어지는 글이고, 글 자리에 든다. 16번은 절차 문서를 가리킨다", () => {
+  test("표의 17번: footnote는 글상자 밖의 표나 글상자 바로 뒤에 테두리 없이 이어지는 글이고, 글 자리에 든다. 16번은 절차 문서를 가리킨다", () => {
     const format = doc.slice(doc.indexOf("\n## 형식\n"), doc.indexOf("\n## 정답 파일\n"));
     for (const piece of [
-      "`footnote`는 글상자 밖의 표 바로 뒤에 테두리 없이 이어지는 글이다. 각주도, 번호를 달고 이어지는 자료 항목도 여기에 적는다",
+      "`footnote`는 글상자 밖의 표나 글상자 바로 뒤에 테두리 없이 이어지는 글이다. 각주도, 번호를 달고 이어지는 자료 항목도, 묻는 문장도 여기에 적는다",
       "번호 없이 이어진 줄은 앞 블록에 잇는다",
       "`(2) 가나 다라`(지어낸 예)",
-      "글상자 뒤의 글은 `footnote`로 적지 않고 보고한다",
       '지문과 글상자 밖의 표 사이에 떨어져 찍힌 줄(`(단위: …)` 등)은 블록이 아니라 지문 끝에 잇는다(`docs/transcription.md` 4절 "글상자 밖의 표 앞뒤의 글")',
     ]) {
       expect(format, piece).toContain(piece);
@@ -1348,5 +1359,68 @@ test("수식 밖의 등호와 덧셈표도 양옆을 함께 정한다(C-2m 수�
     expect(item).toContain(`\`${example}\``);
     expect(stemMessages(example)).toEqual([]);
   }
-  expect(section).toContain("글 안의 붙임표·부등호·등호·덧셈표는 양옆을 함께 정한다(3의 26)");
+  expect(section).toContain("글 안의 붙임표·부등호·등호·덧셈표·곱셈표는 양옆을 함께 정한다(3의 26)");
+});
+
+describe("1단 쪽과 글상자 뒤의 글을 옮기는 데 더한 잣대(S-7a-1 수용 기준 7)", () => {
+  const format = doc.slice(doc.indexOf("\n## 형식\n"), doc.indexOf("\n## 정답 파일\n"));
+  const answers = doc.slice(doc.indexOf("\n## 정답 파일\n"), doc.indexOf("\n## 종목 정의\n"));
+  const FORM =
+    "교시 파일과 정답 파일의 `form`은 같은 값이다. 문제지에는 형별이 없고 정답표에만 있으면, 표본 문항을 풀어 순서가 같음을 확인한 회차에서만 두 파일에 정답표의 형을 적는다.";
+
+  test("형별이 정답표에만 있을 때의 문장이 형식 절과 정답 파일 절에 있다", () => {
+    expect(format).toContain(FORM);
+    expect(answers).toContain(FORM);
+  });
+
+  test("되풀이된 열 머리글은 한 번만 적고, 번호 없는 글은 묻는 문장이어도 블록 하나다", () => {
+    expect(format).toContain("같은 머리글 줄이 두세 번 찍혔으면 한 번만 적는다");
+    expect(format).toContain("번호 없는 글은 묻는 문장이어도 블록 하나다");
+    expect(format).not.toContain("글상자 뒤의 글은 `footnote`로 적지 않고");
+  });
+
+  test("단위 줄과 곱셈표 줄에 적은 정규식이 검증기와 같게 가른다", () => {
+    const written = (line: string) => {
+      const found = section.split("\n").find((candidate) => candidate.startsWith(`- ${line} 줄은 정규식 `));
+      return new RegExp(/정규식 `([^`]+)`로 본다/.exec(found ?? "")?.[1] ?? "정규식이 없다");
+    };
+    const cases: [string, string[]][] = [
+      ["단위", ["5 km", "5km", "30 MPa", "30MPa", "22 kV", "22 kVA", "5 major", "2.0 B", "3 m"]],
+      ["곱셈표", ["20x1년", "20 X 1", "20×1년", "8m × 3m", "x축", "3 x축", "2x 3", "ax1"]],
+    ];
+    for (const [line, texts] of cases) {
+      for (const text of texts) {
+        expect({ text, caught: stemMessages(text).length > 0 }).toEqual({ text, caught: written(line).test(text) });
+      }
+    }
+  });
+
+  test.each([
+    { number: 3, pieces: ["아래를 뜻하는 `하`(下)도 한 글자 접미사로 본다"], examples: ["가정하에"] },
+    { number: 3, pieces: ["끝을 뜻하는 `말`(末)도 `중`·`후`처럼 띈다"], examples: ["분기 말"] },
+    { number: 4, pieces: ["`(단,`이 아닌 글 괄호에도 똑같이 쓴다"], examples: ["얼마인가? (가나는"] },
+    {
+      number: 4,
+      pieces: ["앞줄이 마침표로 끝나고 다음 줄이 `(주)`로 시작하면 한 칸 띈다"],
+      examples: ["가격은 ₩10이다. (주)가나는"],
+    },
+    { number: 11, pieces: ["`월`과 날 사이를 벌리거나 좁혀 찍은 것은 틈을 재지 않고 한 칸 띈다"], examples: ["11월 30일"] },
+    {
+      number: 15,
+      pieces: ["이름을 끝까지 적고 값을 맨 뒤에 한 칸 띄어 적는다"],
+      examples: ["○ 가나 비용(다라 포함) ₩3,000"],
+    },
+    {
+      number: 26,
+      pieces: ["한 식에 이어진 곱셈표는 틈을 모두 모은 평균으로 정해 모두 띄거나 모두 붙인다", "연도 표기의 곱셈표는 재지 않고 붙인다"],
+      examples: ["가로 8m × 세로 3m", "300×150×6", "20×1년"],
+    },
+  ])("3의 $number: $pieces.0", ({ number, pieces, examples }) => {
+    const item = manualItem(number);
+    for (const piece of pieces) expect(item).toContain(piece);
+    for (const example of examples) {
+      expect(item).toContain(`\`${example}\``);
+      expect(stemMessages(example)).toEqual([]);
+    }
+  });
 });

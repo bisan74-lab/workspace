@@ -583,7 +583,6 @@ describe("2025년 제36회 준비물(C-4f-1 수용 기준 7·8)", () => {
     expect(text).not.toContain("글상자·표가 2개 이상");
     for (const piece of [
       "글상자와 글상자 밖의 표가 위아래로 이어지면 원문 순서대로 `blocks`에 적는다. 나란히 놓여 순서를 가릴 수 없으면 보고한다",
-      "글상자와 보기 사이에 글이 더 이어지는 것(글상자 뒤의 글)",
       "그림·도형·그래프",
       "묶음 문항",
       "보기 안의 표·글상자",
@@ -598,7 +597,7 @@ describe("2025년 제36회 준비물(C-4f-1 수용 기준 7·8)", () => {
   test("표 아래의 각주는 footnote로 적고 보고하지 않는다. 모서리 칸의 구분 + 괄호 글은 구분이다(C-2g)", () => {
     const report = section("옮기지 말고 보고할 것");
     expect(report).toContain(
-      "글상자 밖의 표 바로 뒤에 테두리 없이 이어지는 글은 각주가 아니어도 보고할 것이 아니다. `footnote` 블록으로 적는다",
+      "글상자 밖의 표나 글상자 바로 뒤에 테두리 없이 이어지는 글은 각주가 아니어도 보고할 것이 아니다. `footnote` 블록으로 적는다",
     );
     expect(report).not.toContain("각주가 아닌 글이 이어지는 것");
     expect(doc).not.toContain("글상자·표와 보기 사이에 글이 더 이어지는 것");
@@ -863,7 +862,7 @@ describe("쌓인 글 규칙과 구조 요약의 자리(C-2i)", () => {
         "각주도, 번호를 달고 이어지는 자료 항목도 여기에 적는다",
         "번호 없이 이어진 줄은 앞 블록에 잇는다",
         "떼지 않고 그 뒤는 한 칸 띈다: `(2) 가나 다라`(지어낸 예)",
-        "글상자 뒤의 글은 `footnote`가 아니다. 여전히 보고한다",
+        "글상자 바로 뒤에 테두리 없이 이어지는 글도 `footnote`로 적는다",
       ],
     },
     {
@@ -972,6 +971,56 @@ describe("쌓인 글 규칙과 구조 요약의 자리(C-2i)", () => {
         const found = findStructure(summary.sha256, pdf);
         expect(found.ok && found.file, `${name} ${pdf}`).toBe(file);
       }
+    }
+  });
+});
+
+describe("1단 쪽(S-7a-1 수용 기준 7)", () => {
+  test("렌더링: 가로띠 셋의 구역, y0 ~ y1, 그림 이름이 표에 있다", () => {
+    const text = subsection("렌더링");
+    for (const [y0, y1] of [["0", "0.373"], ["0.293", "0.707"], ["0.627", "1"]]) {
+      expect(text).toContain(`| \`0 ${y0} 1 ${y1}\` | ${y0} ~ ${y1} | \`clip-0-${y0}-1-${y1}\` |`);
+    }
+    expect(text).toContain("모든 글줄이 가운데서 잘리는데 오류는 나지 않는다");
+    expect(text).toContain("읽는 순서는 위 → 가운데 → 아래다");
+  });
+
+  test("구조 요약: 새 인자 셋과 두 키, 되풀이된 열 머리글의 밑줄", () => {
+    const text = subsection("구조 요약");
+    for (const piece of [
+      '`--outside-boxes "<PDF 이름>" <쪽> <개수>`',
+      '`--seen-tables "<PDF 이름>" <쪽> <행x열,…>`',
+      "쪽이 1단인 zip에는 `--one-column`을 준다",
+      "`boxes` 뒤에 `outsideBoxes`가",
+      "`tables` 뒤에 `seenTables`",
+      "**되풀이된 열 머리글의 밑줄도 이것으로 준다.**",
+      "단 구분선이 **있는** 쪽이 `주의:`이고",
+    ]) {
+      expect(text, piece).toContain(piece);
+    }
+    const checked = subsection("옮긴 파일 검사");
+    expect(checked).toContain("요약의 `boxes`에서 `outsideBoxes`를 뺀 수");
+    expect(checked).toContain("요약의 `tables`(`seenTables`가 있는 쪽은 그것");
+  });
+
+  test("4절: 선이 빠진 표, 글상자 뒤의 글, 이름 없는 도면", () => {
+    const tables = subsection("선이 빠진 표");
+    expect(tables).toContain("줄 사이의 가로선이 빠져 있어도 글줄마다 한 행으로 적는다");
+    expect(tables).toContain("열마다 끊긴 짧은 가로선만 있으면 글상자가 아니라 표다");
+    expect(subsection("글상자 밖의 표 앞뒤의 글")).toContain("묻는 문장이어도 `footnote` 하나로 적는다");
+    const alt = subsection("그림의 `alt`");
+    expect(alt).toContain("**이름이 하나도 없고 치수만 찍힌 도면**은 바깥 도형부터 도형마다 한 문장이다");
+    expect(alt).toContain("`바깥 사각형(가로 8m, 세로 3m). 안쪽 사각형(가로 2m, 세로 1m).`");
+    expect(section("옮기지 말고 보고할 것")).not.toContain("글상자 뒤의 글");
+  });
+
+  test("형별: 정답표에만 있을 때의 말이 두 문서와 types.ts의 두 자리에서 같다", () => {
+    const plain = (text: string) => text.replace(/^\s*\* ?/gm, "").replaceAll("`", "").replace(/\s+/g, " ");
+    const read = (...parts: string[]) => plain(readFileSync(path.join(ROOT, ...parts), "utf8"));
+    const rule =
+      "문제지에는 형별이 없고 정답표에만 있으면, 표본 문항을 풀어 순서가 같음을 확인한 회차에서만 두 파일에 정답표의 형을 적는다";
+    for (const text of [plain(doc), read("docs", "content-format.md"), read("lib", "content", "types.ts")]) {
+      expect(text).toContain(rule);
     }
   });
 });

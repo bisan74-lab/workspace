@@ -5,6 +5,7 @@ import { renderToString } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import ExamPage from "@/app/[exam]/page";
 import HomePage from "@/app/page";
+import { listExams } from "@/lib/exams";
 import { SITE_NAME } from "@/lib/site";
 import {
   DIVIDED_SESSIONS,
@@ -49,8 +50,8 @@ test("실제 content/exams/: h1이 하나이고 사이트 이름이다. 종목 �
 
   expectOneHeading();
   const links = screen.getAllByRole("link");
-  expect(links.map((link) => link.getAttribute("href"))).toEqual(["/gongin"]);
-  expect(links[0].textContent).toContain("공인중개사");
+  expect(links.map((link) => link.getAttribute("href"))).toEqual(listExams().map(({ id }) => `/${id}`));
+  expect(links.find((link) => link.getAttribute("href") === "/gongin")?.textContent).toContain("공인중개사");
   expect(container.textContent).not.toMatch(/준비 중/);
 });
 
@@ -67,7 +68,8 @@ async function countOnExamPage(): Promise<{ open: number; all: number }> {
 describe("회차의 수는 아직 열지 않은 회차를 빼고 센다(W-12)", () => {
   test("실제 content/exams/: 종목 홈의 표시 가운데 `아직 열지 않음`이 아닌 것의 수와 같다", async () => {
     const { open } = await countOnExamPage();
-    expect(renderToString(<HomePage />)).toContain(`>${open}개 회차<`);
+    const { container } = render(<HomePage />);
+    expect(container.querySelector('a[href="/gongin"]')?.lastElementChild?.textContent).toBe(`${open}개 회차`);
   });
 
   test("지어낸 폴더: 2026·2025년은 세고 열지 않은 2018·2017년은 세지 않는다", async () => {

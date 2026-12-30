@@ -6,6 +6,7 @@ import { ANSWERS_FILE_NAME, type FolderEntry } from "../content/folder.ts";
 import type { FigureImages } from "../content/figures.ts";
 import type {
   AnswersFile,
+  ExamAttribution,
   ExamDefinition,
   Passing,
   Question,
@@ -54,6 +55,10 @@ export interface PublicRound {
   examId: string;
   examName: string;
   publisher: string;
+  /** 출처 표시에 적는 종목의 값. */
+  attribution: ExamAttribution;
+  /** 한 차수만 싣는 종목이면 그 차수. */
+  onlyStage?: number;
   year: number;
   /** 회차(제37회의 37). */
   round: number;
@@ -70,6 +75,8 @@ export interface PublicExam {
   id: string;
   name: string;
   publisher: string;
+  /** 한 차수만 싣는 종목이면 그 차수. */
+  onlyStage?: number;
   passing: Passing;
   /** 연도가 큰 것부터. */
   rounds: readonly PublicRound[];
@@ -243,6 +250,8 @@ function publicRound(definition: ExamDefinition, folder: YearFolder): Omit<Publi
     examId: definition.id,
     examName: definition.name,
     publisher: definition.publisher,
+    attribution: definition.attribution,
+    ...(definition.onlyStage === undefined ? {} : { onlyStage: definition.onlyStage }),
     year: folder.year,
     round: folder.sessions[0].file.exam.round,
     questionCount: sessions.reduce((sum, session) => sum + session.questionCount, 0),
@@ -321,6 +330,7 @@ function buildCatalog(entries: readonly FolderEntry[]): Loaded {
       id,
       name: definition.name,
       publisher: definition.publisher,
+      ...(definition.onlyStage === undefined ? {} : { onlyStage: definition.onlyStage }),
       passing: definition.passing,
       rounds: published
         .map((round) => ({ ...round, free: round.year === freeYear }))

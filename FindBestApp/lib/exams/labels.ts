@@ -12,6 +12,21 @@ export function roundTitle(round: { year: number; round: number }): string {
   return `${round.year}년 제${round.round}회`;
 }
 
+/** 종목 홈의 제목 `공인중개사 기출문제`. 한 차수만 싣는 종목이면 `주택관리사보 1차 기출문제`. */
+export function examTitle({ name, onlyStage }: { name: string; onlyStage?: number }): string {
+  return `${name}${onlyStage === undefined ? "" : ` ${onlyStage}차`} 기출문제`;
+}
+
+/** 한 차수만 싣는 종목의 표시 `1차 전용`. */
+export function onlyStageLabel(stage: number): string {
+  return `${stage}차 전용`;
+}
+
+/** 한 차수만 싣는다고 알리는 글. */
+export function onlyStageNotice(stage: number): string {
+  return `${onlyStageLabel(stage)}입니다. ${stage === 1 ? "2차" : "다른 차수의"} 시험 문제는 싣지 않았습니다.`;
+}
+
 /** `1차 1교시`. 교시 이름을 쓰지 않는 해(`periodNames: false`)의 교시면 `1차`. */
 export function sessionTitle(session: { stage: number; period: number; periodNames?: false }): string {
   if (session.periodNames === false) return `${session.stage}차`;

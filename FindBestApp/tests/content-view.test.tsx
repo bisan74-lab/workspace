@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import { QuestionView } from "@/app/_components/question/question-view";
 import { readFigures } from "@/lib/content/figures";
 import { listExams, sessionSegment } from "@/lib/exams";
+import { examDefinitionDraft } from "./content/helpers";
 import { REAL_EXAMS_DIR, realSessionFiles } from "./exams/helpers";
 import { differentPlace } from "./question-helpers";
 
@@ -22,10 +23,11 @@ test("공개 회차의 교시가 빠짐없이 들어 있다", () => {
   expect(sessions.map(({ name, file }) => [name, file.questions.length])).toEqual(expect.arrayContaining(published));
 });
 
+const { attribution } = examDefinitionDraft();
+
 describe.each(["읽는 화면", "푸는 화면"])("%s", (screen) => {
   test.each(sessions)("$name: 던지지 않고 글이 교시 파일과 같다", ({ name, file }) => {
-    const { id, ...exam } = file.exam;
-    const round = { ...exam, examId: id, examName: exam.name };
+    const round = { ...file.exam, examName: file.exam.name, attribution };
     const { images } = readFigures(file, path.dirname(path.join(REAL_EXAMS_DIR, name)));
     const page = document.createElement("div");
     const problems = file.questions.flatMap((question) => {

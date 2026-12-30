@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Ongoing } from "@/app/_components/cbt/ongoing";
-import { accessOf, examPath, listExams, pageMetadata, type PublicExam, roundCountLabel } from "@/lib/exams";
+import { accessOf, examPath, listExams, onlyStageLabel, pageMetadata, type PublicExam, roundCountLabel } from "@/lib/exams";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 
 export function generateMetadata(): Metadata {
@@ -47,7 +47,14 @@ export default function HomePage() {
                 href={examPath(exam.id)}
                 className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-neutral-300 px-4 py-3 active:bg-neutral-100 dark:border-neutral-700 dark:active:bg-neutral-900"
               >
-                <span className="text-lg font-semibold">{exam.name}</span>
+                {exam.onlyStage === undefined ? (
+                  <span className="text-lg font-semibold">{exam.name}</span>
+                ) : (
+                  <span className="flex flex-col gap-0.5">
+                    <span className="text-lg font-semibold">{exam.name}</span>
+                    <span className="text-sm text-neutral-600 dark:text-neutral-400">{onlyStageLabel(exam.onlyStage)}</span>
+                  </span>
+                )}
                 <span className="shrink-0 text-sm text-neutral-600 dark:text-neutral-400">
                   {roundCountLabel(openCount(exam))}
                 </span>

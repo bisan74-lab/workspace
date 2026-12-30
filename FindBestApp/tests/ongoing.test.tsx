@@ -71,14 +71,14 @@ describe("홈", () => {
     ["시간이 끝난 뒤 계속", OVER, "시험 시간 끝남"],
     ["멈춤", PAUSED, "멈춤"],
     ["시간 없이", UNTIMED, "시간 없이 푸는 중"],
-  ])("%s: 회차와 교시, 답한 문항 수, 상태가 있는 링크 하나가 그 교시의 푸는 화면으로 간다", (_state, run, text) => {
+  ])("%s: 회차와 종목과 교시, 답한 문항 수, 상태가 있는 링크 하나가 그 교시의 푸는 화면으로 간다", (_state, run, text) => {
     save(FIRST, valueOf(run()));
-    expect(listed(open())).toEqual([["/gongin/2020/1-1/cbt", "2020년 제31회 1차 1교시", `답한 문항 2개, ${text}`]]);
+    expect(listed(open())).toEqual([["/gongin/2020/1-1/cbt", "2020년 제31회 공인중개사 1차 1교시", `답한 문항 2개, ${text}`]]);
   });
 
   test("답을 하나도 고르지 않았어도 시작했으면 나온다", () => {
     save(FIRST, valueOf(PAUSED(), {}));
-    expect(listed(open())).toEqual([["/gongin/2020/1-1/cbt", "2020년 제31회 1차 1교시", "답한 문항 0개, 멈춤"]]);
+    expect(listed(open())).toEqual([["/gongin/2020/1-1/cbt", "2020년 제31회 공인중개사 1차 1교시", "답한 문항 0개, 멈춤"]]);
   });
 
   test("여럿이면 회차 목록의 차례다. 이용권으로 여는 회차도 나오고, 교시 이름을 쓰지 않는 해에는 교시라는 말이 없다", () => {
@@ -86,9 +86,9 @@ describe("홈", () => {
     save("cbt:gongin-2020-2-2", valueOf(PAUSED()));
     save(FIRST, valueOf(RUNNING()));
     expect(listed(open()).map(([href, title]) => [href, title])).toEqual([
-      ["/gongin/2020/1-1/cbt", "2020년 제31회 1차 1교시"],
-      ["/gongin/2020/2-2/cbt", "2020년 제31회 2차 2교시"],
-      ["/gongin/2016/2-1/cbt", "2016년 제27회 2차"],
+      ["/gongin/2020/1-1/cbt", "2020년 제31회 공인중개사 1차 1교시"],
+      ["/gongin/2020/2-2/cbt", "2020년 제31회 공인중개사 2차 2교시"],
+      ["/gongin/2016/2-1/cbt", "2016년 제27회 공인중개사 2차"],
     ]);
   });
 

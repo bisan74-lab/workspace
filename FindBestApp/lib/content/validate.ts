@@ -392,10 +392,11 @@ function checkBlocks(ctx: Ctx, blocks: unknown, path: string): void {
     } else if (block.type === "footnote") {
       expectObject(ctx, block, blockPath, ["type", "text"]);
       if (has(block, "text")) checkRichText(ctx, block.text, key(blockPath, "text"), false);
-      // 자리를 풀어 두면 지문이나 형식에 없는 글을 각주로 적어도 알 수 없다.
+      // 자리를 풀어 두면 지문이나 형식에 없는 글을 여기에 적어도 알 수 없다.
       const before: unknown = i === 0 ? undefined : blocks[i - 1];
-      if (!isRecord(before) || (before.type !== "table" && before.type !== "footnote")) {
-        report(ctx, blockPath, '각주("footnote")는 "table"이나 다른 "footnote" 블록 바로 뒤에만 옵니다');
+      const after = isRecord(before) ? before.type : undefined;
+      if (after !== "table" && after !== "box" && after !== "footnote") {
+        report(ctx, blockPath, '각주("footnote")는 "table"이나 "box", 다른 "footnote" 블록 바로 뒤에만 옵니다');
       }
     } else if (block.type === "figure") {
       expectObject(ctx, block, blockPath, ["type", "file", "sha256", "alt"]);

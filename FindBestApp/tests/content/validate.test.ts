@@ -484,14 +484,15 @@ describe("표 아래의 각주(C-2g 수용 기준 1·2)", () => {
     ["[T, F, F]", [T(), F(), F("※ 둘째 각주")]],
     ["[T, F, T, F]", [T(), F(), T(), F("* 별표로 시작하는 각주")]],
     ["[box, T, F]", [box(), T(), F()]],
+    ["[box, F, F]", [box(), F(), F("※ 둘째 글")]],
+    ["[T, box, F]", [T(), box(), F()]],
   ])("%s는 통과한다", (_, blocks) => {
     expect(errorsWith(blocks)).toEqual([]);
   });
 
   const cases: { what: string; blocks: Draft[]; path: string; message: string }[] = [
     { what: "맨 앞", blocks: [F()], path: "[0]", message: "바로 뒤에만" },
-    { what: "글상자 뒤", blocks: [box(), F()], path: "[1]", message: "바로 뒤에만" },
-    { what: "표와 글상자 뒤", blocks: [T(), box(), F()], path: "[2]", message: "바로 뒤에만" },
+    { what: "빈 글(글상자 뒤)", blocks: [box(), F("")], path: "[1].text", message: "비어 있으면 안 됩니다" },
     { what: "빈 글", blocks: [T(), F("")], path: "[1].text", message: "비어 있으면 안 됩니다" },
     { what: "text 없음", blocks: [T(), { type: "footnote" }], path: "[1].text", message: "필요한 키가 없습니다" },
     { what: "모르는 키", blocks: [T(), { ...F(), level: 0 }], path: "[1].level", message: "모르는 키입니다" },

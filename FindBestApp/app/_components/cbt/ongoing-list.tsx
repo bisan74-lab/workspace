@@ -6,7 +6,7 @@ import { ongoingText } from "@/lib/cbt/ongoing";
 import { readItem, watchStorage } from "@/lib/cbt/watch";
 
 interface OngoingSession {
-  /** `2026년 제37회 1차 1교시`. */
+  /** `2026년 제37회 공인중개사 1차 1교시`. */
   title: string;
   /** 푸는 화면의 주소. */
   path: string;
