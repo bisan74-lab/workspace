@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
+import { findRound } from "@/lib/exams";
 import { findStructure } from "@/scripts/content-files";
 import { readJson, ROOT, SAMPLE_PATH, STRUCTURE_PATH } from "./helpers";
 import { createHash } from "node:crypto";
@@ -785,23 +786,43 @@ describe("다음 회차를 열기 전에 메운 절차(C-2f 수용 기준 1·2·
 
   // git 저장소가 아닌 곳(풀어 놓은 묶음)에서는 속성을 물을 수 없다.
   const inGit = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: ROOT }).status === 0;
-  test.skipIf(!inGit)("무료 회차가 아닌 회차는 파일이 아직 없어도 공개 묶음에서 빠진다(.gitattributes)", () => {
-    const attribute = (file: string) => {
-      const result = spawnSync("git", ["check-attr", "export-ignore", file], { cwd: ROOT, encoding: "utf8" });
-      expect(result.status).toBe(0);
-      return result.stdout.trim().split(": ").at(-1);
-    };
-    const files = ["1-1.json", "1-1-29.png", "answers.json"];
+  const attribute = (file: string) => {
+    const result = spawnSync("git", ["check-attr", "export-ignore", file], { cwd: ROOT, encoding: "utf8" });
+    expect(result.status).toBe(0);
+    return result.stdout.trim().split(": ").at(-1);
+  };
+  const EXAMS = ["gongin", "jutaek"];
+
+  test.skipIf(!inGit).each(EXAMS)("%s: 무료 회차가 아닌 회차는 파일이 아직 없어도 공개 묶음에서 빠진다(.gitattributes)", (exam) => {
+    const files = ["1-1.json", "1-1-1.png", "1-1-29.png", "answers.json"];
     // 폴더 자체도 본다. git archive는 폴더에 걸린 속성으로 폴더를 통째로 뺀다(파일의 속성만 보면 폴더 줄이 빠져도 모른다).
-    expect(attribute("content/exams/gongin/2026")).toBe("unspecified");
+    expect(attribute(`content/exams/${exam}/2026`)).toBe("unspecified");
     for (let year = 2014; year <= 2025; year += 1) {
-      expect(attribute(`content/exams/gongin/${year}`), String(year)).toBe("set");
+      expect(attribute(`content/exams/${exam}/${year}`), String(year)).toBe("set");
       for (const file of files) {
-        expect(attribute(`content/exams/gongin/${year}/${file}`), `${year}/${file}`).toBe("set");
+        expect(attribute(`content/exams/${exam}/${year}/${file}`), `${year}/${file}`).toBe("set");
       }
     }
     for (const file of [...files.map((name) => `2026/${name}`), "exam.json"]) {
-      expect(attribute(`content/exams/gongin/${file}`), file).toBe("unspecified");
+      expect(attribute(`content/exams/${exam}/${file}`), file).toBe("unspecified");
+    }
+  });
+
+  test.skipIf(!inGit)("저장소에 있는 회차 폴더 가운데 읽기 계층이 무료라고 한 회차만 공개 묶음에 나간다(L-2)", () => {
+    const real = path.join(ROOT, "content", "exams");
+    const folders = readdirSync(real).flatMap((exam) =>
+      readdirSync(path.join(real, exam))
+        .filter((name) => /^\d/.test(name))
+        .map((year) => ({ exam, year })),
+    );
+    expect(new Set(folders.map(({ exam }) => exam))).toEqual(new Set(EXAMS));
+    for (const { exam, year } of folders) {
+      const expected = findRound(exam, year)?.free === true ? "unspecified" : "set";
+      const folder = `content/exams/${exam}/${year}`;
+      expect(attribute(folder), folder).toBe(expected);
+      for (const name of readdirSync(path.join(ROOT, folder))) {
+        expect(attribute(`${folder}/${name}`), `${folder}/${name}`).toBe(expected);
+      }
     }
   });
 });
@@ -1001,6 +1022,38 @@ describe("1단 쪽(S-7a-1 수용 기준 7)", () => {
     const checked = subsection("옮긴 파일 검사");
     expect(checked).toContain("요약의 `boxes`에서 `outsideBoxes`를 뺀 수");
     expect(checked).toContain("요약의 `tables`(`seenTables`가 있는 쪽은 그것");
+  });
+
+  test("구조 요약: zip이 아닌 PDF를 주는 법, source의 두 이름, 요약의 자리(S-9)", () => {
+    const text = subsection("구조 요약");
+    for (const piece of [
+      "**zip이 아닌 PDF.**",
+      "첫 인자에 그 PDF 파일을 준다",
+      "요약의 `download`와 `pdf`는 둘 다 그 파일의 이름이고 `sha256`은 그 파일의 것이다",
+      "교시 파일의 `source.pdf`도 `source.download`와 같은 이름이다",
+      "받은 파일 하나에 파일 하나이고 도구의 출력 그대로다",
+      "주택관리사보 2022~2024년은 PDF 둘이라 `<연도>-1-1.json`과 `<연도>-1-2.json`이다",
+    ]) {
+      expect(text, piece).toContain(piece);
+    }
+    expect(section("순서와 산출물")).toContain("**받은 파일 하나에 파일 하나다**");
+  });
+
+  test("README: content:fetch의 종목·연도·형식, 받는 사람, 목록과 요약의 자리(S-9)", () => {
+    const lines = readFileSync(path.join(ROOT, "README.md"), "utf8").split("\n");
+    const line = (head: string) => lines.find((one) => one.startsWith(head)) ?? "";
+    const fetching = line("| `npm run content:fetch` |");
+    for (const piece of [
+      "[--exam <종목>] [--download]",
+      "`gongin`(2014~2026년, zip·PDF)",
+      "`jutaek`(2015~2026년, zip·PDF·HWP·JPG)",
+      "**실제로 받는 것은 메인 세션만 한다**",
+    ]) {
+      expect(fetching, piece).toContain(piece);
+    }
+    expect(line("- `content/sources/`:")).toContain("`jutaek.json`");
+    expect(line("- `content/structure/`:")).toContain("받은 파일(zip이나 PDF) 하나에 파일 하나다");
+    expect(line("- `scripts/py/`:")).toContain("zip이 아닌 문제지와 최종정답 PDF");
   });
 
   test("4절: 선이 빠진 표, 글상자 뒤의 글, 이름 없는 도면", () => {

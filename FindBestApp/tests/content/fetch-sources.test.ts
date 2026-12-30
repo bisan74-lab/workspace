@@ -21,6 +21,7 @@ import {
   REQUEST_LIMIT_MS,
   REST_MS,
   runFetchCommand,
+  type SourceExam,
   type SourceFile,
   validateSources,
 } from "@/scripts/fetch-sources";
@@ -29,6 +30,7 @@ import { type Draft, readJson, ROOT } from "./helpers";
 // 원본 내려받기(npm run content:fetch). 네트워크를 쓰지 않는다: 지어낸 응답과 임시 폴더만 쓰고 content/raw/를 읽지 않는다.
 
 const MANIFEST = path.join(ROOT, "content", "sources", "gongin.json");
+const JUTAEK_MANIFEST = path.join(ROOT, "content", "sources", "jutaek.json");
 const sha256 = (data: Buffer | string) => createHash("sha256").update(data).digest("hex");
 
 const realFetch = vi.fn(() => {
@@ -39,12 +41,18 @@ let dir = "";
 let rawDir = "";
 let manifestPath = "";
 
+/** 목록과 저장 폴더를 그 종목의 자리로 바꾼다. */
+function pickExam(exam: SourceExam): void {
+  rawDir = path.join(dir, "raw", exam);
+  manifestPath = path.join(dir, "sources", `${exam}.json`);
+}
+
 beforeEach(() => {
   realFetch.mockClear();
   vi.stubGlobal("fetch", realFetch);
   dir = mkdtempSync(path.join(os.tmpdir(), "content-fetch-"));
-  rawDir = path.join(dir, "raw");
-  manifestPath = path.join(dir, "sources.json");
+  pickExam("gongin");
+  mkdirSync(path.dirname(manifestPath));
 });
 
 afterEach(() => {
@@ -79,9 +87,9 @@ const BODIES = new Map([
   [33, BODY.recent],
 ]);
 
-function manifestOf(files: unknown[]): Draft {
+function manifestOf(files: unknown[], exam: string = path.basename(manifestPath, ".json")): Draft {
   return {
-    exam: "gongin",
+    exam,
     source: "지어낸 자료실",
     license: "공공누리 제1유형",
     licenseCheckedOn: "2026-12-24",
@@ -144,15 +152,15 @@ async function run(args: string[], answer?: (seq: number, call: Call) => Respons
       sleeps.push(ms);
       events.push("쉼");
     },
-    rawDir,
-    manifestPath,
+    rawRoot: path.join(dir, "raw"),
+    sourcesDir: path.join(dir, "sources"),
     say: (line) => lines.push(line),
   });
   return { code, calls, sleeps, events, lines, output: lines.join("\n") };
 }
 
 describe("목록 content/sources/gongin.json", () => {
-  const { files, errors } = validateSources(readJson(MANIFEST));
+  const { files, errors } = validateSources(readJson(MANIFEST), "gongin");
   const facts = readFileSync(path.join(ROOT, "docs", "facts.md"), "utf8");
   // facts.md "전 회차 첨부파일 목록"의 두 표
   const rows = Array.from(
@@ -184,7 +192,7 @@ describe("목록 content/sources/gongin.json", () => {
         year: file.year,
         board: file.board,
         artlSeq: file.artlSeq,
-        filePath: new URL(downloadUrl(file)).searchParams.get("filePath"),
+        filePath: new URL(downloadUrl(file, "gongin")).searchParams.get("filePath"),
         fileSeq: file.fileSeq,
         name: file.name,
         bytes: file.bytes,
@@ -223,7 +231,7 @@ describe("목록 content/sources/gongin.json", () => {
   test("저장 자리는 .gitignore에 걸리는 content/raw/ 아래다", () => {
     expect(readFileSync(path.join(ROOT, ".gitignore"), "utf8").split("\n")).toContain("content/raw/");
     expect(readFileSync(path.join(ROOT, "scripts", "fetch-exams.ts"), "utf8")).toContain(
-      'path.join(REPO_ROOT, "content", "raw", "gongin")',
+      'path.join(REPO_ROOT, "content", "raw")',
     );
   });
 });
@@ -544,6 +552,239 @@ describe("받기", () => {
     expect(second.code).toBe(0);
     expect(second.events).toEqual(["요청 22", "쉼", "요청 11"]);
     expect(recorded()).toEqual([sha256(BODY.old), sha256(BODY.middle), sha256(BODY.recent)]);
+  });
+});
+
+// ---- 종목 고르기(--exam)와 주택관리사보(S-9) ----
+
+const HEADS = {
+  zip: [0x50, 0x4b, 0x03, 0x04],
+  pdf: [0x25, 0x50, 0x44, 0x46, 0x2d],
+  hwp: [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1],
+  jpg: [0xff, 0xd8, 0xff],
+};
+type Kind = keyof typeof HEADS;
+const bodyOf = (kind: Kind) => Buffer.concat([Buffer.from(HEADS[kind]), Buffer.from(`지어낸 ${kind}`)]);
+/** 네 형식이 하나씩. 받는 차례대로 적었다(연도가 바뀌는 자리와 같은 연도 안에서 형식이 바뀌는 자리가 다 있다). */
+const FOUR: { kind: Kind; file: SourceFile }[] = [
+  { kind: "zip", file: entry(2026, 51, "지어낸 문제지.zip", bodyOf("zip")) },
+  { kind: "pdf", file: entry(2016, 52, "1교시A형.pdf", bodyOf("pdf")) },
+  { kind: "hwp", file: entry(2016, 53, "★지어낸 (A형)  문제지.hwp", bodyOf("hwp")) },
+  { kind: "jpg", file: entry(2015, 54, "지어낸 답안(A형).jpg", bodyOf("jpg")) },
+];
+const FOUR_FILES = FOUR.map(({ file }) => file);
+const JUTAEK_DOWNLOAD = ["--exam", "jutaek", "--download"];
+const answerFour = (seq: number) => respond(bodyOf(FOUR.find(({ file }) => file.fileSeq === seq)!.kind));
+
+describe("목록 content/sources/jutaek.json", () => {
+  const { files, errors } = validateSources(readJson(JUTAEK_MANIFEST), "jutaek");
+
+  test("29줄이고 바이트의 합이 12,768,335이며 2015~2026년이다", () => {
+    expect(errors).toEqual([]);
+    expect(files).toHaveLength(29);
+    expect(files.reduce((sum, file) => sum + file.bytes, 0)).toBe(12_768_335);
+    expect([...new Set(files.map((file) => file.year))]).toEqual(Array.from({ length: 12 }, (_, i) => 2026 - i));
+    const kinds = files.map((file) => path.extname(file.name));
+    expect([".zip", ".pdf", ".hwp", ".jpg"].map((kind) => kinds.filter((one) => one === kind).length)).toEqual([
+      4, 17, 6, 2,
+    ]);
+  });
+
+  test("주소는 gId만 59이고 나머지 파라미터와 차례가 공인중개사와 같다", () => {
+    for (const file of files) {
+      const url = downloadUrl(file, "jutaek");
+      expect(url).toContain("&gId=59&");
+      expect(url.replace("&gId=59&", "&gId=08&")).toBe(downloadUrl(file, "gongin"));
+      const encoded = /&fileName=([^&]*)&/.exec(url)?.[1] ?? "";
+      expect(encoded).not.toMatch(/[+\s]/);
+      expect(decodeURIComponent(encoded)).toBe(file.name);
+      expect(new URL(url).searchParams.get("fileName")).toBe(file.name);
+    }
+    // 까다로운 이름이 정말 목록에 있다.
+    for (const piece of ["★", "(", "  "]) expect(files.some((file) => file.name.includes(piece)), piece).toBe(true);
+  });
+});
+
+describe("종목 고르기", () => {
+  test("--exam gongin은 인자가 없을 때와 같고, 두 인자의 차례는 상관없다", async () => {
+    writeManifest();
+    expect((await run(["--exam", "gongin"])).lines).toEqual((await run([])).lines);
+    const result = await run(["--download", "--exam", "gongin"]);
+    expect([result.code, result.calls.length]).toEqual([0, 3]);
+    expect(savedFiles()).toHaveLength(3);
+  });
+
+  test("종목의 목록만 보고 종목의 폴더에만 둔다", async () => {
+    const other = writeManifest();
+    pickExam("jutaek");
+    writeManifest(FOUR_FILES);
+    const looked = await run(["--exam", "jutaek"]);
+    expect([looked.code, looked.calls.length, existsSync(rawDir)]).toEqual([0, 0, false]);
+    expect(looked.lines.at(-1)).toMatch(/^있음 0개, 받을 것 4개, /);
+    expect((await run(["--download", "--exam", "jutaek"], answerFour)).code).toBe(0);
+    expect(readdirSync(path.join(dir, "raw"))).toEqual(["jutaek"]);
+    expect(readFileSync(path.join(dir, "sources", "gongin.json"), "utf8")).toBe(other);
+  });
+
+  test.each<[string[], string]>([
+    [["--exam"], "--exam 뒤에 종목이 없습니다"],
+    [["--exam", "--download"], "--exam 뒤에 종목이 없습니다"],
+    [["--exam", "jutaek", "--exam", "jutaek"], "--exam을 두 번"],
+    [["--exam", "nope"], "모르는 종목입니다: nope"],
+    [["--exam", "toString"], "모르는 종목입니다: toString"],
+    [["--exam", "../sources/jutaek"], "모르는 종목입니다"],
+    [["--exam", ".."], "모르는 종목입니다"],
+    [["--download", "--download"], "--download를 두 번"],
+    [["jutaek", "--download"], "모르는 인자입니다"],
+    [["--exam=jutaek"], "모르는 인자입니다"],
+  ])("어긋난 인자 %j는 2", async (args, reason) => {
+    writeManifest();
+    pickExam("jutaek");
+    writeManifest(FOUR_FILES);
+    const tries = args.includes("--download") ? [args] : [args, ["--download", ...args]];
+    for (const one of tries) {
+      const result = await run(one);
+      expect([result.code, result.calls.length]).toEqual([2, 0]);
+      expect(result.output).toContain(reason);
+      expect(result.output.split("\n").at(-1)).toMatch(/^쓰는 법: .*--exam <종목>.*--download/);
+    }
+    expect(existsSync(path.join(dir, "raw"))).toBe(false);
+    expect(recorded()).toEqual([null, null, null, null]);
+  });
+
+  test("목록의 exam이 고른 종목과 다르면 2", async () => {
+    for (const [picked, written] of [["jutaek", "gongin"], ["gongin", "jutaek"]] as [SourceExam, SourceExam][]) {
+      pickExam(picked);
+      writeFileSync(manifestPath, JSON.stringify(manifestOf([FOUR_FILES[0]], written)));
+      const result = await run(["--exam", picked, "--download"]);
+      expect([result.code, result.calls.length]).toEqual([2, 0]);
+      expect(result.output).toContain(": exam: ");
+    }
+    expect(existsSync(path.join(dir, "raw"))).toBe(false);
+  });
+
+  test.each([
+    ["jutaek", 2014, 2],
+    ["jutaek", 2027, 2],
+    ["jutaek", 2015, 0],
+    ["gongin", 2013, 2],
+    ["gongin", 2014, 0],
+  ] as [SourceExam, number, number][])("%s 목록에 %i년 줄이 있으면 %i", async (exam, year, code) => {
+    pickExam(exam);
+    writeManifest([{ ...OLD, year: 2016 }, { ...RECENT, year }]);
+    const result = await run(["--exam", exam, "--download"]);
+    expect([result.code, result.calls.length]).toEqual([code, code === 0 ? 2 : 0]);
+    if (code === 2) expect(result.output).toContain(`: files[1].year: `);
+  });
+
+  test("이름의 끝은 종목마다 다르다", () => {
+    const problems = (exam: SourceExam, name: string) =>
+      validateSources(manifestOf([{ ...OLD, year: 2016, name }], exam), exam).errors;
+    for (const name of ["통계.hwp", "답안.jpg"]) {
+      expect(problems("gongin", name)).toEqual([
+        { path: "files[0].name", message: `.zip이나 .pdf로 끝나야 합니다(지금 "${name}")` },
+      ]);
+      expect(problems("jutaek", name)).toEqual([]);
+    }
+    for (const name of ["그림.png", "문서.hwpx", "답안.JPG", ".hwp", "hwp"]) {
+      expect(problems("jutaek", name).map((error) => error.path), name).toEqual(["files[0].name"]);
+    }
+  });
+});
+
+describe("주택관리사보의 네 형식 받기", () => {
+  beforeEach(() => pickExam("jutaek"));
+
+  test("넷을 차례대로 받고 사이마다 쉬고 해시를 적는다. 다시 돌리면 요청 0번이다", async () => {
+    const text = writeManifest(FOUR_FILES);
+    const result = await run(JUTAEK_DOWNLOAD, answerFour);
+    expect(result.code).toBe(0);
+    expect(result.events).toEqual(["요청 51", "쉼", "요청 52", "쉼", "요청 53", "쉼", "요청 54"]);
+    expect(result.sleeps).toEqual([REST_MS, REST_MS, REST_MS]);
+    for (const { url, init } of result.calls) {
+      expect(new URL(url).searchParams.get("gId")).toBe("59");
+      expect(init.headers).toEqual({ "User-Agent": "fetch-script/1.0", "Accept-Encoding": "identity" });
+      expect(init.redirect).toBe("manual");
+    }
+    let wanted = text;
+    for (const { kind, file } of FOUR) {
+      expect(readFileSync(saved(file))).toEqual(bodyOf(kind));
+      wanted = wanted.replace('"sha256":null', `"sha256":"${sha256(bodyOf(kind))}"`);
+    }
+    expect(savedFiles()).toHaveLength(4);
+    expect(readFileSync(manifestPath, "utf8")).toBe(wanted);
+
+    const again = await run(JUTAEK_DOWNLOAD);
+    expect([again.code, again.calls.length, again.sleeps.length]).toEqual([0, 0, 0]);
+  });
+
+  test("둘만 있으면 없는 둘만 청한다", async () => {
+    writeManifest(FOUR_FILES);
+    place(FOUR_FILES[1], bodyOf("pdf"));
+    place(FOUR_FILES[3], bodyOf("jpg"));
+    const result = await run(JUTAEK_DOWNLOAD, answerFour);
+    expect([result.code, ...result.events]).toEqual([0, "요청 51", "쉼", "요청 53"]);
+    expect(recorded()).toEqual(FOUR.map(({ kind }) => sha256(bodyOf(kind))));
+  });
+
+  const html = (file: SourceFile) => Buffer.from("<html>".padEnd(file.bytes, " "));
+  const flip = (body: Buffer, at: number) => {
+    const flipped = Buffer.from(body);
+    flipped[at] ^= 1;
+    return flipped;
+  };
+  const wrongs: [string, (file: SourceFile, kind: Kind) => Response, string][] = [
+    ["머리의 마지막 바이트가 다르다", (_, kind) => respond(flip(bodyOf(kind), HEADS[kind].length - 1)), "파일 머리가"],
+    ["HTML을 200으로", (file) => respond(html(file)), "파일 머리가"],
+    ["403", (_, kind) => new Response(new Uint8Array(bodyOf(kind)), { status: 403 }), "상태 코드가 403"],
+    ["429", () => new Response("막힘", { status: 429 }), "상태 코드가 429"],
+    [
+      "리다이렉트",
+      () => new Response(null, { status: 302, headers: { Location: "https://example.com/" } }),
+      "상태 코드가 302",
+    ],
+    [
+      "Content-Type",
+      (file, kind) =>
+        new Response(new Uint8Array(bodyOf(kind)), {
+          headers: { ...okHeaders(file.bytes), "Content-Type": "image/jpeg" },
+        }),
+      "Content-Type이 image/jpeg",
+    ],
+    [
+      "바이트",
+      (file, kind) => new Response(new Uint8Array(bodyOf(kind).subarray(0, 9)), { headers: okHeaders(file.bytes) }),
+      "받은 것이 9바이트",
+    ],
+  ];
+  const cases = FOUR.flatMap(({ kind, file }, index) =>
+    wrongs.map(([what, answer, reason]) => ({ kind, file, index, what, answer, reason })),
+  );
+  test.each(cases)("$kind $what: 저장하지 않고 멈추고 뒤의 파일은 청하지 않는다", async (one) => {
+    writeManifest(FOUR_FILES);
+    const result = await run(JUTAEK_DOWNLOAD, (seq) =>
+      seq === one.file.fileSeq ? one.answer(one.file, one.kind) : answerFour(seq),
+    );
+    expect([result.code, result.calls.length]).toEqual([1, one.index + 1]);
+    expect(result.output).toContain(`실패  ${one.file.year}/${one.file.name}: `);
+    expect(result.output).toContain(one.reason);
+    expect(savedFiles()).toEqual(FOUR_FILES.slice(0, one.index).map((file) => file.name).sort());
+    expect(recorded().filter((value: string | null) => value !== null)).toHaveLength(one.index);
+  });
+
+  test.each(FOUR)("이미 있는 $kind가 목록과 어긋나면 요청 0번이고 그대로 둔다", async ({ kind, file }) => {
+    const body = bodyOf(kind);
+    const recordedFile = { ...file, sha256: sha256(body) };
+    const badBodies = [Buffer.concat([body, body]), flip(body, 0), flip(body, body.length - 1)];
+    for (const [index, reason] of ["크기가", "파일 머리가", "sha256이"].entries()) {
+      const text = writeManifest(FOUR_FILES.map((one) => (one === file ? recordedFile : one)));
+      const target = place(file, badBodies[index]);
+      const result = await run(JUTAEK_DOWNLOAD, answerFour);
+      expect([result.code, result.calls.length]).toEqual([1, 0]);
+      expect(result.output).toContain(`어긋남  ${file.year}/${file.name}: ${reason}`);
+      expect(readFileSync(target)).toEqual(badBodies[index]);
+      expect(readFileSync(manifestPath, "utf8")).toBe(text);
+    }
   });
 });
 

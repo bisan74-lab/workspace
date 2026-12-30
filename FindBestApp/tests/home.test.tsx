@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import ExamPage from "@/app/[exam]/page";
 import HomePage from "@/app/page";
 import { listExams } from "@/lib/exams";
-import { SITE_NAME } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 import {
   DIVIDED_SESSIONS,
   EXAM_ID,
@@ -18,6 +18,7 @@ import {
   pageProps,
   remove,
   removeDir,
+  SECOND_EXAM_ID,
   setExamsDir,
 } from "./exams/helpers";
 
@@ -55,9 +56,30 @@ test("실제 content/exams/: h1이 하나이고 사이트 이름이다. 종목 �
   expect(container.textContent).not.toMatch(/준비 중/);
 });
 
+test("실제 content/exams/: 카드는 공인중개사와 주택관리사보 둘이고, 둘째에 `1차 전용`과 회차 수가 있다(S-8)", async () => {
+  const { open } = await countOnExamPage(SECOND_EXAM_ID);
+  expect(open).toBeGreaterThan(0);
+  render(<HomePage />);
+
+  const cards = within(screen.getByRole("region", { name: "종목" })).getAllByRole("link");
+  expect(cards.map((card) => card.getAttribute("href"))).toEqual(["/gongin", "/jutaek"]);
+  expect(cards[0].textContent).not.toContain("전용");
+  expect(cards[1].textContent).toBe(`주택관리사보1차 전용${open}개 회차`);
+  // 폭 320에 글자 200%면 종목 이름이 카드보다 길다. 이름이 낱말 안에서도 줄을 바꿔야 카드의 여백을 넘지 않는다.
+  for (const card of cards) expect(card.classList).toContain("wrap-anywhere");
+});
+
+test("홈의 설명은 실제로 싣는 종목을 모두 부르고, 한 차수만 싣는 종목은 그 차수까지 적는다(S-8)", () => {
+  render(<HomePage />);
+  expect(screen.getByText(SITE_DESCRIPTION)).toBeDefined();
+  for (const { name, onlyStage } of listExams()) {
+    expect(SITE_DESCRIPTION).toContain(onlyStage === undefined ? name : `${name} ${onlyStage}차`);
+  }
+});
+
 /** 종목 홈의 회차 가운데 표시가 `아직 열지 않음`이 아닌 것의 수와 모든 회차의 수. */
-async function countOnExamPage(): Promise<{ open: number; all: number }> {
-  render(await ExamPage(pageProps({ exam: EXAM_ID })));
+async function countOnExamPage(exam = EXAM_ID): Promise<{ open: number; all: number }> {
+  render(await ExamPage(pageProps({ exam })));
   const list = within(screen.getByRole("region", { name: "회차" })).getByRole("list");
   const items = within(list).getAllByRole("listitem").map((item) => item.textContent ?? "");
   cleanup();

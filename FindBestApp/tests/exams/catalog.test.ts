@@ -132,6 +132,47 @@ describe("실제 content/exams/", () => {
     expect(logged.filter((line) => !line.includes("화면에 내지 않는 회차입니다("))).toEqual([]);
   });
 
+  test("주택관리사보: 맨 앞 공개 회차는 2026년 제29회(무료, 1차의 교시 2개, 120문항)이고 그 뒤는 모두 무료가 아닌 120문항이다", () => {
+    setExamsDir(null);
+    const catalog = loadCatalog();
+    const exam = catalog.exams.find(({ id }) => id === "jutaek");
+    if (exam === undefined) throw new Error("주택관리사보가 목록에 없다");
+    expect(exam.name).toBe("주택관리사보");
+    expect(exam.onlyStage).toBe(1);
+    expect(exam.publisher).toBe("한국산업인력공단");
+
+    const [round, ...older] = exam.rounds;
+    expect(round).toMatchObject({
+      examId: "jutaek",
+      examName: "주택관리사보",
+      publisher: "한국산업인력공단",
+      onlyStage: 1,
+      year: 2026,
+      round: 29,
+      free: true,
+      questionCount: 120,
+    });
+    expect(
+      round.sessions.map(({ stage, period, minutes, questionCount }) => [stage, period, minutes, questionCount]),
+    ).toEqual([
+      [1, 1, 100, 80],
+      [1, 2, 50, 40],
+    ]);
+    expect(round.sessions.map((session) => session.subjects)).toEqual([
+      [
+        { name: "회계원리", from: 1, to: 40 },
+        { name: "공동주택시설개론", from: 41, to: 80 },
+      ],
+      [{ name: "민법", from: 1, to: 40 }],
+    ]);
+    expect(findRound("jutaek", "2026")).toBe(round);
+
+    expect(older.map(({ year, free, questionCount }) => ({ year, free, questionCount }))).toEqual(
+      older.map(({ year }) => ({ year, free: false, questionCount: 120 })),
+    );
+    expect(catalog.unpublished.filter(({ examId }) => examId === "jutaek").map(({ year }) => year)).not.toContain(2026);
+  });
+
   test("환경 변수가 빈 문자열이면 없는 것으로 보고 저장소의 회차 폴더를 읽는다", () => {
     setExamsDir(null);
     const real = loadCatalog();

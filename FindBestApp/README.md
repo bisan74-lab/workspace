@@ -1,6 +1,6 @@
 # 기출한판
 
-공인중개사 등 국가전문자격 기출문제를 CBT로 푸는 웹앱이다. 제품 정의와 규칙은 `CLAUDE.md`, 할 일과 진행 상태는 `docs/backlog.md`, 확인된 사실은 `docs/facts.md`에 있다.
+국가전문자격 기출문제를 CBT로 푸는 웹앱이다. 싣는 종목은 공인중개사와 주택관리사보 1차다. 제품 정의와 규칙은 `CLAUDE.md`, 할 일과 진행 상태는 `docs/backlog.md`, 확인된 사실은 `docs/facts.md`에 있다.
 
 ## 준비
 
@@ -25,7 +25,7 @@ npm ci
 | `npm run content:structure` | `npm run content:structure -- <교시 파일…> [--pages 1-3]`. 옮긴 파일을 원본의 구조 요약(`content/structure/`)과 견준다: 쪽마다 글상자 수, 표의 행 × 열(테두리 없는 표는 뺀다), 밑줄 수(문항 밖 밑줄은 뺀다). 종료 코드는 0 어긋난 곳 없음, 1 있음, 2 견주지 못함. |
 | `npm run content:diff` | `npm run content:diff -- <A> <B> [--pages 1-3]`. 같은 교시를 따로 옮긴 두 파일을 문항 번호로 맞춰 견준다(독립 대조). 마지막 줄은 `불일치 N건(글자 a, 띄어쓰기 b, 구조 c), 문항 M개`. 정답 파일 둘을 주면 교시와 번호로 맞춰 정답을 견주고 마지막 줄은 `불일치 N건, 정답 M개`다(`--pages` 없이). 종료 코드는 0 불일치 없음, 1 있음, 2 견주지 못함. |
 | `npm run content:merge` | `npm run content:merge -- <part 파일…> [--out <파일>]`. 쪽 묶음으로 옮긴 부분 파일(`part-p<AA>-<BB>.json`)을 같은 폴더의 재옮김(`recheck-p<AA>-<BB>.json`)과 견주어, 모두 형식·구조에 맞고 불일치 0건일 때만 교시 파일 하나로 합친다. 합친 파일의 `verification`은 모두 `"independent"`다. `--out`이 없으면 판정만 한다. 정답 파일은 `npm run content:merge -- <…/answers-part.json> [--out <…/answers.json>]`으로 합친다(재옮김은 같은 폴더의 `answers-recheck.json`. 불일치 0건이고 정답이 1개 이상일 때만 `verification: "independent"`로 쓴다). 종료 코드는 0 합침, 1 합치지 않음, 2 합치지 못함(이름·파일·JSON). |
-| `npm run content:fetch` | 큐넷의 원본(2014~2026년 문제지 zip과 최종정답 PDF)이 `content/raw/`에 있는지 목록(`content/sources/gongin.json`)과 견준다. 인자가 없으면 보기만 한다(네트워크를 쓰지 않고 아무 파일도 쓰지 않는다). 파일마다 `있음`, `있음(해시 없음)`, `받을 것`, `어긋남`을 찍는다. `npm run content:fetch -- --download`는 없는 것만 하나씩, 1.5초 넘게 쉬어 가며 받고 목록의 빈 `sha256`을 채운다. 어긋난 파일이 있으면 요청하지 않고, 받다가 실패하면 다시 시도하지 않고 멈춘다. **실제로 받는 것은 메인 세션만 한다**(개발·검증·재수정 담당은 `--download`를 가짜 `fetch` 없이 돌리지 않는다). 종료 코드는 0 맞음, 1 어긋난 파일이 있거나 받다가 실패함, 2 인자나 목록이 잘못됨. |
+| `npm run content:fetch` | `npm run content:fetch -- [--exam <종목>] [--download]`. 큐넷의 원본(문제지와 최종정답)이 `content/raw/<종목>/`에 있는지 목록(`content/sources/<종목>.json`)과 견준다. 종목은 `gongin`(2014~2026년, zip·PDF)과 `jutaek`(2015~2026년, zip·PDF·HWP·JPG)이고 `--exam`이 없으면 `gongin`이다. `--download`가 없으면 보기만 한다(네트워크를 쓰지 않고 아무 파일도 쓰지 않는다). 파일마다 `있음`, `있음(해시 없음)`, `받을 것`, `어긋남`을 찍는다. `--download`는 없는 것만 하나씩, 1.5초 넘게 쉬어 가며 받고 목록의 빈 `sha256`을 채운다. 어긋난 파일이 있으면 요청하지 않고, 받다가 실패하면 다시 시도하지 않고 멈춘다. **실제로 받는 것은 메인 세션만 한다**(개발·검증·재수정 담당은 `--download`를 가짜 `fetch` 없이 돌리지 않는다). 종료 코드는 0 맞음, 1 어긋난 파일이 있거나 받다가 실패함, 2 인자나 목록이 잘못됨. |
 
 `content:*` 명령을 쓰는 순서(옮김 → 검사 → 독립 재옮김 → 견주기 → 합치기)와 출력의 꼴은 `docs/transcription.md`에 있다. 최종정답을 옮기는 순서는 그 문서의 "정답표 옮기기"다.
 
@@ -139,8 +139,8 @@ SITE_URL=https://example.test npm run build   # 실제 도메인으로 바꾼다
 
 - `https://`로 시작하고 도메인까지만 있는 주소를 받는다(끝의 `/` 하나는 떼어 준다). 경로, 물음표, `#`, 계정이 있거나 `http://`이면 까닭을 찍고 빌드가 실패한다. 빈 값은 없는 것과 같다.
 - **임시 주소로 배포할 때는 주지 않는다.** 임시 주소가 검색에 오르면 나중에 옮기기 어렵다.
-- 검색에 내는 쪽은 홈, 종목 홈, 무료 회차, 그 교시들, 문항 쪽 200개다(지금 모두 206개). 이 쪽들은 자기 주소를 canonical로 하고 `sitemap.xml`에 든다. 푸는 화면, 기록 쪽, 잠긴 회차 쪽은 늘 `noindex`다.
-- **문항 쪽만 검색에서 빼려면** `lib/site.ts`의 `INDEX_QUESTION_PAGES`(지금 `true`)를 `false`로 바꾸고 다시 빌드한다. 문항 쪽이 `noindex`가 되고 `sitemap.xml`의 주소는 6개가 된다. 스위치가 열려 있어도 `SITE_URL`이 없는 빌드는 색인되지 않는다. 열 때 받아들인 위험은 그 값 옆의 주석에 있다.
+- 검색에 내는 쪽은 홈, 종목 홈, 무료 회차, 그 교시들, 문항 쪽 320개다(지금 모두 330개). 이 쪽들은 자기 주소를 canonical로 하고 `sitemap.xml`에 든다. 푸는 화면, 기록 쪽, 잠긴 회차 쪽은 늘 `noindex`다.
+- **문항 쪽만 검색에서 빼려면** `lib/site.ts`의 `INDEX_QUESTION_PAGES`(지금 `true`)를 `false`로 바꾸고 다시 빌드한다. 문항 쪽이 `noindex`가 되고 `sitemap.xml`의 주소는 10개가 된다. 스위치가 열려 있어도 `SITE_URL`이 없는 빌드는 색인되지 않는다. 열 때 받아들인 위험은 그 값 옆의 주석에 있다.
 - **공유할 때의 글(`og:`)** 은 모든 쪽에 있다: 제목, 설명, 사이트 이름, 꼴, 언어. `og:url`은 canonical이 있는 쪽에만 같은 글자로 있다. 그림(`og:image`)은 없다. 값은 `lib/site.ts`와 쪽의 제목에서 온다.
 - `vercel.json`은 함수의 지역을 서울(`icn1`)로 정한다. 적지 않으면 미국 워싱턴이다(`docs/facts.md` W-9a).
 - **`.vercel/`은 커밋하지 않는다.** 그 안의 빌드 결과(`.vercel/output`)에는 잠긴 회차의 문항과 정답이 있다. ESLint와 Vitest도 이 폴더를 보지 않는다.
@@ -270,16 +270,16 @@ writeFileSync(path.join(out, "favicon.ico"), Buffer.concat([head, ...icons.map((
 - `app/pass/`: 잠긴 회차의 주소 넷. 위 "잠긴 회차의 주소"를 본다.
 - `lib/open-rounds.ts`: 이용권으로 여는 회차의 목록과 회차를 더하는 조건.
 - `lib/read-grants.ts`: 요청의 쿠키와 `PASS_SECRET`을 읽어 이용권을 낸다(`readGrants`). 이용권의 출처가 바뀌면 이 파일만 바꾼다.
-- `lib/attribution.ts`: 출처 표시(회차 쪽과 교시 쪽), 문항마다 붙는 출처 한 줄, 결과 화면과 문항 쪽의 글(공단의 채점이 아니라는 말, 정답의 출처), 꼬리말의 글. 이 글은 여기 한 곳에만 둔다. 무엇을 적고 무엇을 적지 않는지는 `docs/facts.md` "화면을 만들기 전에 확인한 것 (W-1 분석)"의 두 목록을 따른다. 작성자(`인문교육출제부`)와 자료실 이름은 종목 정의에 칸이 생길 때까지 이 파일에 종목별로 적는다.
+- `lib/attribution.ts`: 출처 표시(회차 쪽과 교시 쪽), 문항마다 붙는 출처 한 줄, 결과 화면과 문항 쪽의 글(공단의 채점이 아니라는 말, 정답의 출처), 꼬리말의 글. 이 글은 여기 한 곳에만 둔다. 무엇을 적고 무엇을 적지 않는지는 `docs/facts.md` "화면을 만들기 전에 확인한 것 (W-1 분석)"의 두 목록을 따른다. 작성자와 자료실 이름, 차수에 붙는 말은 종목마다 달라 종목 정의(`exam.json`)의 `attribution`에서 받는다.
 - `lib/content/`: 문항 데이터 형식. 형식의 원본은 `types.ts`의 타입이고(JSON Schema를 따로 두지 않는다), `validateSessionFile`(검증기: 구조와 글 규칙. 글 규칙의 낱낱은 `text-rules.ts`), `parseRichText`(글 문법), `questionId`(문항 식별자)를 내보낸다. 콘텐츠 명령이 쓰는 모듈도 여기 있다: `structure.ts`(구조 요약과 견주기), `diff.ts`(두 옮김 견주기), `merge.ts`(부분 파일 합치기). 정답 파일과 종목 정의의 것도 여기 있다: `validateAnswersFile`과 정답 견주기·합치기(`answers.ts`), `validateExamDefinition`(`exam-definition.ts`), 폴더 교차 검사(`folder.ts`).
 - `scripts/`: Node로 바로 실행하는 TypeScript 스크립트. 아래 "스크립트를 쓸 때"를 지킨다.
-- `scripts/py/`: 원본 PDF(문제지 zip 안의 PDF, zip이 아닌 최종정답 PDF)를 그림으로 그리고(`render_pages.py`), 쪽별 구조를 세고(`page_structure.py`), 확대 그림에서 글자 사이의 빈 폭을 재는(`measure_gaps.py`) Python 도구. 이 저장소에는 커밋하지만 공개 저장소에는 없다(`.gitattributes`의 `export-ignore`. 이용 허락 확인 대기, `docs/backlog.md` L-1).
+- `scripts/py/`: 원본 PDF(문제지 zip 안의 PDF, zip이 아닌 문제지와 최종정답 PDF)를 그림으로 그리고(`render_pages.py`), 쪽별 구조를 세고(`page_structure.py`), 확대 그림에서 글자 사이의 빈 폭을 재는(`measure_gaps.py`) Python 도구. 이 저장소에는 커밋하지만 공개 저장소에는 없다(`.gitattributes`의 `export-ignore`. 이용 허락 확인 대기, `docs/backlog.md` L-1).
 - `e2e/`, `playwright.config.ts`: 브라우저로 밟는 시험(Playwright). 아래 "브라우저로 밟는 시험"을 본다. `npm test`는 이 폴더를 보지 않는다.
 - `tests/`: Vitest 테스트. `@/`는 저장소 루트를 가리킨다(`tsconfig.json`의 `paths`).
 - `tests/fixtures/content/`: 검증기 시험용 파일. `gongin-2026-1-1.sample.json`은 V-4 표본을 정식 형식으로 바꾸고 글 규칙대로 고친 교시 파일, `*.structures.json`은 구조만 본뜬 예, `answers.sample.json`은 지어낸 정답 파일이다(실제 시험의 정답이 아니다). `render-cases.json`은 화면 시험용으로 지어낸 문항들이다(실제 자료에 없거나 드문 꼴). 콘텐츠가 아니다.
 - `content/`: 문항 데이터. 파일은 세 가지다. 교시 파일(교시 하나가 파일 하나) `content/exams/<종목>/<연도>/<차수>-<교시>.json`, 정답 파일(최종정답 PDF 하나가 파일 하나) `content/exams/<종목>/<연도>/answers.json`, 종목 정의(교시 구성, 시험 시간, 합격 기준) `content/exams/<종목>/exam.json`. 문항에 그림이 있으면 자른 PNG가 교시 파일 옆에 있다(`docs/content-format.md`의 "그림"). `npm test`도 이 자리의 모든 `.json`을 검사하고 폴더 교차 검사를 한다. 교시 파일과 정답 파일은 `npm run content:merge`로만 쓴다(손으로 고치지 않는다). 종목 정의는 사람이 적는다. `content/pilot/`은 측정 기록이라 고치지 않는다. `content/raw/`(원본)는 커밋하지 않는다.
-- `content/sources/`: 받을 원본의 목록. `gongin.json`에 파일마다 연도, 게시판, 게시글 번호(`artlSeq`), 첨부 번호(`fileSeq`), 이름, 바이트, SHA-256(아직 받지 않았으면 `null`)이 있고, 머리에 공공누리 제1유형 마크를 확인한 날이 있다. 커밋한다. 원본은 커밋하지 않으므로 이 목록이 어떤 파일로 작업했는지의 기록이다. 마크를 확인하지 않은 자료는 넣지 않는다. `sha256`은 `npm run content:fetch -- --download`가 채운다(손으로 고치지 않는다).
-- `content/structure/`: 원본 문제지의 구조 요약(쪽마다 글상자·표·밑줄 수). zip 하나에 파일 하나다: 문제지 zip이 하나인 회차는 `content/structure/<종목>/<연도>.json`, 교시마다 zip이 따로인 회차는 `<연도>-<차수>-<교시>.json`이고 커밋한다. 찾는 것은 파일 이름이 아니라 `sha256`과 PDF 이름이다. 문항의 글이 아니라 개수뿐이다.
+- `content/sources/`: 받을 원본의 목록. 종목마다 하나(`gongin.json`, `jutaek.json`)이고 파일마다 연도, 게시판, 게시글 번호(`artlSeq`), 첨부 번호(`fileSeq`), 이름, 바이트, SHA-256(아직 받지 않았으면 `null`)이 있고, 머리에 공공누리 제1유형 마크를 확인한 날이 있다. 커밋한다. 원본은 커밋하지 않으므로 이 목록이 어떤 파일로 작업했는지의 기록이다. 마크를 확인하지 않은 자료는 넣지 않는다. `sha256`은 `npm run content:fetch -- --exam <종목> --download`가 채운다(손으로 고치지 않는다).
+- `content/structure/`: 원본 문제지의 구조 요약(쪽마다 글상자·표·밑줄 수). 받은 파일(zip이나 PDF) 하나에 파일 하나다: 문제지 파일이 하나인 회차는 `content/structure/<종목>/<연도>.json`, 교시마다 파일이 따로인 회차는 `<연도>-<차수>-<교시>.json`이고 커밋한다. 찾는 것은 파일 이름이 아니라 `sha256`과 PDF 이름이다. 문항의 글이 아니라 개수뿐이다.
 - `content/work/`: 옮기는 동안의 작업물. 원본을 그린 그림과 쪽 묶음의 부분 파일(`part-p<AA>-<BB>.json`, `recheck-p<AA>-<BB>.json`), 정답표를 옮긴 파일(`answers/answers-part.json`, `answers/answers-recheck.json`)을 둔다. 커밋하지 않는다(`.gitignore`).
 - `docs/transcription.md`: 그림 문제지를 옮기는 순서와 작업 규칙(쪽 묶음, 독립 대조, 부분 파일 합치기, 정답표 옮기기).
 - `.venv/`: Python 도구의 가상환경 자리. ESLint·TypeScript·Vitest·Tailwind가 건드리지 않는다.
@@ -305,7 +305,7 @@ npm run e2e
 | 켠 빌드: 무료 교시를 받아 두고, 끊긴 채 안내의 목록에서 열어 풀고 새로 고치고, 다시 이은 뒤 지운다 | `e2e/offline.spec.ts` |
 | 켠 빌드: 이용권으로 연 잠긴 회차에 단추가 없고, 저장하는 함수를 그 주소로 불러도 캐시에 아무것도 남지 않는다 | `e2e/offline.spec.ts` |
 
-- **잠긴 회차는 지어낸 것이다.** 저장소의 2026년에 지어낸 2025년을 더한 임시 폴더(`e2e/fake-exams.ts`)를 서버를 띄울 때만 `CONTENT_EXAMS_DIR`로 준다. 이 폴더로 빌드하지 않는다. 끝나면 지운다.
+- **잠긴 회차는 지어낸 것이다.** 저장소의 공인중개사 2026년에 지어낸 2025년을 더한 임시 폴더(`e2e/fake-exams.ts`)를 서버를 띄울 때만 `CONTENT_EXAMS_DIR`로 준다. 이 폴더로 빌드하지 않는다. 끝나면 지운다.
 - 공개 묶음(2026년만)의 빌드에는 2025년의 주소를 넘기는 줄이 없어 `/pass/gongin/2025/…`만 본다. 어느 주소를 몇 번 요청했는지는 출력의 `잠긴 주소: …` 줄에 있다.
 - `e2e/offline.spec.ts`는 `OFFLINE_ENABLED`를 읽어 켠 빌드와 끈 빌드에서 서로 다른 시험을 돌린다. 값을 바꿨으면 다시 빌드한 뒤 돌린다. 연결은 시험이 띄우는 중계 서버로 끊는다.
 - 포트는 운영체제가 주는 빈 것을 쓴다. 이용권 열쇠는 돌릴 때마다 새로 만들어 서버에만 준다. 켜 둔 서버나 `PASS_SECRET`이 필요 없다.

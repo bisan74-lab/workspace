@@ -45,7 +45,7 @@ export default function HomePage() {
             <li key={exam.id}>
               <Link
                 href={examPath(exam.id)}
-                className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-neutral-300 px-4 py-3 active:bg-neutral-100 dark:border-neutral-700 dark:active:bg-neutral-900"
+                className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-neutral-300 px-4 py-3 wrap-anywhere active:bg-neutral-100 dark:border-neutral-700 dark:active:bg-neutral-900"
               >
                 {exam.onlyStage === undefined ? (
                   <span className="text-lg font-semibold">{exam.name}</span>
