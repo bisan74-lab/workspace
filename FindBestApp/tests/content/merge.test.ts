@@ -357,6 +357,30 @@ describe("(마) 묶음끼리: 머리, 쪽 범위, 문항 번호", () => {
     expect(found).toContain(`p05-06: part의 머리가 p01-01의 part와 다릅니다(${name})`);
   });
 
+  const NOTICE = "※ 창고는 모두 비어 있고 값은 원 단위다.";
+  const noticed = (notice: string) => (d: Draft) => (d.subjects[0].notice = notice);
+
+  test("과목 안내가 같으면 합친 파일에 그대로 남고, 키의 자리가 정해져 있다", () => {
+    const later = partOf([5, 6], (d) => {
+      const [first, ...rest] = d.subjects;
+      d.subjects = [{ notice: NOTICE, ...first }, ...rest];
+    });
+    const result = merged(mergeParts([bundle(1, 1, partOf([1], noticed(NOTICE))), bundle(5, 6, later)], findStructure));
+    const { subjects } = JSON.parse(result.text);
+    expect(subjects.map(Object.keys)).toEqual([["name", "from", "to", "notice"], ["name", "from", "to"]]);
+    expect(subjects[0].notice).toBe(NOTICE);
+    const reversed = [bundle(5, 6, later), bundle(1, 1, partOf([1], noticed(NOTICE)))];
+    expect(merged(mergeParts(reversed, findStructure)).text).toBe(result.text);
+  });
+
+  test.each([
+    ["한쪽에만 있으면", () => {}],
+    ["글이 다르면", noticed("※ 창고는 모두 비어 있다.")],
+  ])("과목 안내가 %s 합치지 않는다", (_name, change) => {
+    const parts = [bundle(1, 1, partOf([1], noticed(NOTICE))), bundle(5, 6, partOf([5, 6], change))];
+    expect(lines(mergeParts(parts, findStructure))).toEqual(["p05-06: part의 머리가 p01-01의 part와 다릅니다(subjects)"]);
+  });
+
   test("머리의 키 순서만 다른 것은 같은 머리다", () => {
     const part = partOf([5, 6], (d) => {
       d.exam = Object.fromEntries(Object.entries(d.exam).reverse());

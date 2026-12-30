@@ -44,7 +44,7 @@ export interface RoundSession {
   /** 시험 시간(분). */
   minutes: number;
   questionCount: number;
-  /** 교시 파일의 `subjects` 그대로. */
+  /** 교시 파일의 `subjects`에서 이름과 번호만. 안내 글(`notice`)은 담지 않는다(잠긴 회차의 것도 이 값은 누구에게나 나간다). */
   subjects: readonly Subject[];
   /** 그 해에 교시 이름을 쓰지 않을 때만 있다(`2차 1교시`가 아니라 `2차`로 적는다). 종목 정의의 `byYear`에서 온다. */
   periodNames?: false;
@@ -82,6 +82,9 @@ export interface PublicExam {
   rounds: readonly PublicRound[];
 }
 
+/** 과목에 딸린 안내 글과 그 과목의 이름·번호. */
+export type SubjectNotice = Required<Subject>;
+
 /** 열어도 되는 것으로 판정한 한 교시와 그 문항. 정답은 들어 있지 않다. */
 export interface OpenedSession {
   round: PublicRound;
@@ -90,6 +93,8 @@ export interface OpenedSession {
   questions: readonly Question[];
   /** 이 교시의 그림들(바이트가 들어 있다). 그림이 없는 교시에는 없다. */
   figures?: FigureImages;
+  /** 안내 글이 있는 과목들. 하나도 없는 교시에는 없다. */
+  notices?: readonly SubjectNotice[];
 }
 
 /** 열어도 되는 것으로 판정한 문항 하나와 그것이 든 과목의 이름. 정답은 들어 있지 않다. */
@@ -100,6 +105,8 @@ export interface OpenedQuestion {
   question: Question;
   /** 이 문항이 든 교시의 그림들. 그림이 없는 교시에는 없다. */
   figures?: FigureImages;
+  /** 이 문항이 든 과목의 안내 글. 없는 과목에는 없다. */
+  notice?: SubjectNotice;
 }
 
 /** 잠긴 회차의 주소가 가리키는 자리. 안내 화면이 쓴다. 문항의 글과 정답은 들어 있지 않다. */
@@ -407,7 +414,7 @@ export function freeSessionParams(): { exam: string; year: string; session: stri
 }
 
 /** 판정을 마친 교시의 자리. 이것이 있어야 문항과 정답을 꺼낸다. */
-type Place = Omit<OpenedSession, "questions" | "figures">;
+type Place = Omit<OpenedSession, "questions" | "figures" | "notices">;
 
 function placeIn(round: PublicRound, segment: string): Place | null {
   const session = round.sessions.find((candidate) => sessionSegment(candidate) === segment);
@@ -444,12 +451,23 @@ function sessionAt(place: Place | null): OpenedSession | null {
   const file = files.get(fileKey(place.round.examId, place.round.year, place.session));
   if (file === undefined) return null;
   const images = figures.get(file);
-  return { ...place, questions: file.questions, ...(images === undefined ? {} : { figures: images }) };
+  const notices = file.subjects.flatMap(({ name, from, to, notice }) => (notice === undefined ? [] : [{ name, from, to, notice }]));
+  return {
+    ...place,
+    questions: file.questions,
+    ...(images === undefined ? {} : { figures: images }),
+    ...(notices.length === 0 ? {} : { notices }),
+  };
 }
 
 function answersAt(place: Place | null): SessionAnswers | null {
   if (place === null) return null;
   return load().answers.get(fileKey(place.round.examId, place.round.year, place.session)) ?? null;
+}
+
+/** 그 번호의 문항에 걸리는 안내 글. */
+export function noticeFor(notices: readonly SubjectNotice[] | undefined, number: number): SubjectNotice | undefined {
+  return notices?.find(({ from, to }) => number >= from && number <= to);
 }
 
 /** 번호로 문항 하나를 고른다. `01`은 1번이 아니다. */
@@ -458,7 +476,16 @@ function questionIn(found: OpenedSession | null, number: string): OpenedQuestion
   if (found === null || question === undefined) return null;
   const { round, session, figures } = found;
   const subject = session.subjects.find(({ from, to }) => question.number >= from && question.number <= to);
-  return subject === undefined ? null : { round, session, subjectName: subject.name, question, ...(figures === undefined ? {} : { figures }) };
+  if (subject === undefined) return null;
+  const notice = noticeFor(found.notices, question.number);
+  return {
+    round,
+    session,
+    subjectName: subject.name,
+    question,
+    ...(figures === undefined ? {} : { figures }),
+    ...(notice === undefined ? {} : { notice }),
+  };
 }
 
 /** 무료 회차의 한 교시와 그 문항. 없는 교시이거나 잠긴 회차면 null이다. */

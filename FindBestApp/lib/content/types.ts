@@ -50,6 +50,11 @@ export interface Subject {
   /** 이 과목의 첫 문항 번호. 번호는 교시 안에서 이어진다. */
   from: number;
   to: number;
+  /**
+   * 과목 제목과 첫 문항 사이에 있고 그 과목의 모든 문항에 걸리는 안내 글. 있을 때만 적는다. 머리의 `※`를 떼지 않는다.
+   * 문항의 글과 같이 다룬다: 화면에는 연 교시와 연 문항으로만 나간다(lib/exams/catalog.ts).
+   */
+  notice?: RichText;
 }
 
 export interface TableCell {

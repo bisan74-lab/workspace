@@ -7,6 +7,7 @@ import {
   cbtPath,
   type OpenedSession,
   minutesLabel,
+  noticeFor,
   numberRangeLabel,
   passingLabel,
   type PublicExam,
@@ -20,6 +21,7 @@ import { NoticeText } from "../notice-text";
 import { QuestionView } from "../question/question-view";
 import { reportOf } from "../report";
 import { SourceSection } from "../source-section";
+import { WithSubjectNotice } from "../subject-notice";
 import { Player } from "./player";
 
 // 푸는 화면의 글. 받은 회차·교시·문항을 그리기만 한다. 문항을 읽고 열어도 되는지 정하는 일은 쪽 파일이 한다.
@@ -72,6 +74,7 @@ export function CbtContent({
   session,
   questions,
   figures,
+  notices,
   passing,
   save,
 }: OpenedSession & Pick<PublicExam, "passing"> & { save?: ReactNode }) {
@@ -150,14 +153,20 @@ export function CbtContent({
             </div>
           </>
         }
-        items={questions.map((question) => (
-          <div key={question.number} className="flex flex-col gap-1">
-            <p className="text-sm leading-snug text-neutral-600 dark:text-neutral-400">
-              {session.subjects.find(({ from, to }) => question.number >= from && question.number <= to)?.name}
-            </p>
-            <QuestionView round={round} session={session} question={question} figures={figures} pick />
-          </div>
-        ))}
+        items={questions.map((question) => {
+          const notice = noticeFor(notices, question.number);
+          return (
+            <div key={question.number} className="flex flex-col gap-1">
+              {/* 과목의 첫 문항에서만 펼쳐 둔다. 답안 표로 아무 문항에나 바로 갈 수 있어 나머지에도 접힌 줄이 있다. */}
+              <WithSubjectNotice notice={notice} open={question.number === notice?.from}>
+                <p className="text-sm leading-snug text-neutral-600 dark:text-neutral-400">
+                  {session.subjects.find(({ from, to }) => question.number >= from && question.number <= to)?.name}
+                </p>
+              </WithSubjectNotice>
+              <QuestionView round={round} session={session} question={question} figures={figures} pick />
+            </div>
+          );
+        })}
       >
         <SourceSection round={round} />
       </Player>

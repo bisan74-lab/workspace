@@ -17,6 +17,7 @@ import { QuestionCheck } from "./cbt/question-check";
 import { QuestionView } from "./question/question-view";
 import { reportOf } from "./report";
 import { SourceSection } from "./source-section";
+import { WithSubjectNotice } from "./subject-notice";
 
 // 문항 쪽의 글. 받은 문항과 정답을 그리기만 한다. 읽고 열어도 되는지 정하는 일은 쪽 파일이 한다.
 // 정답이 HTML 안에 접혀 있으므로, 부르는 쪽은 그 회차를 열어도 될 때만 부른다.
@@ -43,6 +44,7 @@ export function QuestionContent({
   subjectName,
   question,
   figures,
+  notice,
   answers,
 }: OpenedQuestion & { answers: SessionAnswers }) {
   const { number } = question;
@@ -53,7 +55,9 @@ export function QuestionContent({
       <header className="flex flex-col gap-1">
         <Breadcrumb trail={questionTrail(round, session, number)} />
         <h1 className="text-xl leading-snug font-bold tracking-tight">{questionTitle(round, session, number)}</h1>
-        <p className="text-sm leading-snug text-neutral-600 dark:text-neutral-400">{subjectName}</p>
+        <WithSubjectNotice notice={notice} open>
+          <p className="text-sm leading-snug text-neutral-600 dark:text-neutral-400">{subjectName}</p>
+        </WithSubjectNotice>
       </header>
       <QuestionCheck
         key={questionPath(round, session, number)}

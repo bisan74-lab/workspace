@@ -599,7 +599,7 @@ function checkSubjects(ctx: Ctx, value: unknown): number | undefined {
   value.forEach((item: unknown, i) => {
     const path = at("subjects", i);
     lastTo = undefined;
-    const subject = expectObject(ctx, item, path, ["name", "from", "to"]);
+    const subject = expectObject(ctx, item, path, ["name", "from", "to"], ["notice"]);
     if (subject === null) {
       previousTo = null;
       return;
@@ -611,6 +611,7 @@ function checkSubjects(ctx: Ctx, value: unknown): number | undefined {
         report(ctx, key(path, "name"), `글 규칙에 어긋납니다: ${message}`);
       }
     }
+    if (has(subject, "notice")) checkRichText(ctx, subject.notice, key(path, "notice"), false);
     const from = readInt(ctx, subject, path, "from", 1);
     const to = readInt(ctx, subject, path, "to", 1);
     if (from !== undefined) {

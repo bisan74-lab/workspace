@@ -331,7 +331,9 @@ function mergedQuestion(question: Question): Question {
 }
 
 function canonicalSubject(subject: Subject): Subject {
-  return { name: subject.name, from: subject.from, to: subject.to };
+  const out: Subject = { name: subject.name, from: subject.from, to: subject.to };
+  if (subject.notice !== undefined) out.notice = subject.notice;
+  return out;
 }
 
 /** 머리는 `head`의 것(`note`는 뺀다), 문항은 `questions`를 번호 순으로 놓은 교시 파일. */

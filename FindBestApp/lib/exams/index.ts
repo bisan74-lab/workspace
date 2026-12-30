@@ -8,6 +8,7 @@ export type {
   PublicRound,
   RoundSession,
   SessionAnswers,
+  SubjectNotice,
   UnpublishedRound,
 } from "./catalog.ts";
 export { type Access, accessOf, passRounds } from "./access.ts";
@@ -27,6 +28,7 @@ export {
   freeSessionParams,
   listExams,
   loadCatalog,
+  noticeFor,
 } from "./catalog.ts";
 export {
   accessLabel,

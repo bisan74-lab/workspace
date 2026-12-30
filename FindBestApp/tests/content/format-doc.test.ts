@@ -1373,6 +1373,16 @@ describe("1단 쪽과 글상자 뒤의 글을 옮기는 데 더한 잣대(S-7a-1
     expect(answers).toContain(FORM);
   });
 
+  test("과목 안내: 생략할 수 있는 키이고 글 자리이며, 지어낸 예가 검증기를 통과한다", () => {
+    expect(format).toContain("생략할 수 있는 키는 `note`, 과목의 `notice`, 문항의 `choiceHeaders`");
+    expect(section).toContain("과목 안내(`subjects[i].notice`)");
+    const written = /^ {2}(\{ "name": .*"notice": .*\})$/m.exec(format)?.[1] ?? "예가 없다";
+    const draft = sampleDraft();
+    draft.subjects[0].notice = JSON.parse(written).notice;
+    expect(draft.subjects[0].notice).toMatch(/^※ /);
+    expect(validateSessionFile(draft)).toMatchObject({ ok: true });
+  });
+
   test("되풀이된 열 머리글은 한 번만 적고, 번호 없는 글은 묻는 문장이어도 블록 하나다", () => {
     expect(format).toContain("같은 머리글 줄이 두세 번 찍혔으면 한 번만 적는다");
     expect(format).toContain("번호 없는 글은 묻는 문장이어도 블록 하나다");

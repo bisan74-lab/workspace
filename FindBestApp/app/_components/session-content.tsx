@@ -3,6 +3,7 @@ import {
   cbtPath,
   type OpenedSession,
   minutesLabel,
+  noticeFor,
   numberRangeLabel,
   questionCountLabel,
   questionPath,
@@ -13,6 +14,7 @@ import {
 import { Breadcrumb } from "./breadcrumb";
 import { QuestionView } from "./question/question-view";
 import { SourceSection } from "./source-section";
+import { WithSubjectNotice } from "./subject-notice";
 
 // 교시 쪽의 글. 받은 회차·교시·문항을 그리기만 한다. 문항을 읽고 열어도 되는지 정하는 일은 쪽 파일이 한다.
 
@@ -27,7 +29,7 @@ export function sessionTexts(found: OpenedSession): { title: string; description
 }
 
 /** 교시 쪽의 몸. */
-export function SessionContent({ round, session, questions, figures }: OpenedSession) {
+export function SessionContent({ round, session, questions, figures, notices }: OpenedSession) {
   return (
     <main className="mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-5 py-6 break-keep">
       <Breadcrumb trail={sessionTrail(round, session)} />
@@ -71,7 +73,9 @@ export function SessionContent({ round, session, questions, figures }: OpenedSes
             <h2 id={`subject-${subject.from}`} className="scroll-mt-4 text-xl leading-snug font-bold">
               {subject.name}
             </h2>
-            <p className="text-sm text-neutral-600 tabular-nums dark:text-neutral-400">{numberRangeLabel(subject)}</p>
+            <WithSubjectNotice notice={noticeFor(notices, subject.from)} open>
+              <p className="text-sm text-neutral-600 tabular-nums dark:text-neutral-400">{numberRangeLabel(subject)}</p>
+            </WithSubjectNotice>
           </div>
           {questions
             .filter(({ number }) => number >= subject.from && number <= subject.to)

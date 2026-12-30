@@ -422,6 +422,30 @@ describe("validateSessionFile: 표(병합 칸과 글상자 밖의 표는 2026년
   });
 });
 
+describe("validateSessionFile: 과목 안내(subjects[i].notice)", () => {
+  const withNotice = (notice: unknown) => tiny((d) => (d.subjects[0].notice = notice));
+
+  test("없어도 있어도 통과한다. 머리의 ※와 태그를 그대로 둔다", () => {
+    expect(pathsOf(tiny())).toEqual([]);
+    expect(pathsOf(withNotice("※ 창고는 모두 <u>비어 있고</u> 값은 원 단위다."))).toEqual([]);
+  });
+
+  test.each<[string, unknown, RegExp]>([
+    ["빈 글", "", /비어 있으면 안 됩니다/],
+    ["글이 아닌 값(null)", null, /글\(문자열\)이어야 합니다/],
+    ["글이 아닌 값(배열)", ["※ 창고"], /글\(문자열\)이어야 합니다/],
+    ["글 규칙: 줄바꿈", "※ 창고는\n비어 있다", /글 규칙에 어긋납니다: 공백은/],
+    ["글 규칙: 끝의 공백", "※ 창고는 비어 있다 ", /글 규칙에 어긋납니다/],
+    ["글 규칙: 가운뎃점", "※ 창고ㆍ가게", /글 규칙에 어긋납니다: 가운뎃점/],
+    ["글 문법", "※ <u>창고", /글 문법에 어긋납니다/],
+  ])("%s: subjects[0].notice와 함께 오류다", (_name, notice, message) => {
+    const result = validateSessionFile(withNotice(notice));
+    if (result.ok) throw new Error("통과했다");
+    expect(result.errors.map(({ path }) => path)).toEqual(["subjects[0].notice"]);
+    expect(result.errors[0].message).toMatch(message);
+  });
+});
+
 describe("validateSessionFile: 글 규칙을 끄는 옵션(두 옮김을 견줄 때 쓴다)", () => {
   const violating = () => {
     const draft = sampleDraft();
