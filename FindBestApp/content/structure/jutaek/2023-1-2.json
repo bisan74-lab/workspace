@@ -1,0 +1,25 @@
+{
+  "kind": "structure",
+  "download": "2023년도 제26회 주택관리사보 1차 2교시 문제지.pdf",
+  "sha256": "de999960dcdecdb2adc90d68f3e383b512d9e5e0a8140121462da75d3c242557",
+  "pdfs": [
+    {
+      "pdf": "2023년도 제26회 주택관리사보 1차 2교시 문제지.pdf",
+      "pages": [
+        {"page": 1, "boxes": 1, "outsideBoxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 2, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 3, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 4, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 5, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 6, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 7, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 8, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 9, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 10, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 11, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 12, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 13, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0}
+      ]
+    }
+  ]
+}

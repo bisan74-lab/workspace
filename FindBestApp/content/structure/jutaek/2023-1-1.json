@@ -1,0 +1,34 @@
+{
+  "kind": "structure",
+  "download": "2023년도 제26회 주택관리사보 1차 1교시 문제지.pdf",
+  "sha256": "a77c6965cb153a5fa9046c44b974f0cac792caa30cbf0cf69958f944aa851ab0",
+  "pdfs": [
+    {
+      "pdf": "2023년도 제26회 주택관리사보 1차 1교시 문제지.pdf",
+      "pages": [
+        {"page": 1, "boxes": 2, "outsideBoxes": 2, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 2, "boxes": 1, "underlines": 0, "tables": [{"rows": 4, "cols": 4, "merged": false}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 3, "boxes": 0, "underlines": 4, "outsideUnderlines": 2, "tables": [{"rows": 6, "cols": 4, "merged": false}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 4, "boxes": 1, "underlines": 0, "tables": [{"rows": 2, "cols": 2, "merged": false}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 5, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 6, "boxes": 3, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 7, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 8, "boxes": 1, "underlines": 0, "tables": [{"rows": 2, "cols": 1, "merged": false}], "seenTables": [{"rows": 5, "cols": 2}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 9, "boxes": 1, "underlines": 0, "tables": [{"rows": 4, "cols": 3, "merged": true}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 10, "boxes": 0, "underlines": 0, "tables": [{"rows": 5, "cols": 2, "merged": false}, {"rows": 2, "cols": 3, "merged": false}], "seenTables": [{"rows": 8, "cols": 2}, {"rows": 2, "cols": 3}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 11, "boxes": 1, "underlines": 0, "tables": [{"rows": 2, "cols": 3, "merged": false}], "seenTables": [{"rows": 3, "cols": 5}, {"rows": 2, "cols": 3}], "subjectBoxes": 0, "columnRules": 0, "other": 1},
+        {"page": 12, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 13, "boxes": 1, "outsideBoxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 14, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 15, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 16, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 17, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 18, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 19, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 20, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 21, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 22, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0}
+      ]
+    }
+  ]
+}

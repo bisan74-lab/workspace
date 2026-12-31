@@ -1,0 +1,93 @@
+{
+  "kind": "structure",
+  "download": "2020년 제23회 주택관리사보 1차시험 문제지.zip",
+  "sha256": "31cf262386f43baa126fce2c436b51618cd8d7354c356cd5ef951230989e1479",
+  "pdfs": [
+    {
+      "pdf": "20년 주택 1차 문제원본 1교시 A형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 2, "outsideBoxes": 2, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 2, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 3, "boxes": 2, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 4, "boxes": 1, "underlines": 4, "outsideUnderlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 5, "boxes": 3, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 6, "boxes": 2, "underlines": 2, "tables": [{"rows": 7, "cols": 4, "merged": false}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 7, "boxes": 1, "underlines": 6, "outsideUnderlines": 2, "tables": [{"rows": 2, "cols": 4, "merged": false}], "seenTables": [{"rows": 4, "cols": 4}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 8, "boxes": 2, "underlines": 0, "tables": [{"rows": 2, "cols": 4, "merged": false}], "seenTables": [{"rows": 3, "cols": 4}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 9, "boxes": 2, "underlines": 0, "tables": [{"rows": 3, "cols": 3, "merged": false}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 10, "boxes": 1, "underlines": 0, "tables": [{"rows": 4, "cols": 6, "merged": true}, {"rows": 2, "cols": 5, "merged": true}], "seenTables": [{"rows": 5, "cols": 6}, {"rows": 5, "cols": 5}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 11, "boxes": 2, "outsideBoxes": 1, "underlines": 3, "outsideUnderlines": 3, "tables": [], "seenTables": [{"rows": 2, "cols": 4}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 12, "boxes": 4, "outsideBoxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 13, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 14, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 15, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 16, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 17, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 18, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 19, "boxes": 2, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 20, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 21, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0}
+      ]
+    },
+    {
+      "pdf": "20년 주택 1차 문제원본 1교시 B형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 2, "outsideBoxes": 2, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 2, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 3, "boxes": 2, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 4, "boxes": 1, "underlines": 4, "outsideUnderlines": 2, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 5, "boxes": 3, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 6, "boxes": 2, "underlines": 2, "tables": [{"rows": 7, "cols": 4, "merged": false}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 7, "boxes": 1, "underlines": 6, "outsideUnderlines": 2, "tables": [{"rows": 2, "cols": 4, "merged": false}], "seenTables": [{"rows": 4, "cols": 4}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 8, "boxes": 2, "underlines": 0, "tables": [{"rows": 2, "cols": 4, "merged": false}], "seenTables": [{"rows": 3, "cols": 4}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 9, "boxes": 2, "underlines": 0, "tables": [{"rows": 3, "cols": 3, "merged": false}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 10, "boxes": 1, "underlines": 0, "tables": [{"rows": 2, "cols": 5, "merged": true}, {"rows": 4, "cols": 6, "merged": true}], "seenTables": [{"rows": 5, "cols": 6}, {"rows": 5, "cols": 5}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 11, "boxes": 2, "outsideBoxes": 1, "underlines": 3, "outsideUnderlines": 3, "tables": [], "seenTables": [{"rows": 2, "cols": 4}], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 12, "boxes": 4, "outsideBoxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 13, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 14, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 15, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 16, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 17, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 18, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 19, "boxes": 2, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 20, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 21, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0}
+      ]
+    },
+    {
+      "pdf": "20년 주택 1차 문제원본 2교시 A형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 2, "outsideBoxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 2, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 3, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 4, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 5, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 6, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 7, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 8, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 9, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 10, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 11, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 12, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0}
+      ]
+    },
+    {
+      "pdf": "20년 주택 1차 문제원본 2교시 B형.pdf",
+      "pages": [
+        {"page": 1, "boxes": 2, "outsideBoxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 2, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 3, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 4, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 5, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 6, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 7, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 8, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 9, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 10, "boxes": 0, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 11, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0},
+        {"page": 12, "boxes": 1, "underlines": 0, "tables": [], "subjectBoxes": 0, "columnRules": 0, "other": 0}
+      ]
+    }
+  ]
+}
