@@ -362,6 +362,9 @@ function checkFigure(ctx: Ctx, figure: Rec, path: string): void {
   if (alt.trim() === "") report(ctx, altPath, "비어 있으면 안 됩니다");
   else if (parsed.ok && parsed.nodes.some((node) => node.type !== "text")) {
     report(ctx, altPath, "그림을 말로 푼 글에는 태그와 수식을 쓰지 않습니다(m<sup>2</sup>는 제곱미터로 적습니다)");
+  } else if (alt.includes("\\$")) {
+    // `alt`는 글 문법을 거치지 않고 그대로 화면에 나가 역슬래시까지 읽힌다.
+    report(ctx, altPath, "그림을 말로 푼 글에는 \\$를 쓰지 않습니다(\\$70은 70달러로 적습니다)");
   }
 }
 

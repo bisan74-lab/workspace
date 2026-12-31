@@ -67,6 +67,7 @@ describe("형식", () => {
     ["alt가 없다", (block) => delete block.alt, "alt", "필요한 키가 없습니다"],
     ["alt에 태그가 있다", (block) => (block.alt = "넓이 70m<sup>2</sup>"), "alt", "태그와 수식을 쓰지 않습니다"],
     ["alt에 수식이 있다", (block) => (block.alt = "$x$만큼"), "alt", "태그와 수식을 쓰지 않습니다"],
+    ["alt에 \\$가 있다", (block) => (block.alt = "값 \\$70"), "alt", "\\$를 쓰지 않습니다"],
     ["alt가 글 규칙에 어긋난다", (block) => (block.alt = "넓이 70㎡"), "alt", "글 규칙에 어긋납니다"],
     ["해시의 꼴이 아니다", (block) => (block.sha256 = "ABC"), "sha256", "소문자 16진수 64자"],
     ["해시가 없다", (block) => delete block.sha256, "sha256", "필요한 키가 없습니다"],
@@ -122,6 +123,7 @@ describe("보기의 그림의 형식", () => {
     ["alt가 비었다", ofThird((f) => (f.alt = "")), `${FIGURES}[2].alt`, "비어 있으면 안 됩니다"],
     ["alt에 태그가 있다", ofThird((f) => (f.alt = "<u>원</u> 하나.")), `${FIGURES}[2].alt`, "태그와 수식을 쓰지 않습니다"],
     ["alt에 수식이 있다", ofThird((f) => (f.alt = "$x$ 하나.")), `${FIGURES}[2].alt`, "태그와 수식을 쓰지 않습니다"],
+    ["alt에 \\$가 있다", ofThird((f) => (f.alt = "값 \\$70")), `${FIGURES}[2].alt`, "\\$를 쓰지 않습니다"],
     ["alt가 글 규칙에 어긋난다", ofThird((f) => (f.alt = "넓이 70㎡")), `${FIGURES}[2].alt`, "글 규칙에 어긋납니다"],
     ["같은 file이 둘이다", ofThird((f) => (f.file = "1-1-5-1.png")), `${FIGURES}[2].file`, "앞 보기와 같은 그림 파일"],
     [

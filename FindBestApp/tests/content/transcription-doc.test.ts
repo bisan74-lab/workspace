@@ -596,6 +596,18 @@ describe("2025년 제36회 준비물(C-4f-1 수용 기준 7·8)", () => {
     expect(doc).not.toContain("C-2e가 형식을 넓힐 때까지");
   });
 
+  test("원문의 $ 글자는 보고하지 않고 `\\$`로 적는다(S-7a-4 수용 기준 8)", () => {
+    const line = section("옮기지 말고 보고할 것").split("\n").find((text) => text.startsWith("- **원문의 `$` 글자.**")) ?? "";
+    expect(line).toContain("보고할 것이 아니다. `\\$`로 적는다");
+    expect(line).toContain("수식이나 태그 안에 `$` 글자가 든 것만 파일에 넣지 않고 보고한다");
+    expect(doc).not.toContain("적는 방법이 없다");
+    const draft = sampleDraft();
+    draft.questions[0].stem = /`([^`]+)`\(지어낸 예\)/.exec(line)?.[1];
+    expect(draft.questions[0].stem).toContain("\\$");
+    expect(validateSessionFile(draft).ok).toBe(true);
+    expect(JSON.parse(/`("[^`]+")`/.exec(line)?.[1] ?? "")).toBe("\\$70");
+  });
+
   test("표 아래의 각주는 footnote로 적고 보고하지 않는다. 모서리 칸의 구분 + 괄호 글은 구분이다(C-2g)", () => {
     const report = section("옮기지 말고 보고할 것");
     expect(report).toContain(

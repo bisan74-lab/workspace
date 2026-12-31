@@ -3,6 +3,7 @@ import type { RichTextNode, RichTextResult } from "./types.ts";
 // 글 문법(docs/backlog.md C-2a "글 문법").
 // 뜻을 가지는 것은 `<u>…</u>`, `<sup>…</sup>`, `<sub>…</sub>`, `$…$`뿐이다.
 // 그 밖의 `<`, `>`, `&`는 글자 그대로다(HTML 엔티티를 쓰지 않는다).
+// 글자 `$`는 수식과 태그 밖에서만 `\$`로 적는다(S-7a-4). 뒤가 `$`가 아닌 `\`는 글자 그대로다.
 
 const TAG_NAMES = ["u", "sup", "sub"] as const;
 type TagName = (typeof TAG_NAMES)[number];
@@ -43,6 +44,12 @@ function braceProblem(tex: string): string | null {
   return null;
 }
 
+/** 수식이 홀수 개의 `\`로 끝나는지. 글자 `$`를 수식 안에 적으려 했거나, 앞에 홀로 선 `$`가 뒤의 `\$`와 짝지어진 글이다. */
+function endsWithEscape(tex: string): boolean {
+  const slashes = /\\+$/.exec(tex);
+  return slashes !== null && slashes[0].length % 2 === 1;
+}
+
 function fail(message: string): RichTextResult {
   return { ok: false, message };
 }
@@ -65,6 +72,12 @@ export function parseRichText(source: string): RichTextResult {
   while (i < source.length) {
     const ch = source[i];
 
+    if (ch === "\\" && source[i + 1] === "$") {
+      plain += "$";
+      i += 2;
+      continue;
+    }
+
     if (ch === "$") {
       const end = source.indexOf("$", i + 1);
       if (end === -1) {
@@ -73,6 +86,11 @@ export function parseRichText(source: string): RichTextResult {
       const tex = source.slice(i + 1, end);
       if (tex === "") {
         return fail(`빈 수식($$)이 있습니다(${positionOf(source, i)}번째 글자)`);
+      }
+      if (endsWithEscape(tex)) {
+        return fail(
+          `수식이 \\로 끝납니다. 수식 안에는 $ 글자를 적을 수 없고, 수식 밖의 $ 글자는 모두 \\$로 적습니다(${positionOf(source, i)}번째 글자에서 시작한 수식)`,
+        );
       }
       const problem = braceProblem(tex);
       if (problem !== null) {
@@ -132,16 +150,11 @@ export function parseRichText(source: string): RichTextResult {
 /**
  * 글 문법에 맞는 글에서 수식 구간들의 자리를 돌려준다. 구간은 여닫는 `$`까지 든 [시작, 끝)이다(UTF-16 단위).
  * 문법에 맞는 글에서는 `$`가 태그 안에 올 수 없고 수식 안에도 올 수 없으므로,
- * 글에 나온 `$`는 차례로 둘씩 짝을 이룬다. `parseRichText`가 통과시킨 글에만 쓴다.
+ * 글자 `$`(`\$`)를 건너뛰면 나머지 `$`는 차례로 둘씩 짝을 이룬다. `parseRichText`가 통과시킨 글에만 쓴다.
  */
 export function mathRanges(source: string): [start: number, end: number][] {
-  const ranges: [number, number][] = [];
-  let open = source.indexOf("$");
-  while (open !== -1) {
-    const close = source.indexOf("$", open + 1);
-    if (close === -1) break;
-    ranges.push([open, close + 1]);
-    open = source.indexOf("$", close + 1);
-  }
-  return ranges;
+  // 왼쪽부터 `\$`를 먼저 먹는다. 수식은 `\`로 끝나도(`$a\\$`) 다음 `$`에서 닫힌다.
+  return Array.from(source.matchAll(/\\\$|\$[^$]*\$/g))
+    .filter((match) => match[0][0] === "$")
+    .map((match) => [match.index, match.index + match[0].length]);
 }

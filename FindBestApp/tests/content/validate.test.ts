@@ -1,8 +1,23 @@
 // @vitest-environment node
-import { describe, expect, test } from "vitest";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { questionId, validateSessionFile } from "@/lib/content";
 import type { ContentError, SessionFile } from "@/lib/content";
-import { type Draft, footnote, footnoteTable, MUTATIONS, readJson, SAMPLE_PATH, sampleDraft } from "./helpers";
+import {
+  type Draft,
+  footnote,
+  footnoteTable,
+  getAt,
+  MUTATIONS,
+  readJson,
+  runScript,
+  SAMPLE_PATH,
+  sampleDraft,
+  setAt,
+  textSlotPaths,
+} from "./helpers";
 
 function errorsOf(data: unknown): ContentError[] {
   const result = validateSessionFile(data);
@@ -531,5 +546,73 @@ describe("표 아래의 각주(C-2g 수용 기준 1·2)", () => {
     expect(errors.map((error) => error.path)).toEqual([`questions[4].blocks${path}`]);
     expect(errors[0].message.startsWith("5번: ")).toBe(true);
     expect(errors[0].message).toContain(message);
+  });
+});
+
+describe("글자 $가 든 부분 파일을 검사하고 견주고 합친다(S-7a-4 수용 기준 5)", () => {
+  let dir = "";
+  const at = (name: string) => path.join(dir, name);
+  const [PART, RECHECK, OUT] = ["part-p01-01.json", "recheck-p01-01.json", "1-1.json"];
+  /** 표본의 1쪽 문항에서 빈 칸이 아닌 글마다 끝에 `\$`를 붙이고, 각주·열 머리글·과목 안내를 더한 것. 구조의 수는 그대로다. */
+  const made = (): Draft => {
+    const draft = sampleDraft();
+    delete draft.note;
+    draft.questions = draft.questions.filter((question: Draft) => question.page === 1);
+    const boxed = draft.questions.find((question: Draft) => question.blocks.length > 0);
+    boxed.blocks.push(footnote("위 자료의 값은?"));
+    for (const slot of textSlotPaths(draft)) {
+      const text = getAt(draft, slot) as string;
+      if (text !== "") setAt(draft, slot, `${text} \\$70은 \\$1,000`);
+    }
+    draft.subjects[0].notice = "모든 값은 \\$70이다";
+    const last = draft.questions.at(-1);
+    last.choiceHeaders = ["사과(\\$)", "배"];
+    last.choices = last.choices.map((choice: string, i: number) => [choice, `US\\$${i + 1}`]);
+    return draft;
+  };
+  const write = (name: string, draft: Draft) => writeFileSync(at(name), `${JSON.stringify(draft, null, 2)}\n`);
+  const diff = () => runScript("content:diff", [at(PART), at(RECHECK)]);
+
+  beforeAll(() => {
+    dir = mkdtempSync(path.join(os.tmpdir(), "content-dollar-"));
+    write(PART, made());
+  });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  test("같게 적으면 오류와 불일치가 0건이고, 합친 파일의 글이 바이트까지 같다", () => {
+    write(RECHECK, made());
+    const check = runScript("content:check", [at(PART), at(RECHECK)]);
+    expect(check).toMatchObject({ status: 0 });
+    expect(diff()).toMatchObject({ status: 0, stdout: expect.stringContaining("불일치 0건") });
+    expect(runScript("content:merge", [at(PART), "--out", at(OUT)])).toMatchObject({ status: 0 });
+
+    const merged = readJson(at(OUT)) as Draft;
+    const slots = textSlotPaths(made());
+    expect(slots.length).toBeGreaterThan(50);
+    for (const slot of slots) expect(getAt(merged, slot)).toEqual(getAt(made(), slot));
+    expect(merged.subjects).toEqual(made().subjects);
+    expect(merged.questions.at(-1).choiceHeaders).toEqual(made().questions.at(-1).choiceHeaders);
+    const escapes = (name: string) => readFileSync(at(name), "utf8").split("\\\\$").length;
+    expect(escapes(OUT)).toBe(escapes(PART));
+    expect(escapes(OUT)).toBeGreaterThan(100);
+  });
+
+  test.each([
+    ["하나를 `$`로", "\\$70이다", "$70이다", { check: 1, diff: 2 }],
+    ["둘을 `$`로", "\\$7+\\$9이다", "$7+$9이다", { check: 0, diff: 1 }],
+    ["`달러`로", "\\$70이다", "70달러이다", { check: 0, diff: 1 }],
+  ])("한쪽만 %s 적으면 걸린다", (_what, right, wrong, status) => {
+    const withStem = (stem: string) => {
+      const draft = made();
+      const plain = draft.questions.find((question: Draft) => !question.stem.includes("<u>"));
+      plain.stem = stem;
+      return draft;
+    };
+    write(PART, withStem(right));
+    write(RECHECK, withStem(wrong));
+    expect(runScript("content:check", [at(PART)]).status).toBe(0);
+    expect(runScript("content:check", [at(RECHECK)]).status).toBe(status.check);
+    expect(diff().status).toBe(status.diff);
+    expect(runScript("content:merge", [at(PART), "--out", at("없음.json")]).status).toBe(1);
   });
 });

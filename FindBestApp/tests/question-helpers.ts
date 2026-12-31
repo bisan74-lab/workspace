@@ -5,9 +5,11 @@ import type { Question, TableBody } from "@/lib/content";
 
 const MARKS = ["①", "②", "③", "④", "⑤"];
 
-/** 원문의 글에서 `<u>`·`<sup>`·`<sub>` 태그만 떼고, 수식은 `□` 하나로 바꾼다. */
-function sourceText(text: string): string {
-  return text.replaceAll(/\$[^$]*\$/g, "□").replaceAll(/<\/?(?:u|sup|sub)>/g, "");
+/** 원문의 글에서 `<u>`·`<sup>`·`<sub>` 태그만 떼고, 수식은 `□` 하나로, `\$`는 `$`로 바꾼다. */
+export function sourceText(text: string): string {
+  return text
+    .replaceAll(/\\\$|\$[^$]*\$/g, (found) => (found === "\\$" ? "$" : "□"))
+    .replaceAll(/<\/?(?:u|sup|sub)>/g, "");
 }
 
 /** 그려진 조각의 글. 수식은 `□` 하나로 바꾼다. */

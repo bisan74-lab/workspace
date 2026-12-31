@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
-import { parseRichText } from "@/lib/content";
+import { parseRichText, type RichTextNode } from "@/lib/content";
 import { mathRanges } from "@/lib/content/rich-text";
 import { getAt, sampleDraft, STRUCTURE_PATHS, readJson, textSlotPaths } from "./helpers";
 
@@ -126,6 +126,86 @@ describe("parseRichText: 어긋난 글", () => {
       expect(result.message).toContain(expected);
       expect(result.message).toMatch(/[가-힣]/);
     }
+  });
+});
+
+/** 글자 `$`가 든 지어낸 글과 그 마디(S-7a-4 수용 기준 1). */
+const DOLLARS: [source: string, nodes: RichTextNode[]][] = [
+  ["사과 한 상자는 \\$70이고 배는 \\$90이다", [{ type: "text", text: "사과 한 상자는 $70이고 배는 $90이다" }]],
+  ["배(\\$7)", [{ type: "text", text: "배($7)" }]],
+  ["US\\$70", [{ type: "text", text: "US$70" }]],
+  ["\\$", [{ type: "text", text: "$" }]],
+  [
+    "값 $x^2$는 \\$70, $y$는 \\$90",
+    [
+      { type: "text", text: "값 " },
+      { type: "math", tex: "x^2" },
+      { type: "text", text: "는 $70, " },
+      { type: "math", tex: "y" },
+      { type: "text", text: "는 $90" },
+    ],
+  ],
+  [
+    "\\$$x$\\$<u>밑줄</u>\\$",
+    [
+      { type: "text", text: "$" },
+      { type: "math", tex: "x" },
+      { type: "text", text: "$" },
+      { type: "u", text: "밑줄" },
+      { type: "text", text: "$" },
+    ],
+  ],
+  // 왼쪽부터 읽는다: 뒤가 `$`가 아닌 `\`는 글자 그대로이고, 짝수 개의 `\`로 끝나는 수식은 거기서 닫힌다.
+  ["가\\나 \\\\$7 \\", [{ type: "text", text: "가\\나 \\$7 \\" }]],
+  [
+    "$a\\\\$는 \\$7",
+    [
+      { type: "math", tex: "a\\\\" },
+      { type: "text", text: "는 $7" },
+    ],
+  ],
+];
+
+describe("글자 $(S-7a-4)", () => {
+  test.each(DOLLARS)("%s: 글 마디의 $로 읽는다", (source, nodes) => {
+    expect(parseRichText(source)).toEqual({ ok: true, nodes });
+  });
+
+  test.each(DOLLARS)("%s: mathRanges가 잘라 낸 것이 수식 마디와 같다", (source, nodes) => {
+    const math = nodes.flatMap((node) => (node.type === "math" ? [`$${node.tex}$`] : []));
+    expect(mathRanges(source).map(([start, end]) => source.slice(start, end))).toEqual(math);
+  });
+
+  test("붙은 두 수식은 여전히 수식 둘이다", () => {
+    expect(parseRichText("$a$$b$")).toEqual({
+      ok: true,
+      nodes: [
+        { type: "math", tex: "a" },
+        { type: "math", tex: "b" },
+      ],
+    });
+  });
+
+  test.each([
+    ["값은 $70이다", "짝이 없는 $가 있습니다(4번째 글자)"],
+    ["배는 \\$70, 감은 $90", "짝이 없는 $가 있습니다(13번째 글자)"],
+    ["값은 $$ 이다", "빈 수식($$)이 있습니다(4번째 글자)"],
+    ["값 <u>\\$70</u>", "<u> 태그 안에 $를 넣을 수 없습니다(3번째 글자)"],
+    ["값<sup>\\$</sup>", "<sup> 태그 안에 $를 넣을 수 없습니다(2번째 글자)"],
+  ])("%s: 전과 같은 오류다", (source, message) => {
+    expect(parseRichText(source)).toEqual({ ok: false, message });
+  });
+
+  test.each([
+    ["값 $a\\$", 3],
+    ["$a\\\\\\$", 1],
+    ["배 $7과 감 \\$9", 3],
+    ["$\\frac{\\$7}{b}$", 1],
+  ])("%s: 홀수 개의 \\로 끝나는 수식은 자리와 함께 오류다", (source, at) => {
+    const result = parseRichText(source);
+    if (result.ok) throw new Error("통과하면 안 된다");
+    expect(result.message).toContain("수식이 \\로 끝납니다");
+    expect(result.message).toContain(`(${at}번째 글자에서 시작한 수식)`);
   });
 });
 

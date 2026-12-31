@@ -16,7 +16,7 @@ import {
   removeDir,
   RENDER_CASES,
 } from "./exams/helpers";
-import { expectSameText } from "./question-helpers";
+import { expectSameText, sourceText } from "./question-helpers";
 
 // 문항 조각(W-2a 수용 기준 5·6·7·12). 실제 자료에 없거나 드문 꼴은 지어낸 예로 본다.
 
@@ -261,6 +261,14 @@ describe("글", () => {
     const article = show(made({ stem: "제( ㄱ )조와 ( ㄴ )( )에 (단, 보통 괄호)" }));
     const held = Array.from(article.querySelectorAll(".whitespace-nowrap"), (span) => span.textContent);
     expect(held).toEqual(["제( ㄱ )조", "( ㄴ )", "( )에"]);
+  });
+
+  test("글자 $: `\\$`가 `$`로 나오고, 견주는 도구가 `\\$` 사이의 글을 수식으로 지우지 않는다(S-7a-4)", () => {
+    expect(sourceText("사과는 \\$70이고 <u>배</u>는 \\$90, $x$는 \\$7")).toBe("사과는 $70이고 배는 $90, □는 $7");
+    const question = made({ stem: "사과는 \\$70이고 배는 \\$90, $x$는 \\$7" });
+    const article = show(question);
+    expect(expectSameText(article, question)).toBe(6);
+    expect(article.querySelector('[data-part="stem"]')?.textContent).toBe("사과는 $70이고 배는 $90, x는 $7");
   });
 
   test("짧은 수식은 앞뒤에 붙은 글자와 같은 줄에 둔다", () => {

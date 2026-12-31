@@ -46,6 +46,11 @@ describe("보기의 이름", () => {
     expect(choiceName(0, ["<u>넓이</u>가 3m<sup>2</sup>, 단 $P$는 a < b"], PLACE)).toBe("① 넓이가 3m2, 단 P는 a < b");
   });
 
+  test("글자 $는 역슬래시 없이 그대로 읽는다(S-7a-4)", () => {
+    expect(choiceName(0, ["\\$70에서 \\$90, 단 $P$는 \\$7"], PLACE)).toBe("① $70에서 $90, 단 P는 $7");
+    expect(choiceName(1, ["값", "\\$70"], PLACE)).toBe("② 값 $70");
+  });
+
   test("표로 된 보기는 머리글과 칸을 차례로 잇는다", () => {
     expect(choiceName(4, ["첫째", "가1", "둘째", "$\\frac{1}{2}$"], PLACE)).toBe(
       "⑤ 첫째 가1 둘째 분수 시작 분자 1 분모 2 분수 끝",

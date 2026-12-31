@@ -148,13 +148,14 @@ describe("공백과 좁은 틈 표", () => {
   const examples = (cell: string) => Array.from(cell.matchAll(/`([^`]+)`/g), (match) => match[1]);
 
   test("공백, %, 단위, 물결표, 빈 괄호, 수식 쉼표, NFC 줄이 있다", () => {
-    expect(rows).toHaveLength(11);
+    expect(rows).toHaveLength(12);
     const heads = rows.map((cells) => cells[0]).join("\n");
-    for (const word of ["공백", "`%`", "단위", "도(`°`)", "원화 기호", "곱셈표", "물결표", "빈 괄호", "수식 쉼표", "NFC"]) {
+    for (const word of ["공백", "`%`", "단위", "도(`°`)", "원화 기호", "글자 `$`", "곱셈표", "물결표", "빈 괄호", "수식 쉼표", "NFC"]) {
       expect(heads).toContain(word);
     }
     expect(rows.map((cells) => cells[3])).toEqual([
       "글 전체",
+      "수식 밖",
       "수식 밖",
       "수식 밖",
       "수식 밖",
@@ -170,7 +171,7 @@ describe("공백과 좁은 틈 표", () => {
 
   test("'오류인 꼴'에 적은 예는 모두 걸리고 '바른 꼴'에 적은 예는 모두 통과한다", () => {
     // NFC 줄의 예는 코드로 적혀 있어(코드 글이 `e` 하나뿐) 여기서 빼고 text-rules.test.ts에서 본다.
-    const checked = rows.slice(0, 9);
+    const checked = rows.slice(0, 10);
     const wrong = checked.flatMap((cells) => examples(cells[1]));
     const right = checked.flatMap((cells) => examples(cells[2]));
     expect(wrong.length).toBeGreaterThanOrEqual(12);
@@ -208,15 +209,43 @@ test.each([
   expect(stemMessages(text)).toEqual([]);
 });
 
-test('"글 문법" 문구가 구현과 같다: 공백이 낀 태그 꼴은 오류이고 $ 글자를 적는 방법은 없다', () => {
+test('"글 문법" 문구가 구현과 같다: 공백이 낀 태그 꼴과 홀로 선 $는 오류다', () => {
   const grammar = doc.split("\n").find((line) => line.startsWith("- **글 문법**"));
   expect(grammar).toBeDefined();
   expect(grammar).toContain("`<u >`·`<br />`처럼 이름 뒤에 공백이 낀 꼴도 태그로 보고 오류다");
-  expect(grammar).toContain("`$` 글자 자체를 적는 방법은 없다");
   for (const text of ["<u >틀린</u>", "첫 줄<br />둘째 줄", "US$100"]) {
     expect({ text, caught: stemMessages(text).length }).toEqual({ text, caught: 1 });
   }
   expect(stemMessages("A < B > C & D")).toEqual([]);
+});
+
+test("글자 $를 적는 법: 문법이 `\\$`와 JSON의 꼴과 못 쓰는 자리를 말하고, 적힌 예가 검증기와 같다(S-7a-4 수용 기준 8)", () => {
+  const start = doc.indexOf("- **글 문법**");
+  const grammar = doc.slice(start, doc.indexOf("\n- ", start));
+  expect(grammar).toContain("**글자 `$`는 `\\$`로 적는다**");
+  expect(grammar).toContain("수식, 태그, 그림의 `alt` 안에는 쓰지 못한다");
+
+  // JSON에 적힌 꼴: 앞의 것은 읽으면 `\$70`이고 뒤의 것은 JSON이 아니다.
+  const [right, wrong] = Array.from(grammar.matchAll(/`("[^`]+")`/g), (match) => match[1]);
+  expect(JSON.parse(right)).toBe("\\$70");
+  expect(() => JSON.parse(wrong)).toThrow(SyntaxError);
+
+  const line = grammar.split("\n").find((text) => text.startsWith("  - 예(지어낸 것): ")) ?? "";
+  const examples = Array.from(line.matchAll(/`([^`]+)`/g), (match) => match[1]);
+  expect(examples).toHaveLength(4);
+  for (const text of examples) {
+    expect(text).toContain("\\$");
+    expect({ text, messages: stemMessages(text) }).toEqual({ text, messages: [] });
+  }
+  for (const text of ["$a\\$", "<u>\\$70</u>"]) {
+    expect(grammar).toContain(`\`${text}\``);
+    expect({ text, caught: stemMessages(text).length }).toEqual({ text, caught: 1 });
+  }
+
+  const item = manualItem(9);
+  expect(item).toContain("**원문의 `$` 글자는 `\\$`로 적는다**");
+  expect(stemMessages(/`([^`]+)`\(지어낸 예\)/.exec(item)?.[1] ?? "$")).toEqual([]);
+  expect(doc).not.toMatch(/`\$` 글자 자체를 적는 방법/);
 });
 
 describe("C-4a에서 고친 두 군데(수용 기준 12)", () => {

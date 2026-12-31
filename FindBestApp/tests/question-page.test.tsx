@@ -6,10 +6,13 @@ import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import QuestionPage, * as questionPage from "@/app/[exam]/[year]/[session]/[number]/page";
+import CbtPage from "@/app/[exam]/[year]/[session]/cbt/page";
+import SessionPage from "@/app/[exam]/[year]/[session]/page";
 import type { Question, SessionFile } from "@/lib/content";
 import { questionDescription } from "@/lib/exams";
 import { SITE_NAME } from "@/lib/site";
 import {
+  DIVIDED_SESSIONS,
   editJson,
   EXAM_ID,
   FORBIDDEN_EXPRESSIONS,
@@ -24,6 +27,7 @@ import {
   RENDER_CASES,
   setExamsDir,
 } from "./exams/helpers";
+import { checkExamsDir } from "@/scripts/content-files";
 import { expectSameText } from "./question-helpers";
 
 // 문항 쪽 `/<종목>/<연도>/<차수>-<교시>/<번호>`(W-4a). 실제 2026년 200문항의 쪽을 한 번 그려 여러 가지를 함께 본다.
@@ -280,6 +284,90 @@ describe("설명", () => {
     const head = "1차 1교시 7번 지어낸 과목. ";
     expect(describeStem("가".repeat(80 - head.length))).toBe(head + "가".repeat(80 - head.length));
     expect(describeStem("가".repeat(81 - head.length))).toBe(`${head}${"가".repeat(79 - head.length)}…`);
+  });
+});
+
+describe("글자 $(S-7a-4 수용 기준 4)", () => {
+  // 1번은 머리글 없는 보기와 블록, 2번은 열 머리글이 있는 보기. 모두 지어낸 것이다.
+  const cost = (what: string) => `${what} \\$70에서 \\$90`;
+  const shown = (what: string) => `${what} $70에서 $90`;
+  const CELLS = ["가", "나", "다", "라", "마"];
+
+  beforeAll(() => {
+    const dir = makeInventedRound(path.join(root, "dollar"), 2026, DIVIDED_SESSIONS);
+    editJson(dir, `${EXAM_ID}/2026/1-1.json`, (draft) => {
+      draft.subjects[0].notice = cost("안내");
+      Object.assign(draft.questions[0], {
+        stem: cost("지문"),
+        blocks: [
+          {
+            type: "box",
+            items: [
+              { type: "text", level: 0, text: cost("○ 머리 기호") },
+              { type: "text", level: 0, text: cost("머리 기호 없음") },
+              { type: "table", level: 0, headerRows: 0, headerCols: 0, rows: [[{ text: cost("글상자의 칸") }]] },
+            ],
+          },
+          { type: "table", headerRows: 1, headerCols: 0, rows: [[{ text: cost("머리 칸") }], [{ text: cost("칸") }]] },
+          { type: "footnote", text: cost("각주") },
+        ],
+        choices: CELLS.map((name) => cost(`보기 ${name}`)),
+      });
+      Object.assign(draft.questions[1], {
+        stem: cost("둘째 지문"),
+        choiceHeaders: [cost("열 하나"), "열 둘"],
+        choices: CELLS.map((name) => [cost(`칸 ${name}`), `\\$7${name}`]),
+      });
+    });
+    expect(checkExamsDir(dir, dir).problems).toEqual([]);
+  });
+
+  /** 쪽의 HTML을 보고 그 안의 문항들을 돌려준다. 글과 속성 어디에도 `\$`가 없다. */
+  const draw = (body: React.ReactElement, numbers: number[]) => {
+    const html = renderToString(body);
+    expect(html).not.toContain("\\$");
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    expect(container.querySelector('[data-part="notice"] p')?.textContent).toBe(shown("안내"));
+    const file: SessionFile = JSON.parse(readFileSync(path.join(root, "dollar", EXAM_ID, "2026", "1-1.json"), "utf8"));
+    for (const number of numbers) {
+      const article = container.querySelector(`#q-${number}`) as Element;
+      expectSameText(article, file.questions[number - 1]);
+      const places =
+        number === 1
+          ? ["지문", "○ 머리 기호", "머리 기호 없음", "글상자의 칸", "머리 칸", "칸", "각주", ...CELLS.map((name) => `보기 ${name}`)]
+          : ["둘째 지문", "열 하나", ...CELLS.map((name) => `칸 ${name}`)];
+      // 머리 기호는 따로 그려질 수 있어 글을 모두 이은 것에서 찾는다.
+      const text = (article.textContent ?? "").replaceAll(/\s+/g, "");
+      for (const what of places) expect(text).toContain(shown(what).replaceAll(" ", ""));
+    }
+    return container;
+  };
+
+  const radioNames = (container: Element, number: number) =>
+    Array.from(container.querySelectorAll(`#q-${number} input[type="radio"]`), (radio) => radio.getAttribute("aria-label"));
+  const PLAIN = CELLS.map((name, i) => `${MARKS[i]} ${shown(`보기 ${name}`)}`);
+  const COLUMNS = CELLS.map((name, i) => `${MARKS[i]} ${shown("열 하나")} ${shown(`칸 ${name}`)} 열 둘 $7${name}`);
+
+  beforeEach(() => setExamsDir(path.join(root, "dollar")));
+
+  test("교시 쪽과 푸는 화면: 자리마다 `$70`이고 `\\$`가 없다", async () => {
+    const at = pageProps({ exam: EXAM_ID, year: "2026", session: "1-1" });
+    draw(await SessionPage(at), [1, 2]);
+    const cbt = draw(await CbtPage(at), [1, 2]);
+    expect(radioNames(cbt, 1)).toEqual(PLAIN);
+    expect(radioNames(cbt, 2)).toEqual(COLUMNS);
+  });
+
+  test.each([
+    [1, "지문", PLAIN],
+    [2, "둘째 지문", COLUMNS],
+  ])("문항 쪽 %i번: 글, 라디오의 이름, 제목, 설명", async (number, stem, names) => {
+    const container = draw(await page(number), [number]);
+    expect(radioNames(container, number)).toEqual(names);
+    const metadata = await questionPage.generateMetadata(props("2026", "1-1", String(number)));
+    expect(JSON.stringify(metadata)).not.toContain("\\\\$");
+    expect(metadata.description).toContain(shown(stem));
   });
 });
 

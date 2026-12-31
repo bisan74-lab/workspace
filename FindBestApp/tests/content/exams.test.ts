@@ -132,15 +132,16 @@ function strings(value: unknown): string[] {
 
 /** 수식(`$…$`) 밖 등호의 한쪽만 띈 글인가(글 규칙 3의 26). 글의 끝에 닿은 등호는 견줄 짝이 없어 보지 않는다. */
 function lopsidedEquals(text: string): boolean {
-  return /[^ ]= .| =[^ ]/.test(text.replaceAll(/\$[^$]*\$/g, "□"));
+  // `\$`는 수식을 여는 표시가 아니라 글자다. 함께 먹지 않으면 `\$` 둘 사이의 글이 수식으로 지워진다.
+  return /[^ ]= .| =[^ ]/.test(text.replaceAll(/\\\$|\$[^$]*\$/g, "□"));
 }
 
 test("합친 교시 파일에 수식 밖 등호의 한쪽만 띈 글이 없다(C-2m 수용 기준 2)", () => {
   // 재는 함수부터 본다(지어낸 글).
-  for (const text of ["가나= 다라", "가나 =다라", "$x$= 가나", "가나 = 다라, 마바= 사아"]) {
+  for (const text of ["가나= 다라", "가나 =다라", "$x$= 가나", "가나 = 다라, 마바= 사아", "\\$70은 가나= 다라이고 \\$90"]) {
     expect(lopsidedEquals(text), text).toBe(true);
   }
-  for (const text of ["가나 = 다라", "가나=다라", "$x= 1$ 가나", "가나 = $x$", "가나"]) {
+  for (const text of ["가나 = 다라", "가나=다라", "$x= 1$ 가나", "가나 = $x$", "가나", "\\$70 = 가나, 다라=\\$90, $x= 1$"]) {
     expect(lopsidedEquals(text), text).toBe(false);
   }
 

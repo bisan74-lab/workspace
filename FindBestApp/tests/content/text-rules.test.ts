@@ -442,6 +442,36 @@ describe("원화 기호, 도, 곱셈표, 단위(S-7a-1 수용 기준 5)", () => 
   });
 });
 
+describe("글자 $(S-7a-4 수용 기준 2·3)", () => {
+  const PLACES = [STEM, CHOICE_4, BOX_ITEM, CELL];
+
+  test.each([
+    "사과 한 상자는 \\$70이고 배는 \\$90이다",
+    "배(\\$7)",
+    "US\\$70",
+    "\\$",
+    "값 $x^2$는 \\$70, $y$는 \\$90",
+    // 사이를 수식으로 보면 수식 쉼표와 수식 안 공백에 걸린다.
+    "\\$1,000과 \\$2,000",
+    "\\$ 표시",
+  ])("통과: %s", (text) => {
+    for (const place of PLACES) expect(replaced(place, text)).toEqual([]);
+  });
+
+  test.each([
+    // `\$` 사이의 글도 수식 밖의 글로 본다.
+    ["\\$70은 60 %이고 \\$90", "% 앞을 띄지 않습니다(예: 60%를): 1곳(첫 자리: 9번째 글자)"],
+    ["\\$ 70", "글자 $(\\$)와 숫자 사이를 띄지 않습니다(예: \\$70): 1곳(첫 자리: 1번째 글자)"],
+    ["값 $x$는 \\$ 70, \\$ 90", "글자 $(\\$)와 숫자 사이를 띄지 않습니다(예: \\$70): 2곳(첫 자리: 8번째 글자)"],
+  ])("오류 한 줄: %s", (text, message) => {
+    for (const place of PLACES) {
+      const errors = replaced(place, text);
+      expect(errors.map((error) => error.path)).toEqual([place]);
+      expect(errors[0].message).toContain(`글 규칙에 어긋납니다: ${message}`);
+    }
+  });
+});
+
 // ── 표 B ──────────────────────────────────────────────────────────────
 
 describe("표 B: 걸리면 안 되는 글", () => {
