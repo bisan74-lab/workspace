@@ -33,6 +33,9 @@ function sourceTexts(question: Question): [place: string, text: string][] {
     }),
     ...(question.choiceHeaders ?? []).map((text): [string, string] => ["머리글", sourceText(text)]),
     ...question.choices.flat().map((text): [string, string] => ["보기", sourceText(text)]),
+    ...(question.choiceHeaders === undefined ? (question.choiceFigures ?? []) : []).map(
+      ({ alt }): [string, string] => ["보기의 그림", alt],
+    ),
   ];
 }
 
@@ -77,6 +80,7 @@ function shownTexts(article: Element): [place: string, text: string][] {
       cells(child, "tr:not(:first-child) > td", "보기");
     } else if (child.matches('[aria-label$="번 표"]')) cells(child, "th, td", "칸");
   }
+  article.querySelectorAll<HTMLImageElement>("ol img, fieldset img").forEach((image) => found.push(["보기의 그림", image.alt]));
   expect(marks).toEqual(MARKS);
   return found;
 }

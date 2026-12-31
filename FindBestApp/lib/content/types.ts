@@ -117,14 +117,18 @@ export interface FootnoteBlock {
 }
 
 /** 원본 쪽에서 그 자리만 자른 그림. 바이트는 교시 파일과 같은 폴더의 PNG 파일에 있다. */
-export interface FigureBlock {
-  type: "figure";
+export interface ChoiceFigure {
   /** 같은 폴더에 있는 PNG 파일의 이름. 폴더를 적지 않는다. */
   file: string;
   /** 그 파일의 SHA-256(소문자 16진수 64자). */
   sha256: string;
   /** 그림을 말로 푼 글. 그림에 찍힌 글과 수가 빠짐없이 든다. 태그도 수식도 없는 맨글이다. */
   alt: string;
+}
+
+/** 지문과 보기 사이의 그림. */
+export interface FigureBlock extends ChoiceFigure {
+  type: "figure";
 }
 
 export type Block = BoxBlock | TableBlock | FootnoteBlock | FigureBlock;
@@ -144,8 +148,10 @@ interface QuestionBase {
 /** 보기 하나가 글 하나인 문항. 거의 모든 문항이 이 꼴이다. */
 export interface PlainChoiceQuestion extends QuestionBase {
   choiceHeaders?: undefined;
-  /** 보기 5개. 보기 표식(①~⑤)을 넣지 않는다. */
+  /** 보기 5개. 보기 표식(①~⑤)을 넣지 않는다. `choiceFigures`가 있을 때만 다섯 모두 빈 문자열일 수 있다. */
   choices: RichText[];
+  /** 보기 ①~⑤에 차례로 짝지은 그림 5개. 보기에 그림이 있을 때만 적는다. */
+  choiceFigures?: ChoiceFigure[];
 }
 
 /** 보기 위에 열 머리글 줄이 있어 보기가 칸으로 나뉘는 문항. */

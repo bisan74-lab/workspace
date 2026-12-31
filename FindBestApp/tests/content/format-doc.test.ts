@@ -303,6 +303,34 @@ test("그림(C-2l): 문서의 예가 검증기를 통과하고, 절차 문서의
   expect(doc.split("\n").find((line) => line.startsWith("- **글 자리**"))).toContain("그림 블록(`figure`)의 `alt`");
 });
 
+test("보기의 그림(S-7a-3): 두 꼴의 예가 검증기를 통과하고, 적힌 오류 줄은 검증기가 내는 줄이다", () => {
+  const start = doc.indexOf("\n- **보기의 그림**: `choiceFigures`는");
+  expect(start).toBeGreaterThan(-1);
+  const text = doc.slice(start, doc.indexOf("\n- `blocks`는 지문과 보기 사이에", start));
+  const examples: Draft[] = Array.from(text.matchAll(/```json\n([\s\S]*?)```/g), ([, json]) => JSON.parse(json));
+  expect(examples.map(({ choices }) => choices.filter((choice: string) => choice === "").length)).toEqual([0, 5]);
+  const draft = sampleDraft();
+  delete draft.note;
+  draft.questions = examples;
+  expect(validateSessionFile(draft)).toMatchObject({ ok: true });
+  for (const { number, choiceFigures } of examples) {
+    expect(choiceFigures.map(({ file }: Draft) => file)).toEqual([1, 2, 3, 4, 5].map((i) => `1-1-${number}-${i}.png`));
+  }
+
+  draft.questions = Array.from({ length: 2 }, (_, i) => ({ ...sampleDraft().questions[0], number: i + 1, page: 1 }));
+  draft.questions.push(examples[0]);
+  examples[0].choices[3] = "";
+  const result = validateSessionFile(draft);
+  const lines = result.ok ? [] : result.errors.map((error) => `\`${error.path}: ${error.message}\``);
+  expect(lines).toHaveLength(1);
+  expect(text).toContain(lines[0]);
+
+  const optional = doc.split("\n").find((line) => line.includes("생략할 수 있는 키는 `note`"));
+  expect(optional).toContain("`choiceFigures`");
+  expect(doc.split("\n").find((line) => line.startsWith("- **글 자리**"))).toContain("`choiceFigures[i]`");
+  expect(doc.split("\n").find((line) => line.startsWith("- **(마) 그림.**"))).toContain("`choiceFigures`");
+});
+
 describe("정답 파일, 종목 정의, 폴더 교차 검사(C-2c 수용 기준 8)", () => {
   /** `## <제목>`부터 다음 `## ` 제목 앞까지. */
   function sectionOf(title: string): string {

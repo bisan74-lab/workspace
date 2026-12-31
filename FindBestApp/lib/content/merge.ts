@@ -9,6 +9,7 @@ import { compareStructure, formatNumberList, type StructurePdf } from "./structu
 import type {
   Block,
   BoxItem,
+  ChoiceFigure,
   Question,
   SessionFile,
   Subject,
@@ -304,13 +305,17 @@ function canonicalItem(item: BoxItem): BoxItem {
   return { type: "text", level: item.level, text: item.text };
 }
 
+function canonicalFigure(figure: ChoiceFigure): ChoiceFigure {
+  return { file: figure.file, sha256: figure.sha256, alt: figure.alt };
+}
+
 function canonicalBlock(block: Block): Block {
   if (block.type === "table") {
     const border = block.border === undefined ? {} : { border: block.border };
     return { type: "table", ...border, ...canonicalTable(block) };
   }
   if (block.type === "footnote") return { type: "footnote", text: block.text };
-  if (block.type === "figure") return { type: "figure", file: block.file, sha256: block.sha256, alt: block.alt };
+  if (block.type === "figure") return { type: "figure", ...canonicalFigure(block) };
   return { type: "box", items: block.items.map(canonicalItem) };
 }
 
@@ -322,7 +327,14 @@ function mergedQuestion(question: Question): Question {
     stem: question.stem,
     blocks: question.blocks.map(canonicalBlock),
   };
-  if (question.choiceHeaders === undefined) return { ...head, choices: [...question.choices] };
+  if (question.choiceHeaders === undefined) {
+    const { choices, choiceFigures } = question;
+    return {
+      ...head,
+      choices: [...choices],
+      ...(choiceFigures === undefined ? {} : { choiceFigures: choiceFigures.map(canonicalFigure) }),
+    };
+  }
   return {
     ...head,
     choiceHeaders: [...question.choiceHeaders],

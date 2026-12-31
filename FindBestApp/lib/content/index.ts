@@ -5,6 +5,7 @@ export type {
   BoxItem,
   BoxTableItem,
   BoxTextItem,
+  ChoiceFigure,
   ContentError,
   Exam,
   FigureBlock,

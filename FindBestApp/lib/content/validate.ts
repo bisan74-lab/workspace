@@ -344,19 +344,19 @@ function checkBoxItems(ctx: Ctx, obj: Rec, path: string): void {
 // 이름은 자료에서 온다. 폴더를 나누는 글자와 점으로 시작하는 이름이 없어 교시 파일의 폴더 밖을 가리킬 수 없다.
 const FIGURE_FILE = /^[a-z0-9][a-z0-9-]*\.png$/;
 
-/** 그림 블록의 값을 본다. 파일이 있는지와 해시가 맞는지는 폴더 검사(./figures.ts)가 본다. */
-function checkFigure(ctx: Ctx, block: Rec, path: string): void {
-  if (has(block, "file") && (typeof block.file !== "string" || !FIGURE_FILE.test(block.file))) {
+/** 그림 하나(그림 블록, 보기의 그림)의 값을 본다. 파일이 있는지와 해시가 맞는지는 폴더 검사(./figures.ts)가 본다. */
+function checkFigure(ctx: Ctx, figure: Rec, path: string): void {
+  if (has(figure, "file") && (typeof figure.file !== "string" || !FIGURE_FILE.test(figure.file))) {
     report(
       ctx,
       key(path, "file"),
-      `같은 폴더의 PNG 파일 이름이어야 합니다(소문자·숫자·붙임표와 .png. 폴더는 적지 않습니다. 지금 ${show(block.file)})`,
+      `같은 폴더의 PNG 파일 이름이어야 합니다(소문자·숫자·붙임표와 .png. 폴더는 적지 않습니다. 지금 ${show(figure.file)})`,
     );
   }
-  checkSha256(ctx, block, path);
-  if (!has(block, "alt")) return;
+  checkSha256(ctx, figure, path);
+  if (!has(figure, "alt")) return;
   const altPath = key(path, "alt");
-  const alt = checkRichText(ctx, block.alt, altPath, false);
+  const alt = checkRichText(ctx, figure.alt, altPath, false);
   if (alt === undefined) return;
   const parsed = parseRichText(alt);
   if (alt.trim() === "") report(ctx, altPath, "비어 있으면 안 됩니다");
@@ -463,9 +463,57 @@ function checkChoiceCells(ctx: Ctx, choice: unknown, path: string, columns: numb
   });
 }
 
-/** 보기와 보기의 열 머리글을 본다. `choiceHeaders`가 있으면 보기는 칸의 배열이고, 없으면 글이다. */
+/** 글을 귀로 들을 때 남는 것: 태그를 떼고 글자만 잇는다. 글이 아니거나 글 문법에 어긋나면 null. */
+function heardText(text: unknown): string | null {
+  if (typeof text !== "string") return null;
+  const parsed = parseRichText(text);
+  if (!parsed.ok) return null;
+  return parsed.nodes.map((node) => (node.type === "math" ? node.tex : node.text)).join("");
+}
+
+/** 보기의 그림 다섯을 본다. 다섯은 파일이 서로 다르고, 글과 `alt`를 이은 것도 서로 다르다(같으면 귀로 듣는 사람이 가릴 수 없다). */
+function checkChoiceFigures(ctx: Ctx, question: Rec, path: string): void {
+  const figuresPath = key(path, "choiceFigures");
+  const { choiceFigures: figures, choices } = question;
+  if (has(question, "choiceHeaders")) {
+    report(ctx, figuresPath, "choiceHeaders가 있는 문항에는 보기의 그림을 적지 않습니다");
+  }
+  if (!Array.isArray(figures)) {
+    report(ctx, figuresPath, `보기의 그림 ${CHOICE_COUNT}개의 배열이어야 합니다(지금 ${show(figures)})`);
+    return;
+  }
+  if (figures.length !== CHOICE_COUNT) {
+    report(ctx, figuresPath, `보기의 그림은 ${CHOICE_COUNT}개여야 합니다(지금 ${figures.length}개)`);
+  }
+  const files = new Set<string>();
+  const names = new Set<string>();
+  figures.forEach((value: unknown, i) => {
+    const figurePath = at(figuresPath, i);
+    const figure = expectObject(ctx, value, figurePath, ["file", "sha256", "alt"]);
+    if (figure === null) return;
+    checkFigure(ctx, figure, figurePath);
+    if (typeof figure.file === "string") {
+      if (files.has(figure.file)) {
+        report(ctx, key(figurePath, "file"), `앞 보기와 같은 그림 파일입니다(지금 ${show(figure.file)})`);
+      }
+      files.add(figure.file);
+    }
+    const text = heardText(Array.isArray(choices) ? choices[i] : undefined);
+    const alt = heardText(figure.alt);
+    if (text === null || alt === null) return;
+    const name = `${text} ${alt}`.trim();
+    if (names.has(name)) report(ctx, key(figurePath, "alt"), "글과 alt가 모두 앞 보기와 같습니다. 그림이 어떻게 다른지 적습니다");
+    names.add(name);
+  });
+}
+
+/**
+ * 보기와 보기의 열 머리글을 본다. `choiceHeaders`가 있으면 보기는 칸의 배열이고, 없으면 글이다.
+ * 글은 `choiceFigures`가 있을 때만 비어도 되고, 그때도 다섯이 모두 비었거나 모두 있어야 한다(하나만 빠뜨린 것을 잡는다).
+ */
 function checkChoices(ctx: Ctx, question: Rec, path: string): void {
   const hasHeaders = has(question, "choiceHeaders");
+  const hasFigures = has(question, "choiceFigures");
   const columns = hasHeaders
     ? checkChoiceHeaders(ctx, question.choiceHeaders, key(path, "choiceHeaders"))
     : undefined;
@@ -480,6 +528,7 @@ function checkChoices(ctx: Ctx, question: Rec, path: string): void {
   if (choices.length !== CHOICE_COUNT) {
     report(ctx, choicesPath, `보기는 ${CHOICE_COUNT}개여야 합니다(지금 ${choices.length}개)`);
   }
+  const allEmpty = choices.every((choice: unknown) => choice === "");
   choices.forEach((choice: unknown, i) => {
     const choicePath = at(choicesPath, i);
     if (hasHeaders) {
@@ -490,6 +539,8 @@ function checkChoices(ctx: Ctx, question: Rec, path: string): void {
         choicePath,
         `글(문자열)이어야 합니다. 칸으로 나눈 보기는 choiceHeaders가 있을 때만 적습니다(지금 ${show(choice)})`,
       );
+    } else if (hasFigures && choice === "") {
+      if (!allEmpty) report(ctx, choicePath, "보기의 글이 일부만 비었습니다. 다섯이 모두 비었거나 모두 있어야 합니다");
     } else {
       checkChoiceHead(ctx, checkRichText(ctx, choice, choicePath, false), choicePath);
     }
@@ -508,7 +559,7 @@ function checkQuestion(
     value,
     path,
     ["number", "page", "verification", "stem", "blocks", "choices"],
-    ["choiceHeaders"],
+    ["choiceHeaders", "choiceFigures"],
   );
   if (question === null) return;
 
@@ -540,6 +591,7 @@ function checkQuestion(
   if (has(question, "blocks")) checkBlocks(ctx, question.blocks, key(path, "blocks"));
 
   checkChoices(ctx, question, path);
+  if (has(question, "choiceFigures")) checkChoiceFigures(ctx, question, path);
 }
 
 // ── 파일 ──────────────────────────────────────────────────────────────

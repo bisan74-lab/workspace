@@ -1,17 +1,18 @@
 import { formatNumberList } from "./structure.ts";
-import type { Block, BoxItem, Question, RichText, SessionFile, TableBlock, TableBody } from "./types.ts";
+import type { Block, BoxItem, ChoiceFigure, Question, RichText, SessionFile, TableBlock, TableBody } from "./types.ts";
 
 // 같은 교시를 따로 옮긴 두 파일을 견주는 일(C-4a). 독립 대조에서 쓴다:
 // 옮기는 담당의 파일(A)과, 그 파일을 보지 않고 그림만 보고 따로 옮긴 파일(B)을 문항 번호로 맞춰 견준다.
 //
 // 견주는 것: 문항의 `page`, `stem`, `choiceHeaders[i]`, `choices[i]`(칸으로 나뉘면 `choices[i][j]`), `blocks`(블록·항목의 종류와 개수, `level`,
-//           `headerRows`, `headerCols`, 글상자 밖 표의 `border`, 칸의 `text`·`colSpan`·`rowSpan`, 각주의 `text`, 그림의 `file`·`sha256`·`alt`).
+//           `headerRows`, `headerCols`, 글상자 밖 표의 `border`, 칸의 `text`·`colSpan`·`rowSpan`, 각주의 `text`, 그림의 `file`·`sha256`·`alt`),
+//           `choiceFigures[i]`(보기의 그림. 블록의 그림과 같은 셋).
 // 견주지 않는 것: `verification`, `note`, `complete`, `source`, `subjects`(옮긴 글이 아니거나 상태 표시다).
 //
 // 불일치의 종류는 셋이다.
 //   글자: 두 글이 다르고, 공백을 모두 빼도 다르다.
 //   띄어쓰기: 두 글이 다르지만 공백(U+0020)을 모두 빼면 같다.
-//   구조: 글이 아닌 것이 다르다(쪽, 블록·항목·행·칸·보기 열 머리글의 종류와 개수, level, 머리줄·머리칸, 표의 테두리, 병합, 그림 파일의 이름과 해시, 한쪽에만 있는 문항).
+//   구조: 글이 아닌 것이 다르다(쪽, 블록·항목·행·칸·보기 열 머리글의 종류와 개수, level, 머리줄·머리칸, 표의 테두리, 병합, 그림 파일의 이름과 해시, 보기의 그림이 있는지, 한쪽에만 있는 문항).
 // 종류나 개수가 다른 묶음(블록, 항목, 행, 칸)은 그 안을 더 견주지 않는다. 짝이 밀려 엉뚱한 불일치가 쏟아지기 때문이다.
 //
 // 번호를 맞춰 견준 문항이 하나도 없으면(`compared`가 0) 견준 것이 아니다. "불일치 0건"으로 읽지 않는다
@@ -120,6 +121,12 @@ function describeBorder(table: TableBlock): string {
   return table.border === false ? "테두리 없음" : "테두리 있음";
 }
 
+function compareFigure(push: Push, place: string, a: ChoiceFigure, b: ChoiceFigure): void {
+  compareValue(push, `${place}.file`, a.file, b.file);
+  compareValue(push, `${place}.sha256`, a.sha256, b.sha256);
+  compareText(push, `${place}.alt`, a.alt, b.alt);
+}
+
 function compareBlocks(push: Push, a: readonly Block[], b: readonly Block[]): void {
   if (!compareValue(push, "blocks", describeBlocks(a), describeBlocks(b))) return;
   a.forEach((blockA, i) => {
@@ -140,11 +147,7 @@ function compareBlocks(push: Push, a: readonly Block[], b: readonly Block[]): vo
         if (blockB.type === "footnote") compareText(push, `${place}.text`, blockA.text, blockB.text);
         break;
       case "figure":
-        if (blockB.type === "figure") {
-          compareValue(push, `${place}.file`, blockA.file, blockB.file);
-          compareValue(push, `${place}.sha256`, blockA.sha256, blockB.sha256);
-          compareText(push, `${place}.alt`, blockA.alt, blockB.alt);
-        }
+        if (blockB.type === "figure") compareFigure(push, place, blockA, blockB);
         break;
       default: {
         // 블록의 종류가 늘었는데 여기서 견주지 않으면 이 줄이 타입 검사에서 걸린다.
@@ -182,6 +185,22 @@ function describeChoiceHeaders(question: Question): string {
   return headers === undefined ? "머리글 없음" : `머리글 ${headers.length}개`;
 }
 
+/** 보기의 그림. 열 머리글이 있는 문항에는 없는 키다. */
+function choiceFiguresOf(question: Question): ChoiceFigure[] | undefined {
+  return question.choiceHeaders === undefined ? question.choiceFigures : undefined;
+}
+
+/** 보기의 그림을 견준다. 한쪽에만 있거나 개수가 다르면 `choiceFigures` 한 줄만 낸다. */
+function compareChoiceFigures(push: Push, a: Question, b: Question): void {
+  const [figuresA, figuresB] = [choiceFiguresOf(a), choiceFiguresOf(b)];
+  const describe = (figures: ChoiceFigure[] | undefined) =>
+    figures === undefined ? "보기의 그림 없음" : `보기의 그림 ${figures.length}개`;
+  if (!compareValue(push, "choiceFigures", describe(figuresA), describe(figuresB))) return;
+  figuresA?.forEach((figure, i) => {
+    if (figuresB !== undefined) compareFigure(push, `choiceFigures[${i}]`, figure, figuresB[i]);
+  });
+}
+
 /**
  * 보기와 보기의 열 머리글을 견준다. 머리글이 한쪽에만 있거나 개수가 다르면 `choiceHeaders` 한 줄만 낸다
  * (보기의 꼴이나 칸의 짝이 달라 그 안을 견줄 수 없다).
@@ -209,6 +228,7 @@ function compareQuestion(push: Push, a: Question, b: Question): void {
   compareText(push, "stem", a.stem, b.stem);
   compareBlocks(push, a.blocks, b.blocks);
   compareChoices(push, a, b);
+  compareChoiceFigures(push, a, b);
 }
 
 /**

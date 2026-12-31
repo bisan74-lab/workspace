@@ -40,7 +40,8 @@ export interface StructurePage {
   /** 표. 글상자 안의 표와 밖의 표를 가리지 않는다. 읽는 순서다. */
   tables: StructureTable[];
   /**
-   * 선만으로 행·열을 셀 수 없는 쪽에서 사람이 본 표 전부(1개 이상). 있으면 `tables` 대신 이것과 견준다.
+   * 선만으로 행·열을 셀 수 없는 쪽에서 사람이 본 표 전부. 있으면 `tables` 대신 이것과 견준다.
+   * 빈 배열은 선으로 센 표가 있는데(`tables`가 1개 이상) 실제로는 표가 없는 쪽이다(그림의 선이 표로 세어진 것).
    * 없는 쪽에는 키가 없다.
    */
   seenTables?: TableSize[];
@@ -190,8 +191,10 @@ export function validateStructureFile(data: unknown): StructureFileResult {
         }
       };
       if (has(page, "seenTables")) {
-        if (!Array.isArray(page.seenTables) || page.seenTables.length === 0) {
-          report(`${pagePath}.seenTables`, "표가 1개 이상인 배열이어야 합니다(없으면 키를 적지 않습니다)");
+        if (!Array.isArray(page.seenTables)) {
+          report(`${pagePath}.seenTables`, "표의 배열이어야 합니다(사람이 본 것이 없으면 키를 적지 않습니다)");
+        } else if (page.seenTables.length === 0 && !(Array.isArray(page.tables) && page.tables.length > 0)) {
+          report(`${pagePath}.seenTables`, "빈 배열은 선으로 센 표(tables)가 1개 이상인 쪽에만 적습니다");
         } else {
           page.seenTables.forEach((table: unknown, t) =>
             checkTable(table, `${pagePath}.seenTables[${t}]`, ["rows", "cols"]),

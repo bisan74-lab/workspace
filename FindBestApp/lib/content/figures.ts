@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
-import type { ContentError, SessionFile } from "./types.ts";
+import type { ChoiceFigure, ContentError, Question, SessionFile } from "./types.ts";
 
-// 문항 안의 그림(`figure` 블록)이 가리키는 PNG 파일을 읽고 보는 일(C-2l). 그림은 교시 파일과 같은 폴더에 있다.
+// 문항 안의 그림(`figure` 블록과 보기의 `choiceFigures`)이 가리키는 PNG 파일을 읽고 보는 일(C-2l). 그림은 교시 파일과 같은 폴더에 있다.
 // 검사 명령(scripts/content-files.ts)과 화면의 읽기 계층(lib/exams/read-folder.ts)이 같이 쓴다. 그래서 두 쪽의 오류 줄이 같다.
 // 파일을 읽으므로 `index.ts`에서 내보내지 않는다. 파일 이름이 폴더 안의 이름인지는 검증기(./validate.ts)가 먼저 본다.
 
@@ -16,7 +16,7 @@ export interface FigureImage {
   height: number;
 }
 
-/** 한 교시의 그림들. 열쇠는 블록의 `file`이다. */
+/** 한 교시의 그림들. 열쇠는 그림의 `file`이다. */
 export type FigureImages = ReadonlyMap<string, FigureImage>;
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -41,26 +41,37 @@ function readBytes(file: string): Buffer | string {
   }
 }
 
+/** 문항의 그림 전부(블록의 그림, 보기의 그림 차례)와 문항 안의 자리. */
+function questionFigures(question: Question): [place: string, figure: ChoiceFigure][] {
+  const found: [string, ChoiceFigure][] = [];
+  question.blocks.forEach((block, b) => {
+    if (block.type === "figure") found.push([`blocks[${b}]`, block]);
+  });
+  if (question.choiceHeaders === undefined) {
+    question.choiceFigures?.forEach((figure, c) => found.push([`choiceFigures[${c}]`, figure]));
+  }
+  return found;
+}
+
 /** 형식 검사를 통과한 교시 파일의 그림을 모두 읽는다. `dir`은 그 교시 파일이 있는 폴더다. */
 export function readFigures(session: SessionFile, dir: string): { images: FigureImages; errors: ContentError[] } {
   const images = new Map<string, FigureImage>();
   const errors: ContentError[] = [];
   session.questions.forEach((question, q) => {
-    question.blocks.forEach((block, b) => {
-      if (block.type !== "figure") return;
+    for (const [place, figure] of questionFigures(question)) {
       const report = (key: "file" | "sha256", message: string) =>
-        errors.push({ path: `questions[${q}].blocks[${b}].${key}`, message: `${question.number}번: ${message}` });
-      const bytes = readBytes(path.join(dir, block.file));
+        errors.push({ path: `questions[${q}].${place}.${key}`, message: `${question.number}번: ${message}` });
+      const bytes = readBytes(path.join(dir, figure.file));
       if (typeof bytes === "string") {
-        report("file", `${bytes}(교시 파일과 같은 폴더의 ${block.file})`);
-        return;
+        report("file", `${bytes}(교시 파일과 같은 폴더의 ${figure.file})`);
+        continue;
       }
       const size = pngSize(bytes);
-      if (size === null) report("file", `PNG 파일이 아닙니다(${block.file})`);
+      if (size === null) report("file", `PNG 파일이 아닙니다(${figure.file})`);
       const sha256 = createHash("sha256").update(bytes).digest("hex");
-      if (sha256 !== block.sha256) report("sha256", `그림 파일 ${block.file}의 SHA-256과 다릅니다(파일은 ${sha256})`);
-      if (size !== null) images.set(block.file, { src: `data:image/png;base64,${bytes.toString("base64")}`, ...size });
-    });
+      if (sha256 !== figure.sha256) report("sha256", `그림 파일 ${figure.file}의 SHA-256과 다릅니다(파일은 ${sha256})`);
+      if (size !== null) images.set(figure.file, { src: `data:image/png;base64,${bytes.toString("base64")}`, ...size });
+    }
   });
   return { images, errors };
 }

@@ -1,6 +1,6 @@
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fakePng, figureBlock } from "../tests/fake-figure.ts";
+import { fakePng, figureBlock, figuredChoices } from "../tests/fake-figure.ts";
 import type { AnswersFile, SessionFile } from "../lib/content/types.ts";
 
 // 시험에 쓰는 회차 폴더: 저장소의 2026년(무료)과 모두 지어낸 2025년(잠긴 회차).
@@ -25,6 +25,15 @@ export const CHOICE_START = "지어낸 보기";
 export const FIGURE_PNG = fakePng();
 export const FIGURE_ALT = "지어낸 그림: 가마을과 나시장을 잇는 선 4km.";
 
+/** 잠긴 교시마다 2번 보기에 글과 그림(`가`), 3번 보기에 그림만(`나`) 있다. */
+export const FIGURED = [
+  { kind: "가", number: 2 },
+  { kind: "나", number: 3 },
+] as const;
+export const CHOICE_FIGURE_MARK = " 잠긴 회차의 표시.";
+export const figuredIn = (session: string) =>
+  FIGURED.map(({ kind, number }) => ({ number, ...figuredChoices(kind, number, { session, mark: CHOICE_FIGURE_MARK }) }));
+
 const SUBJECT_SIZE = 40;
 
 export function writeFakeExams(from: string, to: string): void {
@@ -44,6 +53,10 @@ export function writeFakeExams(from: string, to: string): void {
   writeFileSync(path.join(locked, figure.file), FIGURE_PNG);
 
   for (const { stage, period, subjects, count } of LOCKED_SESSIONS) {
+    const figured = figuredIn(`${stage}-${period}`);
+    for (const { choiceFigures, pngs } of figured) {
+      choiceFigures.forEach(({ file }, i) => writeFileSync(path.join(locked, file), pngs[i]));
+    }
     write(`${stage}-${period}.json`, {
       kind: "session",
       schemaVersion: 1,
@@ -53,14 +66,18 @@ export function writeFakeExams(from: string, to: string): void {
       method: "image",
       complete: true,
       subjects: subjects.map((name, i) => ({ name, from: i * SUBJECT_SIZE + 1, to: (i + 1) * SUBJECT_SIZE })),
-      questions: Array.from({ length: count }, (_, i) => ({
-        number: i + 1,
-        page: Math.floor(i / 10) + 1,
-        verification: "independent",
-        stem: `${stemStart(stage)} ${i + 1}이다. 옳은 것은?`,
-        blocks: i === 0 ? [figure] : [],
-        choices: ["가", "나", "다", "라", "마"].map((name) => `${CHOICE_START} ${name}${i + 1}`),
-      })),
+      questions: Array.from({ length: count }, (_, i) => {
+        const found = figured.find(({ number }) => number === i + 1);
+        return {
+          number: i + 1,
+          page: Math.floor(i / 10) + 1,
+          verification: "independent" as const,
+          stem: `${stemStart(stage)} ${i + 1}이다. 옳은 것은?`,
+          blocks: i === 0 ? [figure] : [],
+          choices: found?.choices ?? ["가", "나", "다", "라", "마"].map((name) => `${CHOICE_START} ${name}${i + 1}`),
+          ...(found === undefined ? {} : { choiceFigures: found.choiceFigures }),
+        };
+      }),
     });
   }
   write("answers.json", {

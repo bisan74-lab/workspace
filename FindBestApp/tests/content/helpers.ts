@@ -135,6 +135,9 @@ export function textSlotPaths(draft: Draft): string[] {
     question.choices.forEach((_choice: unknown, c: number) => {
       paths.push(`${questionPath}.choices[${c}]`);
     });
+    question.choiceFigures?.forEach((_figure: unknown, c: number) => {
+      paths.push(`${questionPath}.choiceFigures[${c}].alt`);
+    });
   });
   return paths;
 }

@@ -220,12 +220,39 @@ test("센 값 대신 사람이 본 값으로 견준 쪽마다 알림을 낸다",
   expect(notices).toContain("12쪽 알림: 원본의 글상자 2개 가운데 문항 밖의 2개를 빼고 견줬습니다");
 });
 
+describe("그림의 선이 표로 세어졌고 실제로는 표가 없는 쪽(`seenTables: []`. S-7a-3)", () => {
+  // 1-1의 4쪽은 표가 하나(5 × 5)다. 그것이 표가 아니라 그림의 선이었다고 본다.
+  const [paper] = PAPERS;
+  const compare = (change: (draft: Draft) => void) => {
+    const summary = readJson(FILE) as Draft;
+    summary.pdfs[0].pages[3].seenTables = [];
+    const draft = paperDraft(paper);
+    const first = draft.questions.find((q: Draft) => q.page === 4);
+    first.blocks = first.blocks.filter((block: Draft) => block.type !== "table");
+    change(first);
+    return compareStructure(asSession(draft), structureOf(summary).pdfs[0]);
+  };
+
+  test("표가 없는 옮긴 파일과 어긋남이 없고, 사람이 본 것이 없음이라고 알린다", () => {
+    const { mismatches, notices } = compare(() => {});
+    expect(mismatches).toEqual([]);
+    expect(notices).toContain(
+      "4쪽 알림: 원본의 표는 선으로 센 것(5 × 5) 대신 사람이 본 것(없음)과 견줬습니다",
+    );
+  });
+
+  test("표를 하나 적은 옮긴 파일과는 어긋난다", () => {
+    const { mismatches } = compare((question) => question.blocks.push(table([5, 5])));
+    expect(mismatches.map(({ line }) => line.split("(")[0])).toEqual(["4쪽 표: 원본 없음, 옮긴 파일 5 × 5"]);
+  });
+});
+
 describe("요약의 형식 검사: outsideBoxes와 seenTables", () => {
   // 1-1의 2쪽은 글상자가 2개다.
   const at = "pdfs[0].pages[1]";
-  const broken = (key: string, value: unknown) => {
+  const broken = (key: string, value: unknown, page = 2) => {
     const draft = readJson(FILE) as Draft;
-    draft.pdfs[0].pages[1][key] = value;
+    draft.pdfs[0].pages[page - 1][key] = value;
     const result = validateStructureFile(draft);
     return result.ok ? [] : result.errors.map((error) => error.path);
   };
@@ -237,8 +264,10 @@ describe("요약의 형식 검사: outsideBoxes와 seenTables", () => {
     }
   });
 
-  test("seenTables는 1개 이상인 { rows, cols } 배열이다", () => {
+  test("seenTables는 { rows, cols } 배열이고, 선으로 센 표가 있는 쪽에서만 빌 수 있다", () => {
     expect(broken("seenTables", [{ rows: 3, cols: 4 }])).toEqual([]);
+    // 2쪽에는 선으로 센 표가 없고 4쪽에는 있다.
+    expect(broken("seenTables", [], 4)).toEqual([]);
     for (const value of [[], null, "3x4", {}]) expect(broken("seenTables", value)).toEqual([`${at}.seenTables`]);
     expect(broken("seenTables", [3])).toEqual([`${at}.seenTables[0]`]);
     expect(broken("seenTables", [{ rows: 3, cols: 4 }, { rows: 0, cols: 4 }])).toEqual([`${at}.seenTables[1].rows`]);

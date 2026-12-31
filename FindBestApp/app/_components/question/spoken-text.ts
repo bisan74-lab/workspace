@@ -72,7 +72,11 @@ function spokenText(text: string, place: QuestionPlace): string {
   }
 }
 
-/** 보기 하나의 이름: `①` 뒤에 글을 차례로 잇는다. 열 머리글이 있는 보기는 머리글과 칸을 번갈아 준다. */
+/**
+ * 보기 하나의 이름: `①` 뒤에 글을 차례로 잇는다. 열 머리글이 있는 보기는 머리글과 칸을 번갈아 주고, 그림이 있는 보기는
+ * 글과 그림의 `alt`를 준다. 빈 글(그림만 있는 보기)은 건너뛴다.
+ */
 export function choiceName(index: number, texts: readonly string[], place: QuestionPlace): string {
-  return [CHOICE_MARKS[index], ...texts.map((text) => spokenText(text, place))].join(" ");
+  const spoken = texts.filter((text) => text !== "").map((text) => spokenText(text, place));
+  return [CHOICE_MARKS[index], ...spoken].join(" ");
 }

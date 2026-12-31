@@ -81,9 +81,9 @@ test("미리 만들지 않은 주소를 요청 때 그리지 않는다는 설정
 
 test("공공누리 마크 그림과 공단·큐넷의 로고 그림을 쓰지 않는다", () => {
   const hits = grep(["app"], /<img|next\/image|<svg|<picture|kogl|opentype|opencode/i).filter((hit) => !inComment(hit));
-  // 하나뿐인 `<img>`는 문항의 그림이다(C-2l). 주소가 아니라 바이트를 받는다.
+  // 하나뿐인 `<img>`는 문항의 그림이다(C-2l). 지문의 그림과 보기의 그림(S-7a-3)이 같이 쓴다. 주소가 아니라 바이트를 받는다.
   expect(hits.map((hit) => `${hit.file}: ${hit.text.trim()}`)).toEqual([
-    'app/_components/question/figure-view.tsx: <img {...image} alt={figure.alt} className="mx-auto h-auto max-w-full bg-white" />',
+    'app/_components/question/figure-view.tsx: return <img {...image} alt={figure.alt} className={`${className} h-auto max-w-full bg-white`} />;',
   ]);
 });
 

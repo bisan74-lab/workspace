@@ -62,7 +62,11 @@ export function QuestionView({
       {question.blocks.map((block, index) => (
         <BlockView key={index} block={block} place={place} figures={figures} />
       ))}
-      {pick ? <ChoicePicker question={question} place={place} /> : <ChoicesView question={question} place={place} />}
+      {pick ? (
+        <ChoicePicker question={question} place={place} figures={figures} />
+      ) : (
+        <ChoicesView question={question} place={place} figures={figures} />
+      )}
       <p className="text-sm text-neutral-600 dark:text-neutral-400">{questionSource(round, session, number)}</p>
     </article>
   );

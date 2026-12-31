@@ -52,6 +52,11 @@ describe("보기의 이름", () => {
     );
   });
 
+  test("빈 글은 건너뛰어 빈칸이 겹치지 않는다", () => {
+    expect(choiceName(1, ["나무 문패", "원 안에 글자 Z."], PLACE)).toBe("② 나무 문패 원 안에 글자 Z.");
+    expect(choiceName(1, ["", "원 안에 글자 Z."], PLACE)).toBe("② 원 안에 글자 Z.");
+  });
+
   test("읽지 못하면 문항의 자리를 붙여 던진다", () => {
     expect(() => choiceName(0, ["$a\\timesb$"], PLACE)).toThrow("지어낸 7번: 수식 a\\timesb");
     expect(() => choiceName(0, ["<b>굵게</b>"], PLACE)).toThrow("지어낸 7번: 글을 읽지 못했습니다. ");

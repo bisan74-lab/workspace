@@ -3,9 +3,10 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
+import { validateSessionFile } from "@/lib/content";
 import { findRound } from "@/lib/exams";
 import { findStructure } from "@/scripts/content-files";
-import { readJson, ROOT, SAMPLE_PATH, STRUCTURE_PATH } from "./helpers";
+import { readJson, ROOT, SAMPLE_PATH, sampleDraft, STRUCTURE_PATH } from "./helpers";
 import { createHash } from "node:crypto";
 
 // 절차 문서(docs/transcription.md)가 저장소의 명령·파일과 어긋나지 않는지 본다(C-4a 수용 기준 13·14의 일부).
@@ -846,6 +847,63 @@ describe("문항 안의 그림(C-2l)", () => {
       expect(rules, piece).toContain(piece);
     }
     expect(section("옮기지 말고 보고할 것")).toContain("받지 않은 그림이 보이면 보고한다. 스스로 자르지 않는다");
+  });
+});
+
+describe("보기의 그림과 표 없음(S-7a-3)", () => {
+  test("자르고 이름 짓는 법: 다섯 장이고, 이름의 끝이 보기의 번호다", () => {
+    const text = subsection("그림 자르기");
+    expect(text).toContain("보기마다 하나씩 다섯 장으로 자른다");
+    expect(text).toContain("`<차수>-<교시>-<번호>-<보기>.png`");
+    expect(text).toContain("`1-1-3-1.png`부터 `1-1-3-5.png`까지다(지어낸 예)");
+  });
+
+  test("alt의 네 꼴과 보기의 꼴이 있고, 예는 모두 형식 검사를 통과한다", () => {
+    const rules = subsection("그림의 `alt`");
+    const rows = Array.from(rules.matchAll(/^ {2}\| ([가-라])\. .*\| `([^`]+)` \|$/gm), ([, kind, alt]) => ({ kind, alt }));
+    expect(rows.map(({ kind }) => kind)).toEqual(["가", "나", "다", "라"]);
+    expect(rules).toContain("메인 세션이 알려 준 것으로 적는다. 알려 주지 않았으면 적지 말고 보고한다");
+    const shapes = ["원 안에 글자 Z.", "물결 모양의 선 하나.", "긴 선과 점 하나가 되풀이되는 가로선.", "사각형 안에 빗금 하나."];
+    for (const alt of shapes) expect(rules).toContain(`\`${alt}\``);
+    for (const alt of [...rows.map((row) => row.alt), ...shapes]) {
+      const draft = sampleDraft();
+      draft.questions[0].blocks = [{ type: "figure", file: "1-1-1.png", sha256: "0".repeat(64), alt }];
+      expect(validateSessionFile(draft), alt).toMatchObject({ ok: true });
+    }
+  });
+
+  test("답을 드러내지 않는다: 규칙과 나쁜 예, 좋은 예가 있다", () => {
+    const rule = subsection("그림의 `alt`").split("\n").find((line) => line.startsWith("- **답을 드러내지 않는다.**"));
+    for (const piece of [
+      "그림의 이름·용도·뜻을 적지 않는다",
+      "지문이 묻는 말과 보기에 나오는 낱말도 그림에 찍혀 있지 않으면 쓰지 않는다",
+      "나쁜 예: `창고 기호`",
+      "좋은 예: `사각형 안에 빗금 하나.`",
+    ]) {
+      expect(rule, piece).toContain(piece);
+    }
+  });
+
+  test("`없음`: 언제 주고 무엇이 적히는지, 멈추는 때", () => {
+    const text = subsection("구조 요약");
+    for (const piece of ['`--seen-tables "<PDF 이름>" <쪽> 없음`', '`"seenTables": []`', "선으로 센 표가 없는 쪽에 주면 `멈춤:`이다"]) {
+      expect(text, piece).toContain(piece);
+    }
+  });
+
+  test("견주는 것과 보고할 것에 보기의 그림이 있다", () => {
+    expect(subsection("두 옮김 견주기")).toContain("보기의 그림(`choiceFigures[i]`)도 `file`·`sha256`·`alt`를 견준다");
+    expect(section("옮기지 말고 보고할 것")).toContain(
+      "보기 안의 그림은 메인 세션이 `file`과 `sha256`을 준 문항만 적는다",
+    );
+  });
+
+  test("형별: 정답표에 표시가 없는 2025년은 공인중개사의 것이라고 두 문서가 말한다", () => {
+    const format = readFileSync(path.join(ROOT, "docs", "content-format.md"), "utf8");
+    for (const text of [doc, format]) {
+      expect(text).toContain('공인중개사 2025년은 `"A"`다(문제지는 A형이고 정답표에는 표시가 없다');
+      expect(text).not.toMatch(/(?<!공인중개사 )2025년은 `"A"`다/);
+    }
   });
 });
 
